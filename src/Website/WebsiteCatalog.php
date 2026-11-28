@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Nebrix\Website;
 
 use Nebrix\Billing\Money;
+use Nebrix\Billing\OrderService;
 use Nebrix\Billing\Sales\SaleService;
 use Nebrix\Catalog\BillingCycle;
 use Nebrix\Catalog\ProductCategory;
@@ -288,7 +289,7 @@ final class WebsiteCatalog
         if ($promoBp > 0) {
             // Previous price = lowest list price of the 30 days before the promotion started (§ 11 PAngV).
             $reference = $this->repository->lowestPriceBefore((int) $product['id'], $discounts['starts_at'] ?? $this->clock->nowString()) ?? $list;
-            $promoted = $list - Money::discount($list, $promoBp);
+            $promoted = $list - $this->firstDiscount($list, (string) $product['billing_cycle'], $discounts);
             $promo = [
                 'bp' => $promoBp,
                 'percent' => rtrim(rtrim(number_format($promoBp / 100, 2, '.', ''), '0'), '.'),
@@ -303,7 +304,7 @@ final class WebsiteCatalog
                 'saving_gross' => $reference > $promoted ? $gross($reference) - $gross($promoted) : 0,
             ];
         }
-        $net = $list - Money::discount($list, $promoBp);
+        $net = $list - $this->firstDiscount($list, (string) $product['billing_cycle'], $discounts);
         // Net step prices: the browser previews the price like Money::tax(); the order page calculates the binding one.
         $ranges = ProductConfigurator::ranges($product);
         foreach ($ranges ?? [] as $name => $range) {
@@ -323,7 +324,7 @@ final class WebsiteCatalog
         foreach (ProductPricing::cycles($product) as $cycle => $cycleBp) {
             $months = max(1, BillingCycle::months($cycle));
             $cycleList = ProductPricing::cyclePrice($product, $cycle);
-            $cycleNet = $cycleList - Money::discount($cycleList, $promoBp);
+            $cycleNet = $cycleList - $this->firstDiscount($cycleList, $cycle, $discounts);
             $undiscounted = ProductPricing::undiscounted($list, $default, $cycle);
             $cycleReference = $promo !== null
                 ? ($this->repository->lowestPriceBefore((int) $product['id'], $discounts['starts_at'] ?? $this->clock->nowString(), 30, $cycle === $default ? null : $cycle) ?? $cycleList)
@@ -369,9 +370,33 @@ final class WebsiteCatalog
             'register_gross' => $register !== null ? $gross($register) : $gross($net),
             'transfer_gross' => $transfer !== null ? $gross($transfer) : $gross($net),
             'configurator' => $ranges,
+            // For the configurator preview: the cap of first-period-only discounts (months, 0 = none).
+            'first_period_cap_months' => $this->firstPeriodCapMonths(),
+            'cycle_months' => BillingCycle::months((string) $product['billing_cycle']),
             'popular' => (int) $product['sort_order'] < 1000,
             'cycles' => $cycles,
         ];
+    }
+
+    /**
+     * Discount of the first billing period like an order (OrderService):
+     * the permanent promotion/sale plus the first-period-only part, which is
+     * limited by orders.first_period_discount_cap_months – so the website
+     * never shows a lower first price than the order charges.
+     *
+     * @param array{permanent_bp: int, first_bp: int} $discounts
+     */
+    private function firstDiscount(int $list, string $cycle, array $discounts): int
+    {
+        $permanent = Money::discount($list, $discounts['permanent_bp']);
+        $once = Money::discount($list, $discounts['first_bp']) - $permanent;
+
+        return $permanent + max(0, min($once, OrderService::firstPeriodCap($list, $cycle, $this->firstPeriodCapMonths())));
+    }
+
+    private function firstPeriodCapMonths(): int
+    {
+        return max(0, $this->settings->int('orders.first_period_discount_cap_months'));
     }
 
     /**

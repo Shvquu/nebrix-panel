@@ -11,7 +11,10 @@ use Nebrix\Database\Connection;
 
 /**
  * Coupon codes: a percentage or a fixed amount off the first invoice
- * ("once") or off the first invoice and every renewal ("forever").
+ * ("once") or off the first invoice and every renewal ("forever"). The
+ * discount on the first invoice is a share of what the first payment costs
+ * without the coupon (after a domain's first-year price and first-period
+ * promotions) and never more, so it cannot make a line negative.
  *
  * Rules are checked on the server for the price preview and again inside
  * the order transaction with the coupon row locked, so limits (total uses,
@@ -53,17 +56,18 @@ class CouponService
      * Discounts of a code for one product (price preview).
      *
      * @param array<string, mixed> $product
-     * @param int $base price after the customer-group discount
+     * @param int $base renewal price after promotions and the customer-group discount
+     * @param int|null $first first payment before the coupon, setup fee included (null: base + setup fee)
      * @return array{coupon: array<string, mixed>, first: int, recurring: int}
      *
      * @throws CouponException with a message for the customer
      */
-    public function evaluate(string $code, array $product, User $user, int $base, int $setupFee): array
+    public function evaluate(string $code, array $product, User $user, int $base, int $setupFee, ?int $first = null): array
     {
         $code = self::normalize($code);
         $coupon = self::isValidCode($code) ? $this->db->fetchOne('SELECT * FROM `nx_coupons` WHERE `code` = ?', [$code]) : null;
 
-        return $this->check($coupon, $product, $user, $base, $setupFee, false);
+        return $this->check($coupon, $product, $user, $base, $setupFee, $first, false);
     }
 
     /**
@@ -74,12 +78,12 @@ class CouponService
      *
      * @throws CouponException
      */
-    public function lockAndEvaluate(string $code, array $product, User $user, int $base, int $setupFee): array
+    public function lockAndEvaluate(string $code, array $product, User $user, int $base, int $setupFee, ?int $first = null): array
     {
         $code = self::normalize($code);
         $coupon = self::isValidCode($code) ? $this->db->fetchOne('SELECT * FROM `nx_coupons` WHERE `code` = ? FOR UPDATE', [$code]) : null;
 
-        return $this->check($coupon, $product, $user, $base, $setupFee, true);
+        return $this->check($coupon, $product, $user, $base, $setupFee, $first, true);
     }
 
     /** Records the use (same transaction as the order). */
@@ -155,7 +159,13 @@ class CouponService
      * coupons reduce every line they are valid for; a fixed amount reduces
      * one line – the most expensive one it is valid for.
      *
-     * @param array<int|string, array{product: array<string, mixed>, base: int, setup: int}> $lines
+     * Per line: "base" is the renewal price after promotions and the
+     * customer-group discount, "first" what the first payment costs before
+     * the coupon (after a domain's first-year price and first-period
+     * promotions, setup fee included; default base + setup). The coupon of
+     * the first payment is a share of "first", never more.
+     *
+     * @param array<int|string, array{product: array<string, mixed>, base: int, setup: int, first?: int}> $lines
      * @return array{coupon: array<string, mixed>, lines: array<int|string, array{first: int, recurring: int}>, first: int, recurring: int}
      *
      * @throws CouponException
@@ -171,7 +181,7 @@ class CouponService
     /**
      * Inside the order transaction (cart checkout): locks the coupon row and checks it again.
      *
-     * @param array<int|string, array{product: array<string, mixed>, base: int, setup: int}> $lines
+     * @param array<int|string, array{product: array<string, mixed>, base: int, setup: int, first?: int}> $lines
      * @return array{coupon: array<string, mixed>, lines: array<int|string, array{first: int, recurring: int}>, first: int, recurring: int}
      *
      * @throws CouponException
@@ -189,9 +199,13 @@ class CouponService
      * @param array<string, mixed> $product
      * @return array{coupon: array<string, mixed>, first: int, recurring: int}
      */
-    private function check(?array $coupon, array $product, User $user, int $base, int $setupFee, bool $locking): array
+    private function check(?array $coupon, array $product, User $user, int $base, int $setupFee, ?int $first, bool $locking): array
     {
-        $result = $this->checkLines($coupon, [0 => ['product' => $product, 'base' => $base, 'setup' => $setupFee]], $user, $locking);
+        $line = ['product' => $product, 'base' => $base, 'setup' => $setupFee];
+        if ($first !== null) {
+            $line['first'] = $first;
+        }
+        $result = $this->checkLines($coupon, [0 => $line], $user, $locking);
 
         return ['coupon' => $result['coupon'], 'first' => $result['lines'][0]['first'] ?? 0, 'recurring' => $result['lines'][0]['recurring'] ?? 0];
     }
@@ -210,7 +224,7 @@ class CouponService
 
     /**
      * @param array<string, mixed>|null $coupon
-     * @param array<int|string, array{product: array<string, mixed>, base: int, setup: int}> $lines
+     * @param array<int|string, array{product: array<string, mixed>, base: int, setup: int, first?: int}> $lines
      * @return array{coupon: array<string, mixed>, lines: array<int|string, array{first: int, recurring: int}>, first: int, recurring: int}
      */
     private function checkLines(?array $coupon, array $lines, User $user, bool $locking): array
@@ -246,25 +260,27 @@ class CouponService
 
         $value = (int) $coupon['value'];
         $forever = $coupon['duration'] === self::FOREVER;
+        // What the first payment of a line costs before the coupon (never below zero).
+        $first = static fn (array $line): int => max(0, $line['first'] ?? $line['base'] + $line['setup']);
         $result = [];
         if ($coupon['type'] === self::PERCENT) {
             foreach ($eligible as $key => $line) {
                 $result[$key] = [
-                    'first' => max(0, Money::discount($line['base'] + $line['setup'], $value)),
-                    'recurring' => $forever ? max(0, Money::discount($line['base'], $value)) : 0,
+                    'first' => min($first($line), max(0, Money::discount($first($line), $value))),
+                    'recurring' => $forever ? max(0, min($line['base'], Money::discount($line['base'], $value))) : 0,
                 ];
             }
         } else {
             // A fixed amount is granted once per order: on the most expensive line it is valid for.
             $target = array_key_first($eligible);
             foreach ($eligible as $key => $line) {
-                if ($line['base'] + $line['setup'] > $eligible[$target]['base'] + $eligible[$target]['setup']) {
+                if ($first($line) > $first($eligible[$target])) {
                     $target = $key;
                 }
             }
             $line = $eligible[$target];
             $result[$target] = [
-                'first' => max(0, min($value, $line['base'] + $line['setup'])),
+                'first' => max(0, min($value, $first($line))),
                 'recurring' => $forever ? max(0, min($value, $line['base'])) : 0,
             ];
         }

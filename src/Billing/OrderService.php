@@ -37,6 +37,12 @@ use RuntimeException;
  * bundle replacing them (if it saves more) − customer-group discount −
  * coupon. Domains: first-year price instead. Add-ons: monthly price ×
  * months of the cycle − group discount.
+ *
+ * The coupon of the first payment is a share of what the first payment
+ * would cost without it (after a domain's first-year price and first-period
+ * promotions), so no combination of discounts can make a line, an order or
+ * an invoice negative; first-period-only discounts can be capped
+ * (orders.first_period_discount_cap_months).
  */
 class OrderService
 {
@@ -58,6 +64,7 @@ class OrderService
         private readonly Sales\SaleService $sales,
         private readonly Bundles\BundleService $bundles,
         private readonly AddonRepository $addons,
+        private readonly \Nebrix\Settings\SettingsRepository $settings,
     ) {
     }
 
@@ -299,14 +306,25 @@ class OrderService
      */
     private function validateAddons(array $product, array $addons, string $cycle): array
     {
-        $booked = [];
+        // One quantity per add-on: keys that name the same add-on ("1", "01", "001") are added up,
+        // so the maximum quantity cannot be passed by repeating the add-on under other keys.
+        $quantities = [];
         foreach ($addons as $id => $quantity) {
             $quantity = is_int($quantity) || (is_string($quantity) && preg_match('/^\d{1,3}$/', $quantity) === 1) ? (int) $quantity : -1;
             if ($quantity === 0) {
                 continue;
             }
-            $addon = is_int($id) || ctype_digit((string) $id) ? $this->addons->find((int) $id) : null;
-            if ($addon === null || $quantity < 1 || $quantity > (int) $addon['max_quantity'] || !AddonRepository::offers($addon, $product) || !BillingCycle::isRecurring($cycle)) {
+            $key = is_int($id) || preg_match('/^\d{1,9}$/', $id) === 1 ? (int) $id : 0;
+            if ($key <= 0 || $quantity < 1) {
+                throw new OrderException('This add-on is not available for this product.');
+            }
+            $quantities[$key] = ($quantities[$key] ?? 0) + $quantity;
+        }
+
+        $booked = [];
+        foreach ($quantities as $id => $quantity) {
+            $addon = $this->addons->find($id);
+            if ($addon === null || $quantity > (int) $addon['max_quantity'] || !AddonRepository::offers($addon, $product) || !BillingCycle::isRecurring($cycle)) {
                 throw new OrderException('This add-on is not available for this product.');
             }
             $booked[] = ['addon' => $addon, 'quantity' => $quantity];
@@ -320,8 +338,10 @@ class OrderService
      * its parts, the bundle, the coupon and the totals.
      *
      * @param list<array{product: array<string, mixed>, options: array<string, mixed>, configuration: array<string, int>|null, cycle: string, transfer: bool, addons: list<array{addon: array<string, mixed>, quantity: int}>}> $lines
-     * @param (callable(array<int, array{product: array<string, mixed>, base: int, setup: int}>): array{coupon: array<string, mixed>, lines: array<int|string, array{first: int, recurring: int}>, first: int, recurring: int})|null $coupon
+     * @param (callable(array<int, array{product: array<string, mixed>, base: int, setup: int, first: int}>): array{coupon: array<string, mixed>, lines: array<int|string, array{first: int, recurring: int}>, first: int, recurring: int})|null $coupon
      * @return array{lines: list<array<string, mixed>>, bundle: array<string, mixed>|null, bundle_discount: int, coupon: array<string, mixed>|null, coupon_discount: int, subtotal: int, discount: int, net: int, tax: int, total: int, currency: string}
+     *
+     * @throws OrderException
      */
     public function calculate(User $user, array $lines, ?callable $coupon = null): array
     {
@@ -329,6 +349,7 @@ class OrderService
         $groupBp = $group !== null ? (int) $group['discount_bp'] : 0;
         $decision = $this->taxes->decide($user);
         $currency = (string) ($lines[0]['product']['currency'] ?? 'EUR');
+        $capMonths = $this->firstPeriodCapMonths();
 
         $rows = [];
         $candidates = [];
@@ -339,13 +360,15 @@ class OrderService
             $parts = $this->priceParts($line['product'], $line['configuration'], $groupBp, $line['transfer'], $line['cycle']);
             $rows[$index] = [
                 'parts' => $parts,
+                // Discounts of every period (promotion, permanent sale, permanent bundle) …
                 'permanent' => $parts['promo'],
+                // … and of the first period only, on top of them (first-period sale or bundle).
                 'first' => $parts['first_promo'],
                 'group' => $parts['group'],
                 'promo_bp' => $parts['promo_bp'],
                 'first_bp' => $parts['first_bp'],
                 'sale' => $parts['sale'],
-                'bundle' => false,
+                'bundle' => null,
             ];
             // Domains with their own first-year price take part in no bundle.
             if (ProductPricing::domainFirstYear($line['product'], $line['transfer']) === null) {
@@ -357,41 +380,63 @@ class OrderService
         $bundle = count($candidates) >= 1 ? Bundles\BundleService::best($this->bundles->running(), $candidates, $currency) : null;
         if ($bundle !== null) {
             foreach ($bundle['shares'] as $index => $share) {
-                $list = $rows[$index]['parts']['list'];
-                $permanent = (bool) $bundle['bundle']['permanent'];
-                $rows[$index]['permanent'] = $permanent ? $share : 0;
-                $rows[$index]['first'] = $permanent ? 0 : $share;
-                $rows[$index]['group'] = Money::discount($list - ($permanent ? $share : 0), $groupBp);
-                $rows[$index]['promo_bp'] = 0;
+                $parts = $rows[$index]['parts'];
+                if ((bool) $bundle['bundle']['permanent']) {
+                    // A permanent bundle replaces the promotions in every period.
+                    $rows[$index]['permanent'] = $share;
+                    $rows[$index]['first'] = 0;
+                    $rows[$index]['group'] = Money::discount($parts['list'] - $share, $groupBp);
+                    $rows[$index]['promo_bp'] = 0;
+                    $rows[$index]['sale'] = null;
+                    $rows[$index]['bundle'] = 'permanent';
+                } else {
+                    // A first-period bundle replaces first-period promotions only: a permanent
+                    // promotion or sale stays for the renewals, and the bundle tops it up to its
+                    // own share in the first period (like a first-period sale).
+                    $rows[$index]['first'] = max(0, $share - $parts['promo']);
+                    $rows[$index]['sale'] = $parts['sale'] !== null && (bool) $parts['sale']['permanent'] ? $parts['sale'] : null;
+                    $rows[$index]['bundle'] = 'first';
+                }
                 $rows[$index]['first_bp'] = 0;
-                $rows[$index]['sale'] = null;
-                $rows[$index]['bundle'] = true;
             }
         }
 
-        // Coupon: on the price after promotion/bundle and group discount (plus the setup fee).
+        // The first period before the coupon; the coupon is a share of what is left of it.
+        $periods = [];
         $couponLines = [];
         foreach ($rows as $index => $row) {
-            $couponLines[$index] = ['product' => $lines[$index]['product'], 'base' => $row['parts']['list'] - $row['permanent'] - $row['group'], 'setup' => $row['parts']['setup']];
+            $cap = self::firstPeriodCap($row['parts']['list'], $lines[$index]['cycle'], $capMonths);
+            $periods[$index] = self::firstPeriod($row['parts'], $row['permanent'], $row['group'], $row['first'], $cap);
+            $couponLines[$index] = [
+                'product' => $lines[$index]['product'],
+                'base' => $periods[$index]['price'] - $periods[$index]['base'],
+                'setup' => $row['parts']['setup'],
+                'first' => $periods[$index]['first_net'],
+            ];
         }
         $couponResult = $coupon !== null ? $coupon($couponLines) : null;
+        $couponRow = $couponResult !== null ? $couponResult['coupon'] : null;
 
         $result = [];
         $bundleDiscount = 0;
+        $couponDiscount = 0;
         foreach ($rows as $index => $row) {
             $parts = $row['parts'];
-            $price = $parts['list'];
-            $couponFirst = (int) ($couponResult['lines'][$index]['first'] ?? 0);
-            $couponRecurring = (int) ($couponResult['lines'][$index]['recurring'] ?? 0);
-            $base = $row['permanent'] + $row['group'];
-            // A domain's first year above the renewal price is charged once (like a setup fee).
-            $setupFee = $parts['setup'] + $parts['first_extra'];
-            // A first-period discount never makes the first payment negative (e.g. together with a coupon).
-            $firstPromo = max(0, min($row['first'], $price + $setupFee - $base - $parts['first_discount'] - $couponFirst));
-            $discount = $base + $firstPromo + $parts['first_discount'] + $couponFirst;
-            $net = $price + $setupFee - $discount;
+            $period = $periods[$index];
+            $amounts = self::afterCoupon(
+                $period,
+                $parts,
+                (int) ($couponResult['lines'][$index]['first'] ?? 0),
+                (int) ($couponResult['lines'][$index]['recurring'] ?? 0),
+                $couponRow !== null && $couponRow['duration'] !== Coupons\CouponService::FOREVER,
+            );
+            $couponDiscount += $amounts['coupon'];
             $taxRate = $decision->rate((int) $lines[$index]['product']['tax_rate_bp']);
-            $itemBundle = $row['bundle'] ? ($bundle !== null && $bundle['bundle']['permanent'] ? $row['permanent'] : $firstPromo) : 0;
+            $itemBundle = match ($row['bundle']) {
+                'permanent' => $row['permanent'],
+                'first' => $period['first_promo'],
+                default => 0,
+            };
             $bundleDiscount += $itemBundle;
 
             $addonRows = [];
@@ -403,24 +448,24 @@ class OrderService
                 'index' => $index,
                 'product' => $lines[$index]['product'],
                 'cycle' => $lines[$index]['cycle'],
-                'price' => $price,
-                'setup_fee' => $setupFee,
-                'discount' => $discount,
-                'recurring_discount' => $base + $couponRecurring,
-                'net' => $net,
+                'price' => $period['price'],
+                'setup_fee' => $period['setup_fee'],
+                'discount' => $amounts['discount'],
+                'recurring_discount' => $amounts['recurring_discount'],
+                'net' => $amounts['net'],
                 'tax_rate_bp' => $taxRate,
-                'tax' => Money::tax($net, $taxRate),
-                'recurring' => $price - $base - $couponRecurring,
+                'tax' => Money::tax($amounts['net'], $taxRate),
+                'recurring' => $amounts['recurring'],
                 'promo_bp' => $row['promo_bp'],
-                'promo' => $row['bundle'] ? 0 : $row['permanent'],
-                'first_promo' => $row['bundle'] ? 0 : $firstPromo,
+                'promo' => $row['bundle'] === 'permanent' ? 0 : $row['permanent'],
+                'first_promo' => $row['bundle'] !== null ? 0 : $period['first_promo'],
                 'first_bp' => $row['first_bp'],
                 'sale' => $row['sale'],
                 'group' => $row['group'],
                 'first_extra' => $parts['first_extra'],
                 'first_discount' => $parts['first_discount'],
-                'coupon' => $couponFirst,
-                'coupon_recurring' => $couponRecurring,
+                'coupon' => $amounts['coupon'],
+                'coupon_recurring' => $amounts['coupon_recurring'],
                 'bundle_discount' => $itemBundle,
                 'addons' => $addonRows,
             ];
@@ -433,25 +478,104 @@ class OrderService
             $subtotal += $line['price'] + $line['setup_fee'];
             $discount += $line['discount'];
             $tax += $line['tax'];
+            // Defensive: the steps above never produce a negative amount; an order that would have one is refused.
+            $negative = $line['net'] < 0 || $line['recurring'] < 0;
             foreach ($line['addons'] as $addon) {
                 $subtotal += $addon['price'] + $addon['setup_fee'];
                 $discount += $addon['discount'];
                 $tax += $addon['tax'];
+                $negative = $negative || $addon['net'] < 0 || $addon['recurring'] < 0;
             }
+            if ($negative) {
+                throw new OrderException('The price of this order could not be calculated. Please contact our support.');
+            }
+        }
+        if ($subtotal - $discount < 0 || $tax < 0) {
+            throw new OrderException('The price of this order could not be calculated. Please contact our support.');
         }
 
         return [
             'lines' => $result,
             'bundle' => $bundle !== null ? $bundle['bundle'] : null,
             'bundle_discount' => $bundleDiscount,
-            'coupon' => $couponResult !== null ? $couponResult['coupon'] : null,
-            'coupon_discount' => (int) ($couponResult['first'] ?? 0),
+            'coupon' => $couponRow,
+            'coupon_discount' => $couponDiscount,
             'subtotal' => $subtotal,
             'discount' => $discount,
             'net' => $subtotal - $discount,
             'tax' => $tax,
             'total' => $subtotal - $discount + $tax,
             'currency' => $currency,
+        ];
+    }
+
+    /** Months of the monthly price that first-period-only discounts may reach at most (0 = no cap). */
+    private function firstPeriodCapMonths(): int
+    {
+        return max(0, $this->settings->int('orders.first_period_discount_cap_months'));
+    }
+
+    /**
+     * Most that first-period-only discounts (first-period sales and bundles,
+     * "once" coupons) may take off one line: the configured number of months
+     * of the cycle's list price per month. PHP_INT_MAX without a cap and for
+     * one-time products.
+     */
+    public static function firstPeriodCap(int $list, string $cycle, int $capMonths): int
+    {
+        $months = BillingCycle::months($cycle);
+        if ($capMonths <= 0 || $months <= 0) {
+            return PHP_INT_MAX;
+        }
+
+        return $capMonths * intdiv($list * 2 + $months, 2 * $months);
+    }
+
+    /**
+     * The first billing period of a line before the coupon: the renewal
+     * discounts, a domain's first-year discount, and the first-period-only
+     * discount limited to what is left of the payment and to the cap.
+     *
+     * @param array{list: int, promo_bp: int, promo: int, first_promo: int, first_bp: int, sale: array<string, mixed>|null, group: int, first_extra: int, first_discount: int, setup: int} $parts
+     * @return array{price: int, setup_fee: int, base: int, first_promo: int, first_net: int, cap: int}
+     */
+    private static function firstPeriod(array $parts, int $permanent, int $group, int $firstOnly, int $cap): array
+    {
+        $price = $parts['list'];
+        // A domain's first year above the renewal price is charged once (like a setup fee).
+        $setupFee = $parts['setup'] + $parts['first_extra'];
+        $base = $permanent + $group;
+        $room = max(0, $price + $setupFee - $base - $parts['first_discount']);
+        $firstPromo = max(0, min($firstOnly, $room, $cap));
+
+        return ['price' => $price, 'setup_fee' => $setupFee, 'base' => $base, 'first_promo' => $firstPromo, 'first_net' => $room - $firstPromo, 'cap' => $cap];
+    }
+
+    /**
+     * The line with its coupon: the coupon of the first payment never takes
+     * more than is left of it (and a "once" coupon counts towards the
+     * first-period cap), the renewal coupon never more than the renewal price.
+     *
+     * @param array{price: int, setup_fee: int, base: int, first_promo: int, first_net: int, cap: int} $period
+     * @param array{list: int, promo_bp: int, promo: int, first_promo: int, first_bp: int, sale: array<string, mixed>|null, group: int, first_extra: int, first_discount: int, setup: int} $parts
+     * @return array{coupon: int, coupon_recurring: int, discount: int, net: int, recurring: int, recurring_discount: int}
+     */
+    private static function afterCoupon(array $period, array $parts, int $couponFirst, int $couponRecurring, bool $firstOnly): array
+    {
+        $couponFirst = max(0, min($couponFirst, $period['first_net']));
+        if ($firstOnly) {
+            $couponFirst = min($couponFirst, max(0, $period['cap'] - $period['first_promo']));
+        }
+        $couponRecurring = max(0, min($couponRecurring, $period['price'] - $period['base']));
+        $discount = $period['base'] + $period['first_promo'] + $parts['first_discount'] + $couponFirst;
+
+        return [
+            'coupon' => $couponFirst,
+            'coupon_recurring' => $couponRecurring,
+            'discount' => $discount,
+            'net' => $period['price'] + $period['setup_fee'] - $discount,
+            'recurring' => $period['price'] - $period['base'] - $couponRecurring,
+            'recurring_discount' => $period['base'] + $couponRecurring,
         ];
     }
 
@@ -654,45 +778,43 @@ class OrderService
         // Previews clamp the choice into the offered range; orders validate it strictly.
         $choice = ProductConfigurator::enabled($product) ? ProductConfigurator::resolve($product, $configuration, false) : null;
         $parts = $this->priceParts($product, $choice, $group !== null ? (int) $group['discount_bp'] : 0, $transfer, $cycle);
-        $price = $parts['list'];
-        $setupFee = $parts['setup'];
-        $base = $parts['promo'] + $parts['group'];
+        // The same steps as an order line (calculate()).
+        $period = self::firstPeriod($parts, $parts['promo'], $parts['group'], $parts['first_promo'], self::firstPeriodCap($parts['list'], $cycle, $this->firstPeriodCapMonths()));
 
         $coupon = null;
         $couponError = null;
         if ($user !== null && $couponCode !== null && trim($couponCode) !== '') {
             try {
-                $coupon = $this->coupons->evaluate($couponCode, $product, $user, $price - $base, $setupFee);
+                $coupon = $this->coupons->evaluate($couponCode, $product, $user, $period['price'] - $period['base'], $parts['setup'], $period['first_net']);
             } catch (Coupons\CouponException $exception) {
                 $couponError = $exception->getMessage();
             }
         }
 
-        $firstPromo = max(0, min($parts['first_promo'], $price + $setupFee + $parts['first_extra'] - $base - $parts['first_discount'] - ($coupon['first'] ?? 0)));
-        $discount = $base + $firstPromo + $parts['first_discount'] + ($coupon['first'] ?? 0);
-        $net = $price + $setupFee + $parts['first_extra'] - $discount;
+        $amounts = self::afterCoupon($period, $parts, (int) ($coupon['first'] ?? 0), (int) ($coupon['recurring'] ?? 0), $coupon !== null && $coupon['coupon']['duration'] !== Coupons\CouponService::FOREVER);
+        $net = $amounts['net'];
         $rate = $user !== null ? $this->taxes->decide($user)->rate((int) $product['tax_rate_bp']) : (int) $product['tax_rate_bp'];
         $tax = Money::tax($net, $rate);
-        $recurringNet = $price - $base - ($coupon['recurring'] ?? 0);
+        $recurringNet = $amounts['recurring'];
 
         return [
-            'price' => $price,
-            'setup_fee' => $setupFee,
-            'discount' => $discount,
+            'price' => $period['price'],
+            'setup_fee' => $parts['setup'],
+            'discount' => $amounts['discount'],
             'net' => $net,
             'tax' => $tax,
             'total' => $net + $tax,
             'recurring' => $recurringNet + Money::tax($recurringNet, $rate),
             'tax_rate_bp' => $rate,
             'coupon_code' => $coupon !== null ? (string) $coupon['coupon']['code'] : null,
-            'coupon_discount' => (int) ($coupon['first'] ?? 0),
-            'coupon_recurring' => (int) ($coupon['recurring'] ?? 0),
+            'coupon_discount' => $amounts['coupon'],
+            'coupon_recurring' => $amounts['coupon_recurring'],
             'coupon_duration' => $coupon !== null ? (string) $coupon['coupon']['duration'] : null,
             'coupon_error' => $couponError,
             'configuration' => $choice,
             'promo_bp' => $parts['promo_bp'],
             'promo_discount' => $parts['promo'],
-            'first_promo' => $firstPromo,
+            'first_promo' => $period['first_promo'],
             'first_bp' => $parts['first_bp'],
             'sale_name' => $parts['sale'] !== null ? (string) $parts['sale']['name'] : null,
             'group_discount' => $parts['group'],

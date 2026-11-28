@@ -15,7 +15,7 @@
                 {{ f.select('type', 'Type', {'percent': 'Percentage', 'fixed': 'Fixed amount'}, c.type|default('percent')) }}
                 {{ f.input('amount', 'Value (percent or amount)', amount, 'text', {required: true, inputmode: 'decimal', help: 'e.g. 10 for 10 % or 5.00 for a fixed amount (net).'}) }}
                 {{ f.input('currency', 'Currency (fixed amounts)', c.currency|default(default_currency), 'text', {maxlength: 3}) }}
-                {{ f.select('duration', 'Applies to', {'once': 'First invoice only', 'forever': 'First invoice and every renewal'}, c.duration|default('once')) }}
+                {{ f.select('duration', 'Applies to', {'once': 'First invoice only', 'forever': 'First invoice and every renewal'}, c.duration|default('once'), {help: 'Discounts for the first period only are a share of the whole first period – of a year when the customer pays annually. They can be capped at a number of months under Settings → General → Orders, cart & add-ons.'}) }}
             </div>
         </div>
         <div class="card">

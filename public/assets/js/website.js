@@ -106,6 +106,15 @@
     var rate = parseInt(form.getAttribute('data-rate'), 10) || 0;
     var promo = parseInt(form.getAttribute('data-promo'), 10) || 0;
     var promoThen = parseInt(form.getAttribute('data-promo-then'), 10) || 0;
+    // First-period-only part of the promotion, capped at months of the monthly price like the server (orders.first_period_discount_cap_months).
+    var capMonths = parseInt(form.getAttribute('data-cap-months'), 10) || 0;
+    var ownMonths = parseInt(form.getAttribute('data-months'), 10) || 0;
+    var firstDiscount = function (list, months) {
+      var permanent = roundShare(list, promoThen);
+      var once = roundShare(list, promo) - permanent;
+      if (capMonths > 0 && months > 0) { once = Math.min(once, capMonths * Math.floor((list * 2 + months) / (2 * months))); }
+      return permanent + Math.max(0, once);
+    };
     var then = form.querySelector('[data-then]');
     var format;
     try {
@@ -140,7 +149,7 @@
         }
       });
       var list = scaleCycle(base + extra, num, den, cycleBp);
-      var price = gross(list - roundShare(list, promo));
+      var price = gross(list - firstDiscount(list, option ? num : ownMonths));
       output.textContent = money(price);
       if (month && cycle) {
         month.textContent = num > 1 ? (cycle.getAttribute('data-month-template') || '{price}').replace('{price}', money(Math.floor((price * 2 + num) / (2 * num)))) : '';
