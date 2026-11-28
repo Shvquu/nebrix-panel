@@ -32,5 +32,7 @@ return static function (Router $r): void {
         $r->get('/orders/review', [Admin\FraudReviewController::class, 'index'], ['middleware' => ['permission:orders.view']]);
         $r->post('/orders/review/{id:\d+}/approve', [Admin\FraudReviewController::class, 'approve'], ['middleware' => ['permission:orders.manage']]);
         $r->post('/orders/review/{id:\d+}/reject', [Admin\FraudReviewController::class, 'reject'], ['middleware' => ['permission:orders.manage']]);
+        $r->post('/orders/review/gift-cards/{id:\d+}/approve', [Admin\FraudReviewController::class, 'approveGiftCard'], ['middleware' => ['permission:orders.manage']]);
+        $r->post('/orders/review/gift-cards/{id:\d+}/reject', [Admin\FraudReviewController::class, 'rejectGiftCard'], ['middleware' => ['permission:orders.manage']]);
     });
 };

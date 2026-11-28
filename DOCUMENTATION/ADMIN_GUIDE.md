@@ -125,21 +125,27 @@ With the website switched on (default), `/` shows a public start page instead of
 
 ## Fraud check
 
-Admin → Settings → General → *Fraud check* (off by default). When switched on, every paid order is checked before it is set up. Each matching rule adds points; from the *Review score* (default 50) on, the order waits in **Orders → Order review** and the customer receives the e-mail `order_review`.
+Admin → Settings → General → *Fraud check* (off by default). When switched on, every paid order is checked before it is set up, and every paid **gift card purchase** before its code is issued. Each matching rule adds points; from the *Review score* (default 50) on, the order or purchase waits in **Orders → Order review** and the customer receives the e-mail `order_review` (orders) or `gift_card_review` (gift cards).
 
 | Rule | Points |
 |---|---|
 | Throw-away e-mail domain (built-in list `resources/fraud/disposable-domains.txt` plus the domains in the settings; subdomains match) | 40 |
 | Payment country (card issuer / PayPal account) differs from the billing country | 25 |
-| Two or more other accounts ordered from the same IP address within 30 days | 25 |
-| The IP address was used by accounts with chargebacks | 30 |
-| New account (less than a day old) with an order of at least the *High order value* | 20 |
-| More than three orders in 24 hours | 15 |
+| Two or more other accounts ordered from the same IP address within 30 days (orders only) | 25 |
+| The IP address was used by accounts with chargebacks (orders only) | 30 |
+| New account (less than a day old) with an order or purchase of at least the *High order value* | 20 |
+| More than three orders or gift card purchases in 24 hours | 15 |
 | Last name or country missing | 10 |
 | The customer had a chargeback before | 60 |
-| An earlier order of the customer was rejected | 60 |
+| An earlier order or gift card purchase of the customer was rejected | 60 |
+| Order paid with account credit that was funded within the last 7 days by a credit top-up whose payment country differs from its billing country, or by a redeemed gift card | 25 |
+| Account younger than 7 days paying an order with credit from a top-up or a gift card | 15 |
 
-Staff with `orders.manage` **approve** an order (it is set up immediately) or **reject** it (nothing is set up; refund the payment under Payments if appropriate). Decisions are audit-logged and final. The check uses only data the panel already has – no external services; VPN/proxy detection would need an external provider and is not included.
+The two credit rules close the "carding chain": a stolen card buys a gift card or tops up credit, and the credit then pays an order that has no payer country of its own. They use the credit ledger (`nx_credit_ledger`), the payment country stored with the top-up invoice (`nx_invoices.payment_country`) and gift card redemptions; credit granted by staff, referral rewards and refunds do not count.
+
+Staff with `orders.manage` **approve** an order (it is set up immediately) or **reject** it (nothing is set up; refund the payment under Payments if appropriate). For a held **gift card purchase** (listed below the orders), *approve* issues the code and e-mails it to the buyer; *reject* means the code is never issued – refund the payment under Payments. Decisions are audit-logged (`order.fraud_*`, `gift_card.fraud_*`) and final.
+
+**Not assessed**: renewal, upgrade and add-on invoices – they apply to services that already passed the check with their order – and credit top-ups themselves (their credit is assessed when it pays an order). The check uses only data the panel already has – no external services; VPN/proxy detection would need an external provider and is not included.
 
 ## Status page and maintenance announcements
 
