@@ -22,6 +22,7 @@ services:
       - uploads:/var/www/nebrix/public/uploads
       - invoices:/var/www/nebrix/storage/invoices
       - attachments:/var/www/nebrix/storage/attachments
+      - private-uploads:/var/www/nebrix/storage/uploads
     restart: unless-stopped
 
   worker:
@@ -37,6 +38,7 @@ services:
     volumes:
       - invoices:/var/www/nebrix/storage/invoices
       - attachments:/var/www/nebrix/storage/attachments
+      - private-uploads:/var/www/nebrix/storage/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -54,6 +56,7 @@ services:
     volumes:
       - invoices:/var/www/nebrix/storage/invoices
       - attachments:/var/www/nebrix/storage/attachments
+      - private-uploads:/var/www/nebrix/storage/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -119,3 +122,4 @@ volumes:
   uploads:
   invoices:
   attachments:
+  private-uploads:

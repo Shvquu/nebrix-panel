@@ -33,7 +33,7 @@ A chat for **signed-in customers** at `/help/assistant` that answers questions f
 ### Attachments
 
 * Customers (new ticket and reply) and staff (reply) can attach files. Allowed are **PNG, JPEG, GIF and WebP images, PDF documents and plain text files (e.g. logs)**, detected from the file content (`finfo` plus an image header / `%PDF-` check / no NUL bytes) – never from the name or the type sent by the browser. Scripts, HTML, SVG, archives and office documents are refused. A text file named `.pdf` is stored as text.
-* Limits (settings): size per file (default 5 MB, max. 25 MB) and files per message (default 3, max. 10). Also check `upload_max_filesize` and `post_max_size` of PHP – a request above `post_max_size` arrives without data and is answered with the "session expired" page.
+* Limits (settings): size per file (default 5 MB, max. 25 MB), files per message (default 3, max. 10) and an upload quota per customer and day (`support.attachment_daily_mb`, default 50 MB). Downloads always carry the extension of the detected type (a script uploaded as `fix.cmd` is served as `fix.txt`); Unicode format and bidi characters are removed from file names. Also check `upload_max_filesize` and `post_max_size` of PHP – a request above `post_max_size` arrives without data and is answered with the "session expired" page.
 * Files are stored **outside the document root** in `storage/attachments/` under a random name (`<32 hex>.<ext>`, mode 0640) with their SHA-256; the original name (without path, control characters and quotes, max. 150 characters) is kept for display only. In Docker, mount `storage/attachments` as a volume so attachments survive a container rebuild.
 * Downloads only through the ticket controllers: the customer for their own tickets (`/tickets/<id>/attachments/<id>`, user-scoped lookup, other customers get 404), staff with `tickets.view` (`/admin/tickets/<id>/attachments/<id>`). The attachment must belong to the ticket in the URL. Responses are `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox` and `Cache-Control: no-store`. A file that is missing or whose SHA-256 no longer matches is not served (logged as error).
 * Attachments can be switched off; tickets then work without the file field.
@@ -56,10 +56,10 @@ A chat for **signed-in customers** at `/help/assistant` that answers questions f
 When *Accept e-mail replies* is on and a reply domain and the shared secret are set, ticket notifications (`ticket_reply`, `ticket_closed`) carry a personal **Reply-To** address:
 
 ```
-<local part>+<ticket ID>.<signature>@<reply domain>     e.g. support+1042.3f9c0a1b2c3d4e5f60718293@reply.example.com
+<local part>+<ticket ID>.<issue day>.<signature>@<reply domain>     e.g. support+1042.20785.3f9c0a1b2c3d4e5f60718293@reply.example.com
 ```
 
-The signature is an HMAC-SHA256 of the ticket ID with a key derived from `APP_KEY` (96 bits, lower-case hex), so addresses of other tickets cannot be constructed.
+The signature is an HMAC-SHA256 of the ticket ID and the issue day (days since 1970-01-01) with a key derived from `APP_KEY` (96 bits, lower-case hex), so addresses of other tickets cannot be constructed. An address is accepted for `support.reply_address_days` days (default 90) after it was issued; replies to older notifications are ignored and the customer answers in the customer area.
 
 Configure your mail provider (any provider that can forward inbound mail as JSON, or a small relay script) to receive mail for the reply domain and `POST` it to
 
@@ -74,7 +74,7 @@ X-Nebrix-Signature: sha256=<hex HMAC-SHA256 of "<timestamp>.<raw body>" with the
 {
   "message_id": "<CAF1234@mail.example.com>",
   "from": "Ada Lovelace <ada@example.com>",
-  "to": "support+1042.3f9c0a1b2c3d4e5f60718293@reply.example.com",
+  "to": "support+1042.20785.3f9c0a1b2c3d4e5f60718293@reply.example.com",
   "subject": "Re: New reply to your ticket \"Backup failed\"",
   "text": "plain-text body of the e-mail",
   "headers": {"Auto-Submitted": "no", "Precedence": "…"}
@@ -88,7 +88,7 @@ X-Nebrix-Signature: sha256=<hex HMAC-SHA256 of "<timestamp>.<raw body>" with the
 3. JSON with `message_id`, `from` and `text` (422).
 4. **Idempotency**: each Message-ID is processed once (`nx_ticket_inbound_mails`, SHA-256 of the ID; replays and provider retries answer `duplicate`).
 5. **Auto-replies and bounces** are ignored: `Auto-Submitted` other than `no`, `X-Autoreply`/`X-Autorespond`, `Precedence: bulk/junk/list/auto_reply`, `X-Failed-Recipients`, `multipart/report`, empty `Return-Path`, senders like `mailer-daemon@`/`postmaster@`/`noreply@` and subjects like "Out of office", "Automatische Antwort", "Undeliverable".
-6. The reply address must carry a valid signature for an existing ticket.
+6. The reply address must carry a valid signature for an existing ticket and must not be older than `support.reply_address_days`.
 7. The sender (`from`) must be the **ticket owner's** e-mail address, the account must be active and tickets enabled.
 8. At most 20 e-mail replies per ticket and 30 per sender and hour (429 with `Retry-After`, the provider retries later).
 9. Quoted text ("On … wrote:", "Am … schrieb …:", `>` lines, "-----Original Message-----", Outlook headers) and signatures ("-- ", "Sent from my …") are removed; an empty result is ignored. Text longer than 20,000 characters is shortened.
