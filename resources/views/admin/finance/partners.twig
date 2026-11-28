@@ -22,7 +22,7 @@
                 <td class="mono">{{ p.reference }}</td>
                 <td class="text-right">{{ p.amount|money(p.currency) }}</td>
                 <td class="mono small">**** {{ p.iban_last4 }}{% if p.bic %}<div>{{ p.bic }}</div>{% endif %}</td>
-                <td><span class="badge {{ p.status == 'paid' ? 'badge-success' : (p.status == 'rejected' ? 'badge-danger' : 'badge-warning') }}">{{ payout_statuses[p.status]|default(p.status)|t }}</span>{% if p.sepa_exported_at %}<div class="small muted">{{ 'SEPA file'|t }} {{ p.sepa_exported_at|d }}</div>{% endif %}{% if p.bank_reference %}<div class="small muted">{{ p.bank_reference }}</div>{% endif %}</td>
+                <td><span class="badge {{ p.status == 'paid' ? 'badge-success' : (p.status == 'rejected' ? 'badge-danger' : 'badge-warning') }}">{{ payout_statuses[p.status]|default(p.status)|t }}</span>{% if p.sepa_exported_at %}<div class="small muted">{{ 'SEPA file'|t }} {{ p.sepa_exported_at|d }}</div>{% endif %}{% if p.bank_reference %}<div class="small muted">{{ p.bank_reference }}</div>{% endif %}{% if p.note and p.status in ['requested', 'approved', 'rejected'] %}<div class="small muted">{{ p.note|t }}</div>{% endif %}</td>
                 <td class="actions">
                     {% if p.status == 'requested' %}
                     <form method="post" action="/admin/partners/payouts/{{ p.id }}/approve" class="inline">{{ csrf_field() }}<button class="btn btn-sm btn-primary" type="submit">{{ 'Approve'|t }}</button></form>
@@ -30,7 +30,10 @@
                     {% if p.status == 'approved' %}
                     <form method="post" action="/admin/partners/payouts/{{ p.id }}/paid" class="inline" data-confirm="{{ 'Has the amount been transferred?'|t }}">{{ csrf_field() }}<input type="text" name="bank_reference" maxlength="100" placeholder="{{ 'Bank reference (optional)'|t }}" aria-label="{{ 'Bank reference (optional)'|t }}"><button class="btn btn-sm btn-primary" type="submit">{{ 'Mark as paid'|t }}</button></form>
                     {% endif %}
-                    {% if p.status in ['requested', 'approved'] %}
+                    {% if p.status == 'approved' and p.sepa_exported_at %}
+                    <form method="post" action="/admin/partners/payouts/{{ p.id }}/sepa" class="inline" data-confirm="{{ 'Only if the first file was lost: check in your online banking that it was not executed before you upload this one.'|t }}">{{ csrf_field() }}<button class="btn btn-sm btn-outline" type="submit">{{ 'SEPA file again'|t }}</button></form>
+                    {% endif %}
+                    {% if p.status == 'requested' or (p.status == 'approved' and not p.sepa_exported_at) %}
                     <form method="post" action="/admin/partners/payouts/{{ p.id }}/reject" class="inline">{{ csrf_field() }}<input type="text" name="note" maxlength="255" required placeholder="{{ 'Reason'|t }}" aria-label="{{ 'Reason'|t }}"><button class="btn btn-sm btn-outline" type="submit">{{ 'Reject'|t }}</button></form>
                     {% endif %}
                 </td>

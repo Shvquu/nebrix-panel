@@ -50,8 +50,12 @@ final class PartnerController extends Controller
     {
         $this->partners->partner($id) ?? throw HttpException::notFound();
         $data = $this->validate($request, ['status' => 'required|in:active,suspended']);
-        $this->partners->setStatus($id, (string) $data['status'], $this->user($request)->id, $request->clientIp());
-        $this->flash($request, 'success', 'The partner status has been changed.');
+        try {
+            $this->partners->setStatus($id, (string) $data['status'], $this->user($request)->id, $request->clientIp());
+            $this->flash($request, 'success', 'The partner status has been changed.');
+        } catch (InvalidArgumentException $exception) {
+            $this->flash($request, 'error', $exception->getMessage());
+        }
 
         return $this->redirect('/admin/partners/' . $id);
     }
@@ -80,6 +84,23 @@ final class PartnerController extends Controller
     {
         try {
             $result = $this->partners->sepaExport([], $this->user($request)->id, $request->clientIp());
+        } catch (InvalidArgumentException $exception) {
+            $this->flash($request, 'error', $exception->getMessage());
+
+            return $this->redirect('/admin/partners');
+        }
+        if ($result['recalculated'] > 0) {
+            $this->flash($request, 'warning', 'Commissions of some approved payouts were reversed (refund or chargeback). They were recalculated, left out of the file and have to be approved again.');
+        }
+
+        return DocumentResponse::make($result['xml'], $result['message_id'] . '.xml', 'application/xml');
+    }
+
+    /** The SEPA file of one exported payout again (the first file was lost); same reference, nothing else changes. */
+    public function reexport(Request $request, int $id): Response
+    {
+        try {
+            $result = $this->partners->sepaReexport($id, $this->user($request)->id, $request->clientIp());
         } catch (InvalidArgumentException $exception) {
             $this->flash($request, 'error', $exception->getMessage());
 

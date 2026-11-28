@@ -33,6 +33,10 @@ use Throwable;
  * was already paid out, a negative adjustment is set off against later
  * payouts). Partners request a payout above a minimum; staff approve it, pay
  * it by bank transfer (optionally from a SEPA XML file) and mark it paid.
+ * The commissions of a payout are checked again when it is approved,
+ * exported and marked paid; reversals since the request recalculate a
+ * payout that is not in a SEPA file yet (new approval needed). A negative
+ * payable balance is set off against later commissions.
  *
  * Payout details (IBAN, account holder) are encrypted at rest and bound to
  * the partner or payout row. Commissions are a service of the partner to the
@@ -46,6 +50,10 @@ class PartnerService
 
     /** Payments that do not count: account credit and free orders. */
     private const EXCLUDED_GATEWAYS = "'credit', 'free'";
+
+    /** SQL condition on the invoice `i`: refunded (fully or partly), cancelled or charged back. */
+    private const LOST_INVOICE = "(i.`status` <> 'paid' OR i.`amount_refunded` > 0
+                     OR EXISTS (SELECT 1 FROM `nx_payment_events` e WHERE e.`invoice_id` = i.`id` AND e.`event_type` = 'payment.disputed'))";
 
     public function __construct(
         private readonly Connection $db,
@@ -220,26 +228,52 @@ class PartnerService
         return $payoutId;
     }
 
-    /** Staff approve a requested payout (not their own). */
+    /**
+     * Staff approve a requested payout (not their own). Its commissions are
+     * checked again first: when one was reversed in the meantime, the payout
+     * is recalculated and has to be approved again.
+     */
     public function approve(int $payoutId, int $actorId, ?string $ip): void
     {
+        $this->assertNotOwnPayout($payoutId, $actorId);
+        $this->refuseIfRecalculated($this->recheckPayout($payoutId));
         $this->transition($payoutId, ['requested'], 'approved', $actorId, ['approved_by' => $actorId, 'approved_at' => $this->clock->nowString()]);
         $this->audit->log($actorId, 'partner.payout_approved', 'partner_payout', $payoutId, [], $ip);
     }
 
-    /** Staff reject a payout: its commissions become payable again. */
+    /**
+     * Staff reject a payout: its commissions become payable again. Not for a
+     * payout in an exported SEPA file – the bank may execute that file, and a
+     * new request would be paid a second time (a lost file is exported again
+     * with sepaReexport()).
+     */
     public function reject(int $payoutId, int $actorId, string $note, ?string $ip): void
     {
         $this->db->transaction(function () use ($payoutId, $actorId, $note): void {
+            $exported = $this->db->fetchOne('SELECT `sepa_exported_at` FROM `nx_partner_payouts` WHERE `id` = ? FOR UPDATE', [$payoutId]);
+            if ($exported !== null && $exported['sepa_exported_at'] !== null) {
+                throw new InvalidArgumentException('This payout is in an exported SEPA file and can no longer be rejected. If the file was lost, download it again for this payout.');
+            }
             $this->transition($payoutId, ['requested', 'approved'], 'rejected', $actorId, ['rejected_by' => $actorId, 'rejected_at' => $this->clock->nowString(), 'note' => mb_substr($note, 0, 255)]);
             $this->db->run("UPDATE `nx_partner_commissions` SET `status` = 'payable', `payout_id` = NULL, `updated_at` = ? WHERE `payout_id` = ? AND `status` = 'requested'", [$this->clock->nowString(), $payoutId]);
         });
         $this->audit->log($actorId, 'partner.payout_rejected', 'partner_payout', $payoutId, ['note' => $note], $ip);
     }
 
-    /** Staff transferred the money: payout and commissions are paid. */
+    /**
+     * Staff transferred the money: payout and commissions are paid. Commissions
+     * reversed since the approval stop a payout that is not in a SEPA file yet
+     * (recalculated, to be approved again); the amount of an exported payout is
+     * final – reversals after the export are set off against later commissions.
+     */
     public function markPaid(int $payoutId, int $actorId, string $bankReference, ?string $ip): void
     {
+        $this->assertNotOwnPayout($payoutId, $actorId);
+        $state = $this->recheckPayout($payoutId);
+        if ($state === 'exported') {
+            $this->logger->warning('Commissions of an exported partner payout were reversed; they are set off against later commissions', ['payout' => $payoutId]);
+        }
+        $this->refuseIfRecalculated($state);
         $payout = $this->db->transaction(function () use ($payoutId, $actorId, $bankReference): array {
             $payout = $this->transition($payoutId, ['approved'], 'paid', $actorId, ['paid_by' => $actorId, 'paid_at' => $this->clock->nowString(), 'bank_reference' => mb_substr($bankReference, 0, 100) ?: null]);
             $this->db->run("UPDATE `nx_partner_commissions` SET `status` = 'paid', `updated_at` = ? WHERE `payout_id` = ? AND `status` = 'requested'", [$this->clock->nowString(), $payoutId]);
@@ -286,37 +320,121 @@ class PartnerService
         });
     }
 
+    private function assertNotOwnPayout(int $payoutId, int $actorId): void
+    {
+        $partnerId = $this->db->fetchValue('SELECT `partner_id` FROM `nx_partner_payouts` WHERE `id` = ?', [$payoutId]);
+        if ($partnerId === null) {
+            throw new InvalidArgumentException('The payout was not found.');
+        }
+        if ((int) $partnerId === $actorId) {
+            throw new InvalidArgumentException('You cannot process your own payout.');
+        }
+    }
+
+    /**
+     * Checks the commissions of an open payout again (before it is approved,
+     * exported or marked paid): commissions whose invoice was refunded,
+     * cancelled or charged back since the request are reversed. A payout that
+     * is not in a SEPA file yet takes the reversal entries over: its amount
+     * is recalculated and it goes back to "requested" (a new approval is
+     * needed); when nothing is left to pay, it is rejected and its entries
+     * become payable again (a negative balance is set off against later
+     * commissions). The amount of an exported payout is final: its
+     * reversals stay payable entries that are set off against later
+     * commissions.
+     *
+     * @return 'unchanged'|'recalculated'|'rejected'|'exported'
+     */
+    private function recheckPayout(int $payoutId): string
+    {
+        $lost = $this->db->fetchAll(
+            "SELECT c.`id` FROM `nx_partner_commissions` c JOIN `nx_invoices` i ON i.`id` = c.`invoice_id`
+              WHERE c.`payout_id` = ? AND c.`kind` = 'accrual' AND c.`status` = 'requested' AND " . self::LOST_INVOICE,
+            [$payoutId],
+        );
+        foreach ($lost as $row) {
+            $this->reverseOne((int) $row['id']);
+        }
+
+        /** @var 'unchanged'|'recalculated'|'rejected'|'exported' $state */
+        $state = $this->db->transaction(function () use ($payoutId): string {
+            $payout = $this->db->fetchOne('SELECT * FROM `nx_partner_payouts` WHERE `id` = ? FOR UPDATE', [$payoutId]);
+            if ($payout === null || !in_array($payout['status'], ['requested', 'approved'], true)) {
+                return 'unchanged';
+            }
+            // Reversal entries for invoices of this payout that are not part of it yet.
+            $reversals = $this->db->fetchAll(
+                "SELECT `id` FROM `nx_partner_commissions`
+                  WHERE `partner_id` = ? AND `kind` = 'adjustment' AND `status` IN ('pending', 'payable') AND `payout_id` IS NULL
+                    AND `invoice_id` IN (SELECT `invoice_id` FROM `nx_partner_commissions` WHERE `payout_id` = ? AND `kind` = 'accrual')
+                    FOR UPDATE",
+                [(int) $payout['partner_id'], $payoutId],
+            );
+            if ($reversals === []) {
+                return 'unchanged';
+            }
+            if ($payout['sepa_exported_at'] !== null) {
+                return 'exported';
+            }
+            $now = $this->clock->nowString();
+            $ids = implode(',', array_map(static fn (array $row): int => (int) $row['id'], $reversals));
+            $this->db->run("UPDATE `nx_partner_commissions` SET `status` = 'requested', `payout_id` = ?, `updated_at` = ? WHERE `id` IN ({$ids})", [$payoutId, $now]);
+            $amount = (int) $this->db->fetchValue("SELECT COALESCE(SUM(`amount`), 0) FROM `nx_partner_commissions` WHERE `payout_id` = ? AND `status` = 'requested'", [$payoutId]);
+            if ($amount <= 0) {
+                $this->db->update('nx_partner_payouts', ['status' => 'rejected', 'rejected_at' => $now, 'note' => 'All commissions of this payout were reversed (refund or chargeback).', 'updated_at' => $now], ['id' => $payoutId]);
+                $this->db->run("UPDATE `nx_partner_commissions` SET `status` = 'payable', `payout_id` = NULL, `updated_at` = ? WHERE `payout_id` = ? AND `status` = 'requested'", [$now, $payoutId]);
+                $this->audit->log(null, 'partner.payout_rejected', 'partner_payout', $payoutId, ['reason' => 'commissions_reversed', 'amount' => (int) $payout['amount']]);
+
+                return 'rejected';
+            }
+            $this->db->update('nx_partner_payouts', [
+                'amount' => $amount,
+                'status' => 'requested',
+                'approved_by' => null,
+                'approved_at' => null,
+                'note' => 'Recalculated: commissions were reversed after the request (refund or chargeback).',
+                'updated_at' => $now,
+            ], ['id' => $payoutId]);
+            $this->audit->log(null, 'partner.payout_recalculated', 'partner_payout', $payoutId, ['from' => (int) $payout['amount'], 'to' => $amount, 'was' => $payout['status']]);
+
+            return 'recalculated';
+        });
+
+        return $state;
+    }
+
+    private function refuseIfRecalculated(string $state): void
+    {
+        if ($state === 'recalculated') {
+            throw new InvalidArgumentException('Commissions of this payout were reversed (refund or chargeback). The payout has been recalculated – check the new amount and approve it again.');
+        }
+        if ($state === 'rejected') {
+            throw new InvalidArgumentException('All commissions of this payout were reversed (refund or chargeback). The payout has been rejected.');
+        }
+    }
+
     /**
      * SEPA credit transfer file (pain.001.001.09) for approved payouts that
-     * were not exported yet (or the given ones). Marks them as exported.
+     * were not exported yet (or the given ones among them). Marks them as
+     * exported. Every payout is checked again first; one whose commissions
+     * were reversed is recalculated and left out (it needs a new approval).
      *
      * @param list<int> $payoutIds empty = all approved, not yet exported
-     * @return array{xml: string, count: int, total: int, message_id: string}
+     * @return array{xml: string, count: int, total: int, message_id: string, recalculated: int}
      */
     public function sepaExport(array $payoutIds, int $actorId, ?string $ip): array
     {
-        $debtor = [
-            'name' => $this->settings->string('invoice.bank_account_holder') ?: $this->settings->string('general.company_name'),
-            'iban' => $this->settings->string('invoice.bank_iban'),
-            'bic' => $this->settings->string('invoice.bank_bic'),
-        ];
-        $result = $this->db->transaction(function () use ($payoutIds, $debtor): array {
-            $where = $payoutIds === [] ? 'p.`sepa_exported_at` IS NULL' : 'p.`id` IN (' . implode(',', array_map('intval', $payoutIds)) . ')';
+        $where = 'p.`sepa_exported_at` IS NULL' . ($payoutIds === [] ? '' : ' AND p.`id` IN (' . implode(',', array_map('intval', $payoutIds)) . ')');
+        $recalculated = 0;
+        foreach ($this->db->fetchAll("SELECT p.`id` FROM `nx_partner_payouts` p WHERE p.`status` = 'approved' AND p.`currency` = 'EUR' AND {$where}") as $candidate) {
+            $recalculated += in_array($this->recheckPayout((int) $candidate['id']), ['recalculated', 'rejected'], true) ? 1 : 0;
+        }
+        $debtor = $this->debtor();
+        $result = $this->db->transaction(function () use ($where, $debtor): array {
             $payouts = $this->db->fetchAll(
                 "SELECT p.* FROM `nx_partner_payouts` p WHERE p.`status` = 'approved' AND p.`currency` = 'EUR' AND {$where} ORDER BY p.`id` FOR UPDATE",
             );
-            $transfers = [];
-            foreach ($payouts as $payout) {
-                $id = (int) $payout['id'];
-                $transfers[] = [
-                    'end_to_end' => (string) $payout['reference'],
-                    'amount' => (int) $payout['amount'],
-                    'name' => $this->encrypter->decrypt((string) $payout['holder_encrypted'], 'partner_payout:' . $id . ':holder'),
-                    'iban' => $this->encrypter->decrypt((string) $payout['iban_encrypted'], 'partner_payout:' . $id . ':iban'),
-                    'bic' => (string) ($payout['bic'] ?? ''),
-                    'remittance' => 'Partnerprovision ' . $payout['reference'],
-                ];
-            }
+            $transfers = array_map(fn (array $payout): array => $this->transfer($payout), $payouts);
             $now = $this->clock->now();
             $messageId = 'NXSEPA-' . $now->format('YmdHis') . '-' . strtoupper(bin2hex(random_bytes(3)));
             $xml = $this->sepa->build($messageId, $now, $this->nextBusinessDay($now), $debtor, $transfers);
@@ -326,9 +444,68 @@ class PartnerService
 
             return ['xml' => $xml, 'count' => count($transfers), 'total' => array_sum(array_column($transfers, 'amount')), 'message_id' => $messageId];
         });
-        $this->audit->log($actorId, 'partner.sepa_exported', 'partner_payout', null, ['count' => $result['count'], 'total' => $result['total'], 'message_id' => $result['message_id']], $ip);
+        $this->audit->log($actorId, 'partner.sepa_exported', 'partner_payout', null, ['count' => $result['count'], 'total' => $result['total'], 'message_id' => $result['message_id'], 'recalculated' => $recalculated], $ip);
 
-        return $result;
+        return $result + ['recalculated' => $recalculated];
+    }
+
+    /**
+     * The SEPA file of one exported, not yet paid payout again (the first
+     * file was lost): same amount, same payout details, same end-to-end ID
+     * (the payout reference) and remittance text. The message ID is derived
+     * from the payout reference, so every re-export of a payout carries the
+     * same one and a bank that checks for duplicate files refuses a second
+     * upload. Nothing changes in the payout; staff check in the online
+     * banking that the first file was not executed before uploading it.
+     *
+     * @return array{xml: string, count: int, total: int, message_id: string}
+     */
+    public function sepaReexport(int $payoutId, int $actorId, ?string $ip): array
+    {
+        $this->assertNotOwnPayout($payoutId, $actorId);
+        $payout = (array) $this->db->fetchOne('SELECT * FROM `nx_partner_payouts` WHERE `id` = ?', [$payoutId]);
+        if ($payout['status'] !== 'approved' || $payout['sepa_exported_at'] === null || $payout['currency'] !== 'EUR') {
+            throw new InvalidArgumentException('Only exported payouts that have not been marked as paid can be exported again.');
+        }
+        $transfer = $this->transfer($payout);
+        $now = $this->clock->now();
+        $messageId = 'NXSEPA-R-' . $payout['reference'];
+        $xml = $this->sepa->build($messageId, $now, $this->nextBusinessDay($now), $this->debtor(), [$transfer]);
+        $this->audit->log($actorId, 'partner.sepa_reexported', 'partner_payout', $payoutId, ['amount' => $transfer['amount'], 'message_id' => $messageId, 'first_export' => (string) $payout['sepa_exported_at']], $ip);
+
+        return ['xml' => $xml, 'count' => 1, 'total' => $transfer['amount'], 'message_id' => $messageId];
+    }
+
+    /**
+     * @return array{name: string, iban: string, bic: string}
+     */
+    private function debtor(): array
+    {
+        return [
+            'name' => $this->settings->string('invoice.bank_account_holder') ?: $this->settings->string('general.company_name'),
+            'iban' => $this->settings->string('invoice.bank_iban'),
+            'bic' => $this->settings->string('invoice.bank_bic'),
+        ];
+    }
+
+    /**
+     * The transfer of a payout in the SEPA file (from the payout's own encrypted snapshot of the details).
+     *
+     * @param array<string, mixed> $payout
+     * @return array{end_to_end: string, amount: int, name: string, iban: string, bic: string, remittance: string}
+     */
+    private function transfer(array $payout): array
+    {
+        $id = (int) $payout['id'];
+
+        return [
+            'end_to_end' => (string) $payout['reference'],
+            'amount' => (int) $payout['amount'],
+            'name' => $this->encrypter->decrypt((string) $payout['holder_encrypted'], 'partner_payout:' . $id . ':holder'),
+            'iban' => $this->encrypter->decrypt((string) $payout['iban_encrypted'], 'partner_payout:' . $id . ':iban'),
+            'bic' => (string) ($payout['bic'] ?? ''),
+            'remittance' => 'Partnerprovision ' . $payout['reference'],
+        ];
     }
 
     private function nextBusinessDay(DateTimeImmutable $date): DateTimeImmutable
@@ -362,7 +539,11 @@ class PartnerService
         return $result;
     }
 
-    /** New commissions for invoices paid by referred customers of active partners. */
+    /**
+     * New commissions for invoices paid by referred customers of active
+     * partners – only for invoices paid while the partner was active (not in
+     * a suspension period, also after a reactivation).
+     */
     private function accrue(): int
     {
         $rate = $this->rateBp();
@@ -381,6 +562,8 @@ class PartnerService
                 AND EXISTS (SELECT 1 FROM `nx_transactions` t WHERE t.`invoice_id` = i.`id` AND t.`type` = 'payment' AND t.`status` = 'completed'
                                AND t.`amount` > 0 AND t.`gateway` NOT IN (" . self::EXCLUDED_GATEWAYS . "))
                 AND NOT EXISTS (SELECT 1 FROM `nx_payment_events` e WHERE e.`invoice_id` = i.`id` AND e.`event_type` = 'payment.disputed')
+                AND NOT EXISTS (SELECT 1 FROM `nx_partner_suspensions` s WHERE s.`partner_id` = r.`referrer_id`
+                                   AND i.`paid_at` >= s.`suspended_at` AND (s.`reactivated_at` IS NULL OR i.`paid_at` < s.`reactivated_at`))
                 AND NOT EXISTS (SELECT 1 FROM `nx_partner_commissions` c WHERE c.`accrual_key` = CONCAT('inv:', i.`id`))
            ORDER BY i.`paid_at`, i.`id` LIMIT 500",
             [$this->currency()],
@@ -412,10 +595,9 @@ class PartnerService
     {
         $rows = $this->db->fetchAll(
             "SELECT c.`id` FROM `nx_partner_commissions` c JOIN `nx_invoices` i ON i.`id` = c.`invoice_id`
-              WHERE c.`kind` = 'accrual' AND c.`status` <> 'reversed' " . ($partnerId !== null ? 'AND c.`partner_id` = ' . $partnerId : '') . "
-                AND (i.`status` <> 'paid' OR i.`amount_refunded` > 0
-                     OR EXISTS (SELECT 1 FROM `nx_payment_events` e WHERE e.`invoice_id` = i.`id` AND e.`event_type` = 'payment.disputed'))
-              LIMIT 500",
+              WHERE c.`kind` = 'accrual' AND c.`status` <> 'reversed' " . ($partnerId !== null ? 'AND c.`partner_id` = ' . $partnerId : '') . '
+                AND ' . self::LOST_INVOICE . '
+              LIMIT 500',
         );
         $reversed = 0;
         foreach ($rows as $row) {
@@ -565,13 +747,32 @@ class PartnerService
         );
     }
 
-    /** Staff suspend or reactivate a partner. */
+    /**
+     * Staff suspend or reactivate a partner (never their own partner account).
+     * Each suspension is recorded as a period: invoices paid in it earn no
+     * commission, also after the reactivation.
+     */
     public function setStatus(int $userId, string $status, int $actorId, ?string $ip): bool
     {
         if (!in_array($status, [self::ACTIVE, self::SUSPENDED], true)) {
             throw new InvalidArgumentException('Unknown status.');
         }
-        $changed = $this->db->run('UPDATE `nx_partners` SET `status` = ?, `updated_at` = ? WHERE `user_id` = ? AND `status` <> ?', [$status, $this->clock->nowString(), $userId, $status])->rowCount() > 0;
+        if ($userId === $actorId) {
+            throw new InvalidArgumentException('You cannot change the status of your own partner account.');
+        }
+        $changed = $this->db->transaction(function () use ($userId, $status, $actorId): bool {
+            $now = $this->clock->nowString();
+            if ($this->db->run('UPDATE `nx_partners` SET `status` = ?, `updated_at` = ? WHERE `user_id` = ? AND `status` <> ?', [$status, $now, $userId, $status])->rowCount() === 0) {
+                return false;
+            }
+            if ($status === self::SUSPENDED) {
+                $this->db->insert('nx_partner_suspensions', ['partner_id' => $userId, 'suspended_at' => $now, 'suspended_by' => $actorId]);
+            } else {
+                $this->db->run('UPDATE `nx_partner_suspensions` SET `reactivated_at` = ?, `reactivated_by` = ? WHERE `partner_id` = ? AND `reactivated_at` IS NULL', [$now, $actorId, $userId]);
+            }
+
+            return true;
+        });
         if ($changed) {
             $this->audit->log($actorId, 'partner.status_changed', 'user', $userId, ['status' => $status], $ip);
         }

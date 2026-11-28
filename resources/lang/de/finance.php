@@ -439,6 +439,16 @@ return [
     'The payment was charged back.' => 'Die Zahlung wurde zurückgebucht.',
     'The invoice was cancelled.' => 'Die Rechnung wurde storniert.',
     'The invoice was refunded.' => 'Die Rechnung wurde erstattet.',
+    'Commissions of this payout were reversed (refund or chargeback). The payout has been recalculated – check the new amount and approve it again.' => 'Provisionen dieser Auszahlung wurden storniert (Erstattung oder Rückbuchung). Die Auszahlung wurde neu berechnet – prüfen Sie den neuen Betrag und geben Sie sie erneut frei.',
+    'All commissions of this payout were reversed (refund or chargeback). The payout has been rejected.' => 'Alle Provisionen dieser Auszahlung wurden storniert (Erstattung oder Rückbuchung). Die Auszahlung wurde abgelehnt.',
+    'All commissions of this payout were reversed (refund or chargeback).' => 'Alle Provisionen dieser Auszahlung wurden storniert (Erstattung oder Rückbuchung).',
+    'Recalculated: commissions were reversed after the request (refund or chargeback).' => 'Neu berechnet: Nach dem Antrag wurden Provisionen storniert (Erstattung oder Rückbuchung).',
+    'This payout is in an exported SEPA file and can no longer be rejected. If the file was lost, download it again for this payout.' => 'Diese Auszahlung ist in einer exportierten SEPA-Datei enthalten und kann nicht mehr abgelehnt werden. Ist die Datei verloren gegangen, laden Sie sie für diese Auszahlung erneut herunter.',
+    'Only exported payouts that have not been marked as paid can be exported again.' => 'Nur exportierte Auszahlungen, die noch nicht als bezahlt markiert sind, können erneut exportiert werden.',
+    'Commissions of some approved payouts were reversed (refund or chargeback). They were recalculated, left out of the file and have to be approved again.' => 'Provisionen einiger freigegebener Auszahlungen wurden storniert (Erstattung oder Rückbuchung). Diese Auszahlungen wurden neu berechnet, nicht in die Datei aufgenommen und müssen erneut freigegeben werden.',
+    'SEPA file again' => 'SEPA-Datei erneut',
+    'Only if the first file was lost: check in your online banking that it was not executed before you upload this one.' => 'Nur wenn die erste Datei verloren gegangen ist: Prüfen Sie im Online-Banking, dass sie nicht ausgeführt wurde, bevor Sie diese hochladen.',
+    'You cannot change the status of your own partner account.' => 'Sie können den Status Ihres eigenen Partnerkontos nicht ändern.',
 
     // --------------------------------------------------------- reseller tiers
     'Rules move customers into customer groups (and their discounts). Evaluated daily: upgrades at once, at most one downgrade per :days days. Customers in other groups assigned by hand are not changed.' => 'Regeln ordnen Kunden Kundengruppen (und deren Rabatten) zu. Tägliche Auswertung: Höherstufungen sofort, höchstens eine Herabstufung je :days Tage. Kunden in anderen, von Hand zugewiesenen Gruppen bleiben unverändert.',

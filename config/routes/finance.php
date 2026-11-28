@@ -59,6 +59,7 @@ return static function (Router $r): void {
             $r->post('/partners/payouts/{id:\d+}/reject', [Admin\PartnerController::class, 'reject']);
             $r->post('/partners/payouts/{id:\d+}/paid', [Admin\PartnerController::class, 'markPaid']);
             $r->post('/partners/payouts/sepa', [Admin\PartnerController::class, 'sepa']);
+            $r->post('/partners/payouts/{id:\d+}/sepa', [Admin\PartnerController::class, 'reexport']);
         });
 
         $r->group(['middleware' => ['permission:customer_groups.manage']], static function (Router $r): void {
