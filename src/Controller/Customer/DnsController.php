@@ -22,7 +22,8 @@ use Psr\Log\LoggerInterface;
 /**
  * DNS records of a customer's domain whose zone is hosted at the registrar.
  * Scoped to the signed-in customer; changes need the "manage services" right
- * of the customer group, are rate-limited per domain and audit-logged.
+ * of the domain owner's customer group (also for team members), are
+ * rate-limited per domain and audit-logged.
  */
 final class DnsController extends Controller
 {
@@ -68,7 +69,7 @@ final class DnsController extends Controller
             'editing' => $editing,
             'types' => array_combine(DnsRecordValidator::TYPES, DnsRecordValidator::TYPES),
             'max_records' => DnsZoneService::MAX_RECORDS,
-            'may_manage' => $this->mayManage($request),
+            'may_manage' => $this->mayManage($request, $service),
         ]);
     }
 
@@ -97,7 +98,7 @@ final class DnsController extends Controller
     private function change(Request $request, int $id, callable $change, string $message): Response
     {
         $service = $this->find($request, $id);
-        if (!$this->mayManage($request) || !$this->dns->available($service)) {
+        if (!$this->mayManage($request, $service) || !$this->dns->available($service)) {
             throw HttpException::forbidden();
         }
         if (!$this->limiter->attempt('domain-dns:' . $id, max(1, $this->settings->int('server.dns_changes_per_hour')), 3600)) {
@@ -141,13 +142,21 @@ final class DnsController extends Controller
         return $recordId;
     }
 
-    private function mayManage(Request $request): bool
+    /**
+     * The "manage services" right of the customer group of the domain's
+     * owner – for team members as well (like ServiceController::mayManage;
+     * the team permission itself is checked by find()).
+     */
+    private function mayManage(Request $request, Service $service): bool
     {
         $user = $this->user($request);
-        if ($user->customerGroupId === null) {
+        $groupId = $service->userId === $user->id
+            ? $user->customerGroupId
+            : $this->container->get(\Nebrix\Repository\UserRepository::class)->find($service->userId)?->customerGroupId;
+        if ($groupId === null) {
             return true;
         }
-        $group = $this->groups->find($user->customerGroupId);
+        $group = $this->groups->find($groupId);
 
         return $group === null || (bool) $group['can_manage_services'];
     }

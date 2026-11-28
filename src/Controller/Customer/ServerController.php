@@ -21,8 +21,9 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Server self-service of customers: snapshots, resource graphs and reverse
- * DNS. Every lookup is scoped to the signed-in customer (IDOR); changes need
- * the "manage services" right of the customer group and are rate-limited.
+ * DNS. Every lookup is scoped to the signed-in customer (IDOR); snapshots
+ * and reverse DNS need the "manage services" right of the service owner's
+ * customer group (also for team members); changes are rate-limited.
  */
 final class ServerController extends Controller
 {
@@ -42,7 +43,7 @@ final class ServerController extends Controller
     public function snapshots(Request $request, int $id): Response
     {
         $service = $this->find($request, $id);
-        if (!$this->mayManage($request) || !$this->snapshots->available($service)) {
+        if (!$this->mayManage($request, $service) || !$this->snapshots->available($service)) {
             throw HttpException::notFound();
         }
         $snapshots = [];
@@ -95,7 +96,7 @@ final class ServerController extends Controller
     private function snapshotRequest(Request $request, int $id, string $action, string $name, ?string $description, string $message): Response
     {
         $service = $this->find($request, $id);
-        if (!$this->mayManage($request) || !$this->snapshots->available($service)) {
+        if (!$this->mayManage($request, $service) || !$this->snapshots->available($service)) {
             throw HttpException::notFound();
         }
         if (!$this->limiter->attempt('server-snapshot:' . $id, max(1, $this->settings->int('server.snapshot_requests_per_hour')), 3600)) {
@@ -158,7 +159,7 @@ final class ServerController extends Controller
     public function reverseDns(Request $request, int $id): Response
     {
         $service = $this->find($request, $id);
-        if (!$this->mayManage($request) || !$this->rdns->available($service)) {
+        if (!$this->mayManage($request, $service) || !$this->rdns->available($service)) {
             throw HttpException::notFound();
         }
         $overview = ['addresses' => [], 'subnets' => []];
@@ -197,7 +198,7 @@ final class ServerController extends Controller
     private function rdnsChange(Request $request, int $id, callable $change, string $message): Response
     {
         $service = $this->find($request, $id);
-        if (!$this->mayManage($request) || !$this->rdns->available($service)) {
+        if (!$this->mayManage($request, $service) || !$this->rdns->available($service)) {
             throw HttpException::notFound();
         }
         if (!$this->limiter->attempt('server-rdns:' . $id, max(1, $this->settings->int('server.rdns_changes_per_hour')), 3600)) {
@@ -218,13 +219,21 @@ final class ServerController extends Controller
 
     // ------------------------------------------------------------------------
 
-    private function mayManage(Request $request): bool
+    /**
+     * The "manage services" right of the customer group of the service's
+     * owner – for team members as well (like ServiceController::mayManage;
+     * the team permission itself is checked by find()).
+     */
+    private function mayManage(Request $request, Service $service): bool
     {
         $user = $this->user($request);
-        if ($user->customerGroupId === null) {
+        $groupId = $service->userId === $user->id
+            ? $user->customerGroupId
+            : $this->container->get(\Nebrix\Repository\UserRepository::class)->find($service->userId)?->customerGroupId;
+        if ($groupId === null) {
             return true;
         }
-        $group = $this->groups->find($user->customerGroupId);
+        $group = $this->groups->find($groupId);
 
         return $group === null || (bool) $group['can_manage_services'];
     }
