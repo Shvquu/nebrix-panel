@@ -9,6 +9,7 @@ use Nebrix\Integration\IntegrationException;
 use Nebrix\Network\IpPoolService;
 use Nebrix\Provisioning\HetznerRobotProvisioner;
 use Nebrix\Provisioning\ServiceStateException;
+use Nebrix\Server\ReverseDns\ReverseDnsCleanupJob;
 use Nebrix\Server\ReverseDns\ReverseDnsService;
 use Nebrix\Service\Service;
 use Nebrix\Service\ServiceRepository;
@@ -172,5 +173,69 @@ final class ReverseDnsTest extends IntegrationTestCase
             self::fail('Reverse DNS for a pool without Robot.');
         } catch (ServiceStateException) {
         }
+    }
+
+    public function testReleasedAddressesLoseTheirPtrRecordAndCachedValuesStayWithTheirService(): void
+    {
+        $pools = $this->app->container()->get(IpPoolService::class);
+        $linked = $pools->createPool('Hetzner subnet', '203.0.113.64/29', '203.0.113.65', null, null);
+        $pools->setRdnsIntegration($linked, $this->robotId);
+        $plain = $pools->createPool('Local', '192.0.2.0/29', '192.0.2.1', null, null);
+        $proxmox = $this->createIntegration('proxmox', ['base_url' => 'https://203.0.113.10:8006', 'token_id' => 'nebrix@pve!panel', 'verify_tls' => true], ['token_secret' => '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0']);
+        $server = function (int $pool) use ($proxmox): Service {
+            $service = $this->createService($this->createUser(), 'lxc', $proxmox, ['ip_pool_id' => $pool]);
+            $this->db->update('nx_services', ['status' => 'active'], ['id' => $service->id]);
+
+            return $this->reload($service->id);
+        };
+        $jobs = fn (): array => $this->db->fetchAll("SELECT * FROM nx_jobs WHERE type = 'service.rdns_cleanup' ORDER BY id");
+        $cleanup = $this->app->container()->get(ReverseDnsCleanupJob::class);
+
+        $a = $server($linked);
+        self::assertSame('203.0.113.66', $pools->allocate($linked, $a->id, 4)['address']);
+        self::assertSame('203.0.113.67', $pools->allocateAdditional($linked, $a->id, 'addon:5')['address']);
+        $this->rdns()->set($this->reload($a->id), '203.0.113.66', 'a.example.com', null, null);
+        $this->rdns()->set($this->reload($a->id), '203.0.113.67', 'extra.example.com', null, null);
+
+        // Releasing the additional address queues the removal of its PTR record.
+        self::assertTrue($pools->releaseAdditional('addon:5'));
+        self::assertCount(1, $jobs());
+        $payload = (array) json_decode((string) $jobs()[0]['payload'], true);
+        self::assertSame(['service_id' => $a->id, 'address' => '203.0.113.67', 'integration_id' => $this->robotId], $payload);
+        self::assertStringStartsWith('service.rdns_cleanup:' . $a->id . ':', (string) $jobs()[0]['unique_key']);
+        $cleanup->handle($payload);
+        self::assertCount(1, $this->http->requests('DELETE', '/rdns/203.0.113.67'));
+        self::assertArrayNotHasKey('203.0.113.67', $this->ptr);
+        self::assertSame(1, (int) $this->db->fetchValue("SELECT COUNT(*) FROM nx_audit_log WHERE action = 'service.rdns_released' AND target_id = ?", [$a->id]));
+        $cleanup->handle($payload); // idempotent: an already removed record counts as done
+        self::assertCount(2, $this->http->requests('DELETE', '/rdns/203.0.113.67'));
+
+        // Terminated (all addresses released) and the address handed out again before the job ran:
+        // the record may belong to the new holder now and is left alone.
+        self::assertSame(1, $pools->release($a->id));
+        self::assertCount(2, $jobs());
+        $b = $server($linked);
+        self::assertSame('203.0.113.66', $pools->allocate($linked, $b->id, 4)['address']);
+        $this->rdns()->set($this->reload($b->id), '203.0.113.66', 'b.example.com', null, null);
+        $cleanup->handle((array) json_decode((string) $jobs()[1]['payload'], true));
+        self::assertSame([], $this->http->requests('DELETE', '/rdns/203.0.113.66'));
+        self::assertSame('b.example.com', $this->ptr['203.0.113.66']);
+
+        // A cached PTR value is bound to the service: the next holder of an address reads it live.
+        $c = $server($linked);
+        self::assertSame('203.0.113.67', $pools->allocateAdditional($linked, $c->id, 'addon:6')['address']);
+        $this->rdns()->set($this->reload($c->id), '203.0.113.67', 'c.example.com', null, null);
+        $d = $server($linked);
+        $pools->allocate($linked, $d->id, 4);
+        $this->db->update('nx_ip_addresses', ['service_id' => $d->id, 'addon_key' => 'addon:7'], ['address' => '203.0.113.67']); // moved without a release
+        $this->ptr['203.0.113.67'] = 'changed-at-robot.example.com';
+        self::assertContains('changed-at-robot.example.com', array_column($this->rdns()->overview($this->reload($d->id))['addresses'], 'ptr', 'ip'));
+
+        // Pools without reverse DNS queue nothing; a final failure is only logged.
+        $plainServer = $server($plain);
+        $pools->allocate($plain, $plainServer->id, 4);
+        $pools->release($plainServer->id);
+        self::assertCount(2, $jobs());
+        $cleanup->failed($payload, 'Robot unreachable');
     }
 }

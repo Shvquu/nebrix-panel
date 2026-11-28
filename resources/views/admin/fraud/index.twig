@@ -25,4 +25,30 @@
     {% endfor %}
     </tbody>
 </table></div></div>
+
+<div class="card">
+    <div class="card-header"><h2>{{ 'Gift card purchases'|t }}</h2><span class="muted small">{{ 'Paid, but the code is only issued and e-mailed after approval.'|t }}</span></div>
+    <div class="table-wrap"><table class="table">
+    <thead><tr><th>{{ 'Invoice'|t }}</th><th>{{ 'Customer'|t }}</th><th class="text-right">{{ 'Value'|t }}</th><th>{{ 'Score'|t }}</th><th>{{ 'Reasons'|t }}</th><th>{{ 'Status'|t }}</th><th></th></tr></thead>
+    <tbody>
+    {% for g in gift_cards %}
+        <tr>
+            <td><a href="/admin/invoices/{{ g.id }}" class="mono">{{ g.number }}</a><div class="small muted">{{ (g.paid_at ?: g.created_at)|dt }}{% if g.payment_country %} · {{ g.payment_country }}{% endif %}</div></td>
+            <td><a href="/admin/customers/{{ g.user_id }}">{{ g.company ?: (g.first_name ~ ' ' ~ g.last_name)|trim }}</a><div class="small muted">{{ g.email }}</div></td>
+            <td class="text-right">{{ g.total|money(g.currency) }}</td>
+            <td><strong>{{ g.fraud_score }}</strong></td>
+            <td class="small">{% for r in g.reasons %}{{ ('fraud.' ~ r.rule)|t }} (+{{ r.points }}){% if r.detail %}: {{ r.detail }}{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+            <td>{% if g.fraud_status == 'review' %}<span class="badge badge-warning">{{ 'waiting'|t }}</span>{% elseif g.fraud_status == 'approved' %}<span class="badge badge-success">{{ 'approved'|t }}</span>{% else %}<span class="badge badge-danger">{{ 'rejected'|t }}</span>{% endif %}</td>
+            <td class="actions">
+                {% if g.fraud_status == 'review' and can('orders.manage') %}
+                <form method="post" action="/admin/orders/review/gift-cards/{{ g.id }}/approve" class="inline" data-confirm="{{ 'Approve this purchase? The gift card code is issued and e-mailed to the buyer.'|t }}">{{ csrf_field() }}<button class="btn btn-sm btn-primary" type="submit">{{ 'Approve'|t }}</button></form>
+                <form method="post" action="/admin/orders/review/gift-cards/{{ g.id }}/reject" class="inline" data-confirm="{{ 'Reject this purchase? No gift card code will be issued.'|t }}">{{ csrf_field() }}<button class="btn btn-sm btn-danger" type="submit">{{ 'Reject'|t }}</button></form>
+                {% endif %}
+            </td>
+        </tr>
+    {% else %}
+        <tr><td colspan="7" class="empty">{{ 'No gift card purchases are waiting for review.'|t }}</td></tr>
+    {% endfor %}
+    </tbody>
+</table></div></div>
 {% endblock %}

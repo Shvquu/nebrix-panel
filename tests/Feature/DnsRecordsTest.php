@@ -118,4 +118,33 @@ final class DnsRecordsTest extends FeatureTestCase
         self::assertSame(403, $this->post('/services/' . $readOnly->id . '/dns/records', ['type' => 'A', 'name' => 'x', 'content' => '203.0.113.1'])->status());
         self::assertCount(1, $this->skrimeDns->updates);
     }
+
+    public function testThePageReadsTheZoneFromAShortCacheAndIsRateLimitedPerUser(): void
+    {
+        $owner = $this->createUser();
+        $service = $this->domain($owner);
+        $this->actingAs($owner);
+        $reads = fn (): int => count($this->http->requests('GET', '/(?:sandbox|api)/domain/dns'));
+
+        self::assertSame(200, $this->get('/services/' . $service->id . '/dns')->status());
+        $first = $reads();
+        self::assertGreaterThan(0, $first);
+        $requests = count($this->http->history);
+        self::assertStringContainsString('203.0.113.10', $this->get('/services/' . $service->id . '/dns')->body());
+        self::assertSame($requests, count($this->http->history), 'Second view: no registrar request at all.');
+
+        // A change reads live and drops the cache: the new record is shown at once.
+        $this->post('/services/' . $service->id . '/dns/records', ['type' => 'TXT', 'name' => '@', 'content' => 'v=spf1 -all']);
+        self::assertStringContainsString('v=spf1 -all', $this->get('/services/' . $service->id . '/dns')->body());
+        self::assertGreaterThan($first + 1, $reads());
+
+        // 60 views per 10 minutes and user.
+        $limiter = $this->app->container()->get(\Nebrix\Security\RateLimiter::class);
+        for ($i = $limiter->attempts('domain-dns-view:' . $owner->id); $i < 60; $i++) {
+            $limiter->hit('domain-dns-view:' . $owner->id, 600);
+        }
+        self::assertSame(429, $this->get('/services/' . $service->id . '/dns')->status());
+        $this->actingAs($this->createUser(Role::ADMIN));
+        self::assertSame(404, $this->get('/services/' . $service->id . '/dns')->status(), 'Other users have their own limit (and no access).');
+    }
 }

@@ -56,6 +56,7 @@ return static function (Router $r): void {
             $r->get('/services/{id:\d+}/graphs.json', [AdminServerController::class, 'graphData']);
             $r->post('/services/{id:\d+}/ipv4', [AdminServerController::class, 'addIpv4']);
             $r->post('/services/{id:\d+}/ipv4/{address:\d+}/remove', [AdminServerController::class, 'removeIpv4']);
+            $r->post('/services/{id:\d+}/snapshots/{task:\d+}/recheck', [AdminServerController::class, 'recheckRollback']);
         });
 
         $r->post('/ip-pools/{id:\d+}/rdns', [IpPoolController::class, 'updateRdns'], ['middleware' => ['permission:integrations.view']]);

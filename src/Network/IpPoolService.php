@@ -6,7 +6,9 @@ namespace Nebrix\Network;
 
 use Nebrix\Core\Clock;
 use Nebrix\Database\Connection;
+use Nebrix\Queue\JobQueue;
 use Nebrix\Security\ValidationException;
+use Nebrix\Server\ReverseDns\ReverseDnsCleanupJob;
 
 /**
  * IPv4 and IPv6 address management for statically addressed servers.
@@ -16,7 +18,8 @@ use Nebrix\Security\ValidationException;
  * service (row lock + unique key). Allocation is idempotent per service and
  * pool, so a retried provisioning job keeps its address. IPv6 pools hand out
  * single addresses of an on-link prefix (e.g. a /64), at most MAX_POOL_SIZE
- * of them from a configurable range.
+ * of them from a configurable range. Released addresses of pools linked to
+ * Hetzner Robot reverse DNS get their PTR record removed by a queued job.
  */
 class IpPoolService
 {
@@ -25,6 +28,7 @@ class IpPoolService
     public function __construct(
         private readonly Connection $db,
         private readonly Clock $clock,
+        private readonly JobQueue $jobs,
     ) {
     }
 
@@ -295,10 +299,16 @@ class IpPoolService
     /** Returns every address of the service (main and additional ones) to its pool. */
     public function release(int $serviceId): int
     {
-        return $this->db->run(
-            "UPDATE `nx_ip_addresses` SET `status` = 'free', `service_id` = NULL, `addon_key` = NULL, `guest_interface` = NULL, `assigned_at` = NULL, `updated_at` = ? WHERE `service_id` = ? AND `status` = 'assigned'",
-            [$this->clock->nowString(), $serviceId],
-        )->rowCount();
+        return $this->db->transaction(function () use ($serviceId): int {
+            $released = $this->rdnsAddresses('a.`service_id` = ?', [$serviceId]);
+            $count = $this->db->run(
+                "UPDATE `nx_ip_addresses` SET `status` = 'free', `service_id` = NULL, `addon_key` = NULL, `guest_interface` = NULL, `assigned_at` = NULL, `updated_at` = ? WHERE `service_id` = ? AND `status` = 'assigned'",
+                [$this->clock->nowString(), $serviceId],
+            )->rowCount();
+            $this->queuePtrRemoval($released);
+
+            return $count;
+        });
     }
 
     /**
@@ -387,10 +397,50 @@ class IpPoolService
     /** Returns an additional address to its pool (idempotent). */
     public function releaseAdditional(string $addonKey): bool
     {
-        return $this->db->run(
-            "UPDATE `nx_ip_addresses` SET `status` = 'free', `service_id` = NULL, `addon_key` = NULL, `guest_interface` = NULL, `assigned_at` = NULL, `updated_at` = ? WHERE `addon_key` = ? AND `status` = 'assigned'",
-            [$this->clock->nowString(), $addonKey],
-        )->rowCount() === 1;
+        return $this->db->transaction(function () use ($addonKey): bool {
+            $released = $this->rdnsAddresses('a.`addon_key` = ?', [$addonKey]);
+            $done = $this->db->run(
+                "UPDATE `nx_ip_addresses` SET `status` = 'free', `service_id` = NULL, `addon_key` = NULL, `guest_interface` = NULL, `assigned_at` = NULL, `updated_at` = ? WHERE `addon_key` = ? AND `status` = 'assigned'",
+                [$this->clock->nowString(), $addonKey],
+            )->rowCount() === 1;
+            $this->queuePtrRemoval($released);
+
+            return $done;
+        });
+    }
+
+    /**
+     * Assigned addresses (locked) whose pool has reverse DNS through Hetzner Robot.
+     *
+     * @param list<mixed> $params
+     * @return list<array<string, mixed>>
+     */
+    private function rdnsAddresses(string $where, array $params): array
+    {
+        return $this->db->fetchAll(
+            "SELECT a.`id`, a.`address`, a.`service_id`, a.`assigned_at`, p.`rdns_integration_id` FROM `nx_ip_addresses` a JOIN `nx_ip_pools` p ON p.`id` = a.`pool_id`
+             WHERE {$where} AND a.`status` = 'assigned' AND p.`rdns_integration_id` IS NOT NULL FOR UPDATE",
+            $params,
+        );
+    }
+
+    /**
+     * The PTR records of released addresses are removed in the queue (best
+     * effort, one job per assignment), so they do not carry over to the next
+     * holder of the address.
+     *
+     * @param list<array<string, mixed>> $released
+     */
+    private function queuePtrRemoval(array $released): void
+    {
+        foreach ($released as $row) {
+            $assigned = $row['assigned_at'] !== null ? strtotime((string) $row['assigned_at']) : 0;
+            $this->jobs->dispatch(
+                ReverseDnsCleanupJob::JOB_TYPE,
+                ['service_id' => (int) $row['service_id'], 'address' => (string) $row['address'], 'integration_id' => (int) $row['rdns_integration_id']],
+                sprintf('%s:%d:%d:%d', ReverseDnsCleanupJob::JOB_TYPE, (int) $row['service_id'], (int) $row['id'], (int) $assigned),
+            );
+        }
     }
 
     /**
@@ -464,6 +514,31 @@ class IpPoolService
     public function addressesOf(int $serviceId): array
     {
         return array_map(static fn (array $row): string => (string) $row['address'], $this->db->fetchAll("SELECT `address` FROM `nx_ip_addresses` WHERE `service_id` = ? AND `status` = 'assigned' ORDER BY `id`", [$serviceId]));
+    }
+
+    /**
+     * Which of the addresses belong to an IP pool of the panel, and the
+     * service each one is assigned to (null: free or reserved).
+     *
+     * @param list<string> $addresses canonical addresses (inet_ntop)
+     * @return array<string, int|null> address => service ID
+     */
+    public function owners(array $addresses): array
+    {
+        $addresses = array_values(array_filter($addresses, static fn (string $address): bool => @inet_pton($address) !== false));
+        if ($addresses === []) {
+            return [];
+        }
+        // Pool addresses are stored in canonical form (long2ip / inet_ntop).
+        $owners = [];
+        foreach ($this->db->fetchAll(
+            'SELECT `address`, `status`, `service_id` FROM `nx_ip_addresses` WHERE `address` IN (' . implode(', ', array_fill(0, count($addresses), '?')) . ')',
+            $addresses,
+        ) as $row) {
+            $owners[(string) $row['address']] = $row['status'] === 'assigned' && $row['service_id'] !== null ? (int) $row['service_id'] : null;
+        }
+
+        return $owners;
     }
 
     /**

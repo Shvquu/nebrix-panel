@@ -29,7 +29,7 @@ class ServerFeatures
     }
 
     /**
-     * @return array{dns: bool, snapshots: bool, graphs: bool, rdns: bool, additional_ips: list<array{id: int, address: string, prefix: int, gateway: string, netmask: string, guest_interface: string, addon_key: string}>, ipv4_pool: bool}
+     * @return array{dns: bool, snapshots: bool, graphs: bool, rdns: bool, additional_ips: list<array{id: int, address: string, prefix: int, gateway: string, netmask: string, guest_interface: string, addon_key: string}>, ipv4_pool: bool, rollback_review: list<array<string, mixed>>}
      */
     public function forService(Service $service): array
     {
@@ -48,6 +48,8 @@ class ServerFeatures
             'rdns' => $this->rdns->available($service),
             'additional_ips' => $extra,
             'ipv4_pool' => $server && $service->integrationId !== null && (int) $service->config('ip_pool_id', 0) > 0,
+            // Rollbacks whose configuration could not be reconciled (the server stays stopped).
+            'rollback_review' => $server ? $this->snapshots->reviewTasks($service->id) : [],
         ];
     }
 }

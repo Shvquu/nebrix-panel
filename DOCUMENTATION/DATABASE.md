@@ -69,6 +69,7 @@ php bin/nebrix migrate
 | `2026_11_30_000051_create_server_templates` | server templates (`nx_server_templates`) and their products (`nx_server_template_products`) |
 | `2026_11_30_000052_create_server_snapshot_tasks` | snapshot requests (`nx_server_snapshot_tasks`) |
 | `2026_11_30_000053_add_ip_pool_rdns_and_addon_addresses` | `nx_ip_pools.rdns_integration_id` (Hetzner Robot for reverse DNS), `nx_ip_addresses.addon_key` (unique) and `guest_interface` |
+| `2026_11_30_000054_add_snapshot_rollback_review` | rollback phases and staff re-check on `nx_server_snapshot_tasks` (`phase`, `restart`, `needs_review`, `reviewed_by`, `reviewed_at`): the configuration is reconciled after a rollback before the guest starts |
 | `2026_11_30_000060_create_accounting_sync` | lexoffice transfer state (`nx_accounting_sync`); permissions `accounting.export`, `bank.import`, `gift_cards.manage`, `partners.manage` for the Administrator and Finance roles, `finance.settings` for the Administrator role |
 | `2026_11_30_000061_create_bank_import_tables` | bank statement import (`nx_bank_imports`, `nx_bank_entries`, `nx_bank_csv_profiles`) |
 | `2026_11_30_000062_create_gift_cards` | gift cards (`nx_gift_cards`) |
@@ -79,6 +80,7 @@ php bin/nebrix migrate
 | `2026_11_30_000070_create_saved_payment_methods` | saved Stripe payment methods (`nx_payment_methods`), automatic payment attempts and SEPA pre-notifications (`nx_autopay_attempts`), `stripe_customer_id` and `auto_pay_saved` on `nx_users` |
 | `2026_11_30_000071_create_account_members` | team access (`nx_account_members`) |
 | `2026_11_30_000072_add_order_fraud_review` | fraud check result and staff decision on `nx_orders` (`fraud_score`, `fraud_status`, `fraud_reasons`, `fraud_checked_at`, `fraud_reviewed_by`, `fraud_reviewed_at`) |
+| `2026_11_30_000073_add_invoice_fraud_review` | fraud check of gift card purchases on `nx_invoices` (`fraud_score`, `fraud_status`, `fraud_reasons`, `fraud_checked_at`, `fraud_reviewed_by`, `fraud_reviewed_at`) |
 
 ## Tables
 

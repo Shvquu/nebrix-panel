@@ -52,6 +52,7 @@ class InvoiceService
         private readonly \Nebrix\Service\Addon\AddonRepository $addons,
         private readonly \Nebrix\Finance\GiftCards\GiftCardService $giftCards,
         private readonly \Nebrix\Audit\AuditLogger $audit,
+        private readonly FraudCheck $fraud,
     ) {
     }
 
@@ -536,8 +537,11 @@ class InvoiceService
                 break;
 
             case InvoiceRepository::TYPE_GIFT_CARD:
-                // The code is created and e-mailed only now, after the payment was confirmed.
-                $this->giftCards->issueForInvoice($invoice);
+                // The code is created and e-mailed only now, after the payment was confirmed –
+                // unless the fraud check holds the purchase for review (issued on approval).
+                if (!$this->fraud->holdGiftCard($invoice, $transactionId)) {
+                    $this->giftCards->issueForInvoice($invoice);
+                }
                 break;
         }
 

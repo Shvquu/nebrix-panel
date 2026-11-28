@@ -22,11 +22,17 @@ use Psr\Log\LoggerInterface;
 /**
  * DNS records of a customer's domain whose zone is hosted at the registrar.
  * Scoped to the signed-in customer; changes need the "manage services" right
- * of the customer group, are rate-limited per domain and audit-logged.
+ * of the domain owner's customer group (also for team members), are
+ * rate-limited per domain and audit-logged. Page views read the zone from
+ * the registrar and are limited per user (the zone is cached briefly).
  */
 final class DnsController extends Controller
 {
     private const RECORD_ID = '/^[A-Za-z0-9]{1,40}$/';
+
+    /** Page views (registrar reads) per user. */
+    private const VIEWS_PER_WINDOW = 60;
+    private const VIEW_WINDOW_SECONDS = 600;
 
     public function __construct(
         private readonly CustomerGroupRepository $groups,
@@ -43,10 +49,13 @@ final class DnsController extends Controller
         if (!$this->dns->available($service)) {
             throw HttpException::notFound();
         }
+        if (!$this->limiter->attempt('domain-dns-view:' . $this->user($request)->id, self::VIEWS_PER_WINDOW, self::VIEW_WINDOW_SECONDS)) {
+            throw HttpException::tooManyRequests();
+        }
         $zone = null;
         $error = null;
         try {
-            $zone = $this->dns->zone($service);
+            $zone = $this->dns->cachedZone($service);
         } catch (ServiceStateException $exception) {
             $error = $exception->getMessage();
         } catch (IntegrationException $exception) {
@@ -68,7 +77,7 @@ final class DnsController extends Controller
             'editing' => $editing,
             'types' => array_combine(DnsRecordValidator::TYPES, DnsRecordValidator::TYPES),
             'max_records' => DnsZoneService::MAX_RECORDS,
-            'may_manage' => $this->mayManage($request),
+            'may_manage' => $this->mayManage($request, $service),
         ]);
     }
 
@@ -97,7 +106,7 @@ final class DnsController extends Controller
     private function change(Request $request, int $id, callable $change, string $message): Response
     {
         $service = $this->find($request, $id);
-        if (!$this->mayManage($request) || !$this->dns->available($service)) {
+        if (!$this->mayManage($request, $service) || !$this->dns->available($service)) {
             throw HttpException::forbidden();
         }
         if (!$this->limiter->attempt('domain-dns:' . $id, max(1, $this->settings->int('server.dns_changes_per_hour')), 3600)) {
@@ -141,13 +150,21 @@ final class DnsController extends Controller
         return $recordId;
     }
 
-    private function mayManage(Request $request): bool
+    /**
+     * The "manage services" right of the customer group of the domain's
+     * owner – for team members as well (like ServiceController::mayManage;
+     * the team permission itself is checked by find()).
+     */
+    private function mayManage(Request $request, Service $service): bool
     {
         $user = $this->user($request);
-        if ($user->customerGroupId === null) {
+        $groupId = $service->userId === $user->id
+            ? $user->customerGroupId
+            : $this->container->get(\Nebrix\Repository\UserRepository::class)->find($service->userId)?->customerGroupId;
+        if ($groupId === null) {
             return true;
         }
-        $group = $this->groups->find($user->customerGroupId);
+        $group = $this->groups->find($groupId);
 
         return $group === null || (bool) $group['can_manage_services'];
     }

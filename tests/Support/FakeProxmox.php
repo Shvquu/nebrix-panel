@@ -11,6 +11,10 @@ use Psr\Http\Message\RequestInterface;
  * Stateful fake of the Proxmox VE API endpoints used by the server
  * self-service features (one node "pve1"): guests with their configuration,
  * tasks, snapshots and rrddata. Every request is recorded by FakeHttp.
+ *
+ * Like Proxmox, a snapshot keeps the guest configuration of its time and a
+ * rollback restores it and leaves the guest stopped (unless "start" is
+ * passed). A failing rollback ($rollbackFails) changes nothing.
  */
 final class FakeProxmox
 {
@@ -20,8 +24,10 @@ final class FakeProxmox
     /** @var array<string, string> upid => running|done|error */
     public array $tasks = [];
 
-    /** @var array<int, list<array{name: string, description: string, snaptime: int}>> */
+    /** @var array<int, list<array{name: string, description: string, snaptime: int, config?: array<string, string>}>> */
     public array $snapshots = [];
+
+    public bool $rollbackFails = false;
 
     /** @var array<int, list<array<string, int|float>>> */
     public array $rrd = [];
@@ -114,16 +120,32 @@ final class FakeProxmox
                 return $json(['status' => in_array($state, ['done', 'error'], true) ? 'stopped' : 'running', 'exitstatus' => $state === 'done' ? 'OK' : ($state === 'error' ? 'snapshot feature is not available' : null)]);
             })
             ->on('GET', $guestPath . '/snapshot', fn ($r, array $m): Response => $json([
-                ...array_map(static fn (array $s): array => $s + ['parent' => null], $this->snapshots[(int) $m['vmid']] ?? []),
+                ...array_map(static fn (array $s): array => array_diff_key($s, ['config' => true]) + ['parent' => null], $this->snapshots[(int) $m['vmid']] ?? []),
                 ['name' => 'current', 'description' => 'You are here!', 'running' => 1],
             ]))
             ->on('POST', $guestPath . '/snapshot', function (RequestInterface $r, array $m) use ($json): Response {
                 $form = FakeHttp::form($r);
-                $this->snapshots[(int) $m['vmid']][] = ['name' => (string) $form['snapname'], 'description' => (string) ($form['description'] ?? ''), 'snaptime' => 1764300000 + count($this->snapshots[(int) $m['vmid']] ?? [])];
+                $this->snapshots[(int) $m['vmid']][] = ['name' => (string) $form['snapname'], 'description' => (string) ($form['description'] ?? ''), 'snaptime' => 1764300000 + count($this->snapshots[(int) $m['vmid']] ?? []), 'config' => $this->guests[(int) $m['vmid']]['config'] ?? []];
 
                 return $json($this->task('vzsnapshot', (int) $m['vmid']));
             })
-            ->on('POST', $guestPath . '/snapshot/(?<name>[^/]+)/rollback', fn ($r, array $m): Response => $json($this->task('vzrollback', (int) $m['vmid'])))
+            ->on('POST', $guestPath . '/snapshot/(?<name>[^/]+)/rollback', function (RequestInterface $r, array $m) use ($json): Response {
+                $vmid = (int) $m['vmid'];
+                $upid = $this->task('vzrollback', $vmid);
+                if ($this->rollbackFails) {
+                    $this->tasks[$upid] = 'error';
+
+                    return $json($upid);
+                }
+                foreach ($this->snapshots[$vmid] ?? [] as $snapshot) {
+                    if ($snapshot['name'] === $m['name'] && isset($snapshot['config'])) {
+                        $this->guests[$vmid]['config'] = $snapshot['config'];
+                    }
+                }
+                $this->guests[$vmid]['status'] = (FakeHttp::form($r)['start'] ?? '') === '1' ? 'running' : 'stopped';
+
+                return $json($upid);
+            })
             ->on('DELETE', $guestPath . '/snapshot/(?<name>[^/]+)', function ($r, array $m) use ($json): Response {
                 $this->snapshots[(int) $m['vmid']] = array_values(array_filter($this->snapshots[(int) $m['vmid']] ?? [], static fn (array $s): bool => $s['name'] !== $m['name']));
 

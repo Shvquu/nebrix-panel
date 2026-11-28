@@ -15,13 +15,15 @@ use Nebrix\Network\IpPoolService;
 use Nebrix\Queue\JobQueue;
 use Nebrix\Server\AdditionalIpv4Job;
 use Nebrix\Server\Graphs\ResourceGraphs;
+use Nebrix\Server\Snapshots\SnapshotService;
 use Nebrix\Service\Service;
 use Nebrix\Service\ServiceRepository;
 
 /**
- * Staff views of server self-service: resource graphs (services.view) and
+ * Staff views of server self-service: resource graphs (services.view),
  * additional IPv4 addresses added or removed by hand (services.manage,
- * through the queue, audit-logged).
+ * through the queue, audit-logged) and the check of snapshot rollbacks whose
+ * configuration could not be reconciled (services.manage, audit-logged).
  */
 final class ServerController extends Controller
 {
@@ -30,6 +32,7 @@ final class ServerController extends Controller
         private readonly ResourceGraphs $graphs,
         private readonly IpPoolService $pools,
         private readonly JobQueue $jobs,
+        private readonly SnapshotService $snapshots,
     ) {
     }
 
@@ -104,6 +107,27 @@ final class ServerController extends Controller
         $this->jobs->dispatch(AdditionalIpv4Job::JOB_TYPE, ['service_id' => $id, 'operation' => 'detach', 'key' => $entry['addon_key']], AdditionalIpv4Job::JOB_TYPE . ':' . $id . ':' . $entry['addon_key'] . ':detach');
         $this->audit($request, 'service.ipv4_remove_requested', 'service', $id, ['address' => $entry['address']]);
         $this->flash($request, 'success', 'The address is being removed from the server.');
+
+        return $this->redirect('/admin/services/' . $id);
+    }
+
+    /** Reconciles the configuration of a flagged rollback again; on success the server may be started. */
+    public function recheckRollback(Request $request, int $id, int $task): Response
+    {
+        $this->authorize($request, Permission::SERVICES_MANAGE);
+        $this->find($id);
+        try {
+            $checked = $this->snapshots->recheck($id, $task, $this->user($request)->id, $request->clientIp());
+        } catch (IntegrationException) {
+            // The reason is stored with the task and shown on the service page.
+            $this->flash($request, 'error', 'The configuration could not be corrected. The reason is shown under Server tools; fix it in Proxmox and check again.');
+
+            return $this->redirect('/admin/services/' . $id);
+        }
+        if (!$checked) {
+            throw HttpException::notFound();
+        }
+        $this->flash($request, 'success', 'The configuration of the server matches its package and IP addresses again. The server can be started.');
 
         return $this->redirect('/admin/services/' . $id);
     }

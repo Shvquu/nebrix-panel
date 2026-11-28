@@ -19,11 +19,15 @@
                 <td class="small">{{ s.description }}</td>
                 <td>{{ s.snaptime > 0 ? s.snaptime|date('Y-m-d H:i') ~ ' UTC' : '–' }}</td>
                 <td class="actions">{% if not blocker and not error %}
+                    {% if s.restorable|default(true) %}
                     <form method="post" action="/services/{{ service.id }}/snapshots/rollback" class="inline" data-confirm="{{ 'Roll the server back to this snapshot? The current state of the server is overwritten; all changes since the snapshot are lost.'|t }}">
                         {{ csrf_field() }}<input type="hidden" name="snapshot" value="{{ s.name }}">
                         <label class="checkbox small"><input type="checkbox" name="confirm" value="1"> <span>{{ 'Overwrite the current state'|t }}</span></label>
                         <button class="btn btn-sm btn-danger" type="submit">{{ 'Roll back'|t }}</button>
                     </form>
+                    {% else %}
+                    <span class="small muted">{{ 'Cannot be restored: taken before the last package or IP address change.'|t }}</span>
+                    {% endif %}
                     <form method="post" action="/services/{{ service.id }}/snapshots/delete" class="inline" data-confirm="{{ 'Delete this snapshot permanently?'|t }}">
                         {{ csrf_field() }}<input type="hidden" name="snapshot" value="{{ s.name }}">
                         <button class="btn btn-sm btn-outline" type="submit">{{ 'Delete'|t }}</button>
@@ -63,7 +67,7 @@
                 <td>{{ t.created_at|dt }}</td>
                 <td>{{ {'create': 'Create', 'rollback': 'Roll back', 'delete': 'Delete'}[t.action]|default(t.action)|t }}</td>
                 <td class="mono">{{ t.snapshot }}</td>
-                <td><span class="badge {{ t.status == 'done' ? 'badge-success' : (t.status == 'failed' ? 'badge-danger' : 'badge-info') }}">{{ {'queued': 'queued', 'running': 'running', 'done': 'done', 'failed': 'failed'}[t.status]|default(t.status)|t }}</span>{% if t.status == 'failed' %}<div class="small muted">{{ 'The task failed. Please try again or contact support.'|t }}</div>{% endif %}</td>
+                <td><span class="badge {{ t.status == 'done' ? 'badge-success' : (t.status == 'failed' ? 'badge-danger' : 'badge-info') }}">{{ {'queued': 'queued', 'running': 'running', 'done': 'done', 'failed': 'failed'}[t.status]|default(t.status)|t }}</span>{% if t.needs_review|default(0) %}<div class="small muted">{{ 'The server stays stopped until our support team has checked its configuration.'|t }}</div>{% elseif t.status == 'failed' %}<div class="small muted">{{ 'The task failed. Please try again or contact support.'|t }}</div>{% endif %}</td>
             </tr>
         {% endfor %}</tbody>
     </table></div>

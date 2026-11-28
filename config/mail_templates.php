@@ -154,6 +154,12 @@ return [
         'subject' => 'Your gift card worth {{ value }}',
         'html' => '<p>Hello {{ name }},</p><p>thank you for your payment of invoice {{ invoice_number }}. Here is your gift card for {{ company_name }}:</p><p><strong>{{ code }}</strong></p><p>Value: {{ value }} · valid until: {{ valid_until }}</p><p>The code can be redeemed once in the customer area under "Gift cards"; the value is added to the account credit. Keep this e-mail safe – the code is not stored with us and cannot be shown again.</p><p><a class="button" href="{{ redeem_url }}">Redeem gift card</a></p>',
     ],
+    'gift_card_review' => [
+        'name' => 'Gift card purchase under review',
+        'variables' => ['name', 'invoice_number'],
+        'subject' => 'Your gift card purchase {{ invoice_number }} is being reviewed',
+        'html' => '<p>Hello {{ name }},</p><p>thank you for your payment of invoice <strong>{{ invoice_number }}</strong>. Before we send you the gift card code, our team checks the purchase briefly. This usually takes only a few hours; we will contact you if we need anything.</p>',
+    ],
     'partner_payout_paid' => [
         'name' => 'Partner program: payout transferred',
         'variables' => ['name', 'amount', 'reference', 'iban', 'partner_url'],

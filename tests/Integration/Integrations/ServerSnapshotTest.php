@@ -72,6 +72,25 @@ final class ServerSnapshotTest extends IntegrationTestCase
         return (array) $this->db->fetchOne('SELECT * FROM nx_server_snapshot_tasks WHERE id = ?', [$id]);
     }
 
+    /**
+     * Changing requests to the guest, in order ("POST lxc/20001/config").
+     *
+     * @return list<string>
+     */
+    private function changes(int $vmid): array
+    {
+        $calls = [];
+        foreach ($this->http->history as $entry) {
+            $request = $entry['request'];
+            $path = $request->getUri()->getPath();
+            if ($request->getMethod() !== 'GET' && preg_match('#^/api2/json/nodes/pve1/(lxc|qemu)/' . $vmid . '(/|$)#', $path) === 1) {
+                $calls[] = $request->getMethod() . ' ' . substr($path, strlen('/api2/json/nodes/pve1/'));
+            }
+        }
+
+        return $calls;
+    }
+
     public function testSnapshotsAreCreatedRolledBackAndDeletedThroughTheQueue(): void
     {
         $service = $this->server('vps');
@@ -94,13 +113,19 @@ final class ServerSnapshotTest extends IntegrationTestCase
         self::assertSame(['before-update'], array_column($snapshots->snapshots($service), 'name'));
         self::assertSame(1, (int) $this->db->fetchValue("SELECT COUNT(*) FROM nx_audit_log WHERE action = 'service.snapshot_create_requested' AND target_id = ?", [$service->id]));
 
-        // Roll back: the running VM is started again after the rollback.
+        // Roll back: Proxmox does not start the VM; the configuration is reconciled first, then the
+        // running VM is started again.
         $rollback = $snapshots->request($service, 'rollback', 'before-update', null, $service->userId, null);
         $this->runJobs();
         $request = $this->http->requests('POST', '/api2/json/nodes/pve1/qemu/' . $vmid . '/snapshot/before-update/rollback');
         self::assertCount(1, $request);
-        self::assertSame(['start' => '1'], FakeHttp::form($request[0]));
+        self::assertSame([], FakeHttp::form($request[0]));
+        $guest = 'qemu/' . $vmid;
+        self::assertSame(['POST ' . $guest . '/snapshot', 'POST ' . $guest . '/snapshot/before-update/rollback', 'POST ' . $guest . '/config', 'POST ' . $guest . '/status/start'], $this->changes($vmid));
+        self::assertSame(['cores' => '2', 'memory' => '2048'], FakeHttp::form($this->http->requests('POST', '/api2/json/nodes/pve1/qemu/' . $vmid . '/config')[0]), 'Package defaults (none configured).');
+        self::assertSame('running', $this->pve->guests[$vmid]['status']);
         self::assertSame('done', $this->task($rollback)['status']);
+        self::assertSame(0, (int) $this->task($rollback)['needs_review']);
 
         $delete = $snapshots->request($service, 'delete', 'before-update', null, $service->userId, null);
         $this->runJobs();
