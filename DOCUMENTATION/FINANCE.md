@@ -195,3 +195,9 @@ Switch it on under *Settings → Finance → Partner program*; it needs *Refer a
 | `nx_customer_tiers` | tier state per customer: rule, group, metrics, last change, last downgrade, last evaluation |
 
 Invoices get the new type `gift_card` (`nx_invoices.type`, no schema change).
+
+## Tested against and limitations
+
+* **lexoffice**: tested against a mocked API only. **DATEV**: the file structure is tested against the field list above, not imported into DATEV. **Bank CSV presets** (Sparkasse, DKB): built from the published column names and tested with constructed sample files, not with real bank exports. **SEPA pain.001.001.09**: structure tested with DOM/XPath, not validated against the XSD nor uploaded to a bank.
+* DATEV: OSS lines cannot be told apart from domestic lines when the rates are equal and OSS is switched off.
+* The reseller tier evaluation loads all active customers in one run (fine for typical sizes; very large installations may need batching).

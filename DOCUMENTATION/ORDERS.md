@@ -88,8 +88,8 @@ Admin → Sales → *Add-ons* (`products.view`, changes `products.manage`, audit
 
 After a verified payment (`InvoiceService::markPaid()` inside the payment transaction, or the order fulfilment) the add-on is `pending` and the job `addon.provision` runs:
 
-* `Nebrix\Service\Addon\AddonProvisioners` (bound in `config/container.php`, **empty by default**) holds `Nebrix\Service\Addon\AddonProvisioner` implementations; the first whose `supports($kind, $service)` is true sets the add-on up (`provision()` returns the details shown to the customer, e.g. the address). The job waits (retry in 5 minutes) while the service itself is still being set up. Provisioners must be idempotent.
-* **The Proxmox IPv4 provisioner is written by another team**: register it at the marked line in `config/container.php` (`>>> Proxmox IPv4 add-on provisioner …`).
+* `Nebrix\Service\Addon\AddonProvisioners` (bound in `config/container.php`) holds `Nebrix\Service\Addon\AddonProvisioner` implementations; the first whose `supports($kind, $service)` is true sets the add-on up (`provision()` returns the details shown to the customer, e.g. the address). The job waits (retry in 5 minutes) while the service itself is still being set up. Provisioners must be idempotent.
+* Registered: `Nebrix\Integration\Proxmox\ProxmoxIpv4Addon` for the kind `ipv4` (VPS/LXC services whose product has an IPv4 pool – see [SERVER_FEATURES.md](SERVER_FEATURES.md#additional-ipv4-addresses)). Further provisioners are added to the list in `config/container.php`.
 * Kinds without a supporting provisioner, and add-ons whose automatic set-up failed after all attempts, appear in Admin → Services → **Add-ons to set up** (`services.view`; actions need `services.manage`, audit-logged): *Mark as set up* (optional details for the customer), *Retry automatic set-up* (failed ones), *Mark as removed* (ended ones).
 * The customer gets the e-mail `addon_ready` when the add-on is set up.
 
@@ -114,6 +114,14 @@ True when the customer has an active add-on of the kind on an active service of 
 * Secret order options in the cart are encrypted at rest (`cart-option:<name>` context) and re-encrypted for the order (`order-option:<name>`).
 * No inline scripts or styles: the website reads the prices of every cycle from data attributes rendered by the server (`public/assets/js/website.js`); styles are in `public/assets/css/orders.css`.
 
+## Limitations
+
+* At most one bundle per order (the best); components are matched greedily, and a product can appear only once per bundle – use a category for "two of a kind".
+* A permanent bundle discount stays on each covered service even when another covered service ends.
+* Website "Order" buttons lead to the product page (where options such as the host name are entered and the item is added to the cart); they do not add to the cart directly.
+* Add-on booking invoices get no payment reminders (the reminder task covers order, renewal and upgrade invoices); unpaid ones are cancelled after 14 days.
+* A partial refund of an add-on booking keeps the add-on; a full refund ends it (next `addons.process` run).
+
 ## Tested against fakes only
 
-The add-on provisioner path is tested with `tests/Support/FakeAddonProvisioner.php`; no real provisioner is registered yet. Payments in the tests are recorded with the manual gateway.
+The add-on provisioner path is tested with `tests/Support/FakeAddonProvisioner.php`; the Proxmox IPv4 provisioner is tested against a Proxmox fake (see SERVER_FEATURES.md). Payments in the tests are recorded with the manual gateway.

@@ -83,3 +83,4 @@ Everything is covered by feature tests against MariaDB. E-mails are checked in t
 * Landing pages and posts are single-language (written in the language of the target market); the surrounding website follows the visitor's language.
 * Campaign statistics count queued, delivered (accepted by the SMTP server) and failed e-mails; there is no open or click tracking (on purpose).
 * Customer e-mail address changes by staff do not update an existing newsletter subscription address.
+* The review consent checkbox on the order page is shown even if the customer already agreed (ticking it again changes nothing; leaving it unticked does not withdraw the consent).

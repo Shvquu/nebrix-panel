@@ -16,6 +16,11 @@ It is the modernized successor of the open-source **RED-Host Panel** by Björn S
 * **Contracts** – cancellation button (§ 312k BGB) and withdrawal function with immediate receipt e-mails, automatic end of cancelled services; e-mails in the customer's language.
 * **Customer backups** – Proxmox (vzdump, restore, delete) and Pterodactyl (create, restore, download, delete) with per-product limits.
 * **Customer portal & Discord** – dashboard with services by product group, product search, support PIN and monthly costs; Discord account link with server join and automatic customer roles.
+* **Marketing** – generated sitemap and robots.txt, canonical/OpenGraph tags and schema.org data, landing pages, blog with Atom feed, consent-based review invitations (Trustpilot) and a newsletter with double opt-in and one-click unsubscribe.
+* **Support** – public help center with search and article suggestions, optional AI assistant (Claude API) answering from the help articles, ticket attachments, canned responses, e-mail replies to tickets, ratings, notification preferences, Discord direct messages and staff channel posts, status page subscriptions.
+* **Server self-service** – DNS records for SKRIME/INWX domains, SSH keys, server templates, Proxmox snapshots and resource graphs, reverse DNS through Hetzner Robot (also for IP pools), additional IPv4 addresses.
+* **Orders** – several billing cycles per product with discounts, cart with one checkout, bundles and bookable add-ons with their own renewal and cancellation.
+* **Finance** – DATEV and CSV accounting export, lexoffice transfer, bank statement import (CAMT.053/CSV) with automatic matching, gift cards, partner program with cash commissions and SEPA payouts, reseller tiers.
 * **REST API** – token-authenticated JSON API (`/api/v1`, OpenAPI 3.1) for customers (orders, services and actions, invoices and payment, tickets) and staff (customers, services, orders, invoices, tickets) with scoped, expiring tokens, rate limits and idempotency keys.
 
 ## Security highlights
@@ -55,8 +60,13 @@ Full instructions, including a manual installation: [INSTALLATION.md](DOCUMENTAT
 | [INSTALLATION.md](DOCUMENTATION/INSTALLATION.md) | Requirements, Docker and manual installation, worker and scheduler |
 | [CONFIGURATION.md](DOCUMENTATION/CONFIGURATION.md) | Environment variables, admin settings, scheduler tasks |
 | [ADMIN_GUIDE.md](DOCUMENTATION/ADMIN_GUIDE.md) | Using the administration area |
-| [INTEGRATIONS.md](DOCUMENTATION/INTEGRATIONS.md) | Proxmox (IP pools, console), Hetzner Robot, Plesk, INWX, SKRIME, Pterodactyl, Nextcloud, TeamSpeak |
+| [INTEGRATIONS.md](DOCUMENTATION/INTEGRATIONS.md) | Proxmox (IP pools, console), Hetzner Robot, Plesk, INWX, SKRIME, Pterodactyl, Nextcloud, TeamSpeak, Discord, lexoffice, Claude API, inbound e-mail |
 | [PAYMENTS.md](DOCUMENTATION/PAYMENTS.md) | Stripe, PayPal, credit, refunds, disputes |
+| [MARKETING.md](DOCUMENTATION/MARKETING.md) | SEO, landing pages, blog, review invitations, newsletter |
+| [SUPPORT.md](DOCUMENTATION/SUPPORT.md) | Help center, AI assistant, tickets, notifications |
+| [SERVER_FEATURES.md](DOCUMENTATION/SERVER_FEATURES.md) | DNS records, SSH keys, server templates, snapshots, graphs, reverse DNS, additional IPv4 |
+| [ORDERS.md](DOCUMENTATION/ORDERS.md) | Billing cycles, cart, bundles, add-ons |
+| [FINANCE.md](DOCUMENTATION/FINANCE.md) | Accounting export, lexoffice, bank import, gift cards, partner program, reseller tiers |
 | [SECURITY.md](DOCUMENTATION/SECURITY.md) | Protections and remaining risks |
 | [ARCHITECTURE.md](DOCUMENTATION/ARCHITECTURE.md) | Code structure and main flows |
 | [DATABASE.md](DOCUMENTATION/DATABASE.md) | Schema, migrations, backups |
@@ -68,7 +78,7 @@ Full instructions, including a manual installation: [INSTALLATION.md](DOCUMENTAT
 
 ## Status
 
-Version 2.0.0 is in development. All integrations (including backups and the EU VIES check) and payment providers are covered by automated tests against mocked APIs but have not yet been verified against live systems – test them in a staging environment before production use (see the "Test status" notes in INTEGRATIONS.md and PAYMENTS.md).
+Version 2.0.0 is in development. All integrations (including backups, the EU VIES check, lexoffice, the Claude API and the Discord and inbound e-mail webhooks) and payment providers are covered by automated tests against mocked APIs but have not yet been verified against live systems – test them in a staging environment before production use (see the "Test status" notes in INTEGRATIONS.md and PAYMENTS.md).
 
 ## Development
 

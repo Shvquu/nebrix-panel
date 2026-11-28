@@ -57,6 +57,7 @@ Templates can switch off SSH keys (e.g. images without SSH). Deleting a key in t
 * **Order**: the order page of a product that offers templates shows them as choices (option `os_template`; the default is the product's own image). The order check refuses templates the product does not offer.
 * **Reinstall**: the reinstall form offers the previous list unchanged – the product's template ("Default image") and the lines of "Additional templates for reinstall" – followed by the product's server templates (`t:<id>`). Nothing was migrated: both models work side by side.
 * The chosen template's source is stored with the service (a later change of the template does not change installed servers); the service page shows its name as "Operating system". Deleting a template does not affect installed servers.
+* Stored data: the order options `os_template` and `ssh_keys` of VPS/LXC products (only when chosen); the service's remote state keeps `template_id`, `ssh_key_ids` (reinstall choice) and `rdns6` (IPv6 PTR entries set through the panel).
 
 ## Snapshots (Proxmox KVM/LXC)
 

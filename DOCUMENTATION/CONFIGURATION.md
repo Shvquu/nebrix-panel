@@ -125,6 +125,23 @@ Logo and favicon upload (PNG, JPEG, WebP, ICO; max 1 MB), primary/secondary/acce
 ### Public website (Settings → Branding & design)
 Website on/off (on: `/` shows the website), headline (`*word*` highlights) and text of the start page (empty = translated default texts), text of the "About us" page (empty = no page), advantages per product page (`Title | Text` per line), feature highlights and partner/API section on/off, Trustpilot domain and the optional TrustBox business unit and template IDs (24 hexadecimal characters each). See [ADMIN_GUIDE.md](ADMIN_GUIDE.md#public-website).
 
+### Marketing (Settings → Marketing)
+Permission `settings.branding`; `config/settings/marketing.php`. Details: [MARKETING.md](MARKETING.md).
+
+| Setting | Default |
+|---|---|
+| Preview image for social networks (`seo.og_image`, set by the upload: PNG/JPEG, max. 2 MB) | – (no `og:image`) |
+| Meta description of the start page (`seo.home_description`) | empty = default text |
+| Profiles of your company (`seo.same_as`, one `https://` address per line, JSON-LD `sameAs`) | – |
+| Show the blog on the website (`blog.enabled`) | off |
+| Posts per page (`blog.per_page`) / latest posts on the start page (`blog.home_posts`, 0 = none) | 10 / 3 |
+| Offer the newsletter (`newsletter.enabled`) | off |
+| Confirmation link valid for … hours (`newsletter.confirm_hours`) | 48 |
+| E-mails per batch (`newsletter.batch_size`) / seconds between two batches (`newsletter.batch_interval`) | 50 / 60 |
+| Invite customers to write a review (`reviews.enabled`) | off – only customers who consented |
+| Send the invitation … days after the first service became active (`reviews.delay_days`) | 14 |
+| Review link (`reviews.review_url`, Trustpilot `https://` address) | – (without a link nothing is sent) |
+
 ### Mail (SMTP)
 Enable SMTP, host, port, encryption (STARTTLS / SMTPS / none), TLS certificate verification (on; can only be switched off for a mail server on this machine – `localhost`/`127.0.0.1` – with a self-signed certificate), username, password (encrypted), sender address and name. *Test connection* shows the SMTP server's answer when the connection or login fails (the client side of the dialogue, which contains the encoded credentials, is never shown). While SMTP is disabled, e-mails are written to the application log. Use "Send test e-mail" after saving. E-mails are sent by the queue worker, so the worker must run.
 
@@ -163,6 +180,60 @@ See [API.md](API.md#rest-api-v1) for tokens, scopes and endpoints.
 
 The redirect URI to register at Discord is shown on the settings page. Set-up: [INTEGRATIONS.md](INTEGRATIONS.md#discord-account-link-and-roles).
 
+### Server self-service (Settings → System)
+`config/settings/server.php`. Details: [SERVER_FEATURES.md](SERVER_FEATURES.md).
+
+| Setting | Default |
+|---|---|
+| SSH keys per customer (`server.ssh_keys_max`, 1–50) | 10 |
+| DNS record changes per domain and hour (`server.dns_changes_per_hour`) | 60 |
+| Reverse DNS changes per service and hour (`server.rdns_changes_per_hour`) | 20 |
+| Snapshot requests per server and hour (`server.snapshot_requests_per_hour`) | 10 |
+| Cache resource graphs for … seconds (`server.graph_cache_seconds`, 10–900) | 60 |
+
+Elsewhere: *Customers manage the DNS records of their domains* (`dns_management`) on SKRIME and INWX integrations (off), *Snapshots per server* (`max_snapshots`, 0–50) on VPS/LXC products, *Reverse DNS through Hetzner Robot* on IP pools.
+
+### Support & help center (Settings → System)
+`config/settings/support.php`. Details: [SUPPORT.md](SUPPORT.md).
+
+| Setting | Default |
+|---|---|
+| Enable the public help center (`support.help_center_enabled`) | on |
+| Suggest help articles while customers write a ticket subject (`support.ticket_suggestions`) | on |
+| Allow attachments in tickets (`support.attachments_enabled`) | on – stored under `storage/attachments` |
+| Maximum size per attachment (`support.attachment_max_mb`, 1–25 MB) / attachments per message (`support.attachment_max_files`, 1–10) | 5 / 3 |
+| Attachment upload quota per customer and day (`support.attachment_daily_mb`) | 50 MB |
+| Ask customers to rate closed tickets (`support.ratings_enabled`) | on |
+| Accept e-mail replies to ticket notifications (`support.email_replies_enabled`) | off |
+| Local part / domain of the reply address (`support.reply_local_part`, `support.reply_domain`) | `support` / – |
+| Validity of personal reply addresses (`support.reply_address_days`) | 90 days |
+| Shared secret for the inbound e-mail webhook (`support.inbound_secret`, encrypted, ≥ 32 characters) | – |
+
+PHP's `upload_max_filesize` and `post_max_size` must allow the attachment limits. E-mail replies: [INTEGRATIONS.md](INTEGRATIONS.md#inbound-e-mail-ticket-replies).
+
+### AI assistant (Settings → System)
+| Setting | Default |
+|---|---|
+| Enable the AI assistant in the help center (`assistant.enabled`) | **off** |
+| Anthropic API key (`assistant.api_key`, encrypted) | – |
+| Model ID (`assistant.model`, `claude-…`) | the currently recommended model |
+| Effort (`assistant.effort`: low, medium, high) | low |
+| Maximum tokens per answer (`assistant.max_tokens`) / maximum question length (`assistant.max_question_chars`) | 2000 / 500 |
+| Questions per customer and hour / day (`assistant.hourly_limit`, `assistant.daily_limit`) | 10 / 30 |
+| Questions per day in total, cost cap (`assistant.global_daily_limit`) | 500 |
+
+Set-up and data sent: [INTEGRATIONS.md](INTEGRATIONS.md#claude-api-ai-assistant).
+
+### Notifications (Settings → System)
+| Setting | Default |
+|---|---|
+| Offer Discord direct messages to customers with a linked Discord account (`notifications.discord_dm`) | off – needs the Discord bot token |
+| Discord channel webhook for staff notifications (`notifications.staff_webhook_url`, encrypted, `https://discord.com/api/webhooks/<id>/<token>`) | – |
+| Events posted to the staff channel (`notifications.staff_events`) | new order, new ticket, failed payment, failed provisioning |
+| Visitors can subscribe to status page updates by e-mail (`notifications.status_subscriptions`) | on |
+
+Customers choose the optional e-mails (and Discord messages) under Account → Notifications; invoices, security, account and contract e-mails are always sent.
+
 ### Refer a friend (Settings → General)
 | Setting | Default |
 |---|---|
@@ -176,6 +247,26 @@ The redirect URI to register at Discord is shown on the settings page. Set-up: [
 Amounts are entered as decimals (`5`, `2.50` or `2,50`) and booked in the default currency. Keep reward and welcome credit together **below** the minimum amount – otherwise a second account of the same person pays off. How referrals qualify: [ADMIN_GUIDE.md](ADMIN_GUIDE.md#refer-a-friend).
 
 Coupon codes have no global settings; they are managed under Sales → Coupons ([ADMIN_GUIDE.md](ADMIN_GUIDE.md#coupons)).
+
+### Cart & add-ons (Settings → General)
+| Setting | Default |
+|---|---|
+| Maximum items in a cart (`orders.cart_max_items`, 1–50) | 20 |
+| Delete carts not changed for … days (`orders.cart_retention_days`) | 30 |
+
+Billing cycles are set per product (*Additional billing cycles*), bundles and add-ons under Sales – see [ORDERS.md](ORDERS.md).
+
+### Finance (Settings → Finance)
+Permission `finance.settings`; `config/settings/finance.php`. All features are off by default. Details and account defaults: [FINANCE.md](FINANCE.md).
+
+| Group | Settings |
+|---|---|
+| Accounting export (DATEV) | consultant and client number, chart of accounts (SKR 03 default / SKR 04), account length (4), first month of the fiscal year, *Festschreibung* (off), customer accounts (per customer from base `10000`, or one collective account), revenue accounts per tax case, account for prepaid customer credit, BU keys, export of payment bookings (off) with bank/PayPal/Stripe accounts (empty = defaults) |
+| lexoffice | transfer on/off, API key (encrypted), automatic hourly transfer (off), start date, posting categories per tax case – see [INTEGRATIONS.md](INTEGRATIONS.md#lexoffice-accounting) |
+| Bank statement import | book clear matches automatically (on), maximum statement file size (5120 KB) |
+| Gift cards | redeem (off), buy (off), minimum/maximum value (10.00 / 500.00), validity of bought cards (36 months), note on gift card invoices |
+| Partner program | on/off (needs *Refer a friend*), commission (10 % of the paid net amount), for invoices within … months after sign-up (12), holding period (30 days), minimum payout (50.00), partner terms URL and version, partners receive no credit reward (on) |
+| Reseller tiers | automatic group assignment (off), at most one downgrade per … days (90) |
 
 ## Scheduler tasks
 
@@ -198,6 +289,15 @@ Coupon codes have no global settings; they are managed under Sales → Coupons (
 | `domains.renew` | 60 min | SKRIME domains: renews (`product/renew`) every active domain whose expiry at SKRIME lies before the paid-until date; at most once per expiry date. |
 | `discord.sync_roles` | 30 min | Queues a role sync for Discord links whose roles changed (or were not checked for a day). |
 | `tax.recheck_vat_ids` | 60 min | Re-checks up to 20 VAT IDs that are older than 30 days or were never checked successfully. |
+| `notifications.staff_discord` | 1 min | Queues one post to the staff Discord channel per new order, ticket, failed payment or failed provisioning (only with a webhook URL). |
+| `status.subscriptions_cleanup` | 60 min | Deletes expired, unconfirmed status page subscriptions. |
+| `reviews.invitations` | 60 min | Sends due review invitations (at most 200 per run; only while enabled and only to customers who consented). |
+| `newsletter.prune_unconfirmed` | daily | Deletes unconfirmed newsletter sign-ups 7 days after their confirmation link expired. |
+| `addons.process` | 15 min | Ends add-ons whose cancellation date has come, whose service ended or whose booking was refunded (removal by provisioner or staff); cancels add-on booking invoices unpaid for 14 days. |
+| `carts.prune` | daily | Deletes carts unchanged for `orders.cart_retention_days`. |
+| `accounting.lexoffice_sync` | 60 min | Transfers pending documents to lexoffice (only with *Transfer automatically*). |
+| `partner.commissions` | 60 min | Reverses commissions of refunded/cancelled/charged-back invoices, accrues new ones and releases them after the holding period. |
+| `tiers.evaluate` | daily | Evaluates the reseller tier rules (only when enabled). |
 | `integrations.health` | 30 min | Runs the connection test of every enabled integration. |
 | `maintenance.cleanup` | daily | Deletes expired sessions, tokens, rate-limit entries, cache entries, old login history and integration logs according to the retention settings. |
 
