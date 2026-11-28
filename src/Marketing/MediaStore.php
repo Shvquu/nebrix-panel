@@ -14,6 +14,9 @@ use RuntimeException;
  * - Only PNG and JPEG, detected from the content (finfo and the image
  *   header) – never from the name or type the browser sent; max. 2 MB and
  *   4096×4096 pixels.
+ * - Metadata (Exif with camera data and GPS position, XMP, IPTC, comments,
+ *   PNG text chunks) is removed before the image is stored (ImageMetadata);
+ *   the image data itself is not re-encoded.
  * - Stored under storage/uploads/marketing (outside the document root) with
  *   a random name; served by MediaController only while the image belongs
  *   to published content (staff with content.view also see drafts).
@@ -72,19 +75,49 @@ class MediaStore
         if ($info === false || $info[2] !== $imageType || $info[0] < 1 || $info[1] < 1 || $info[0] > 4096 || $info[1] > 4096) {
             throw new RuntimeException('The file is not a valid image (max. 4096×4096 pixels).');
         }
+        $original = file_get_contents($tmp);
+        if ($original === false) {
+            throw new RuntimeException('The upload failed.');
+        }
+        $image = self::withoutMetadata($original, $imageType, $info[0], $info[1]);
 
         if (!is_dir($this->directory) && !mkdir($this->directory, 0750, true) && !is_dir($this->directory)) {
             throw new RuntimeException('The upload directory is not writable.');
         }
         $name = bin2hex(random_bytes(16)) . '.' . $extension;
         $target = $this->directory . '/' . $name;
-        $moved = $this->requireHttpUpload ? move_uploaded_file($tmp, $target) : rename($tmp, $target);
-        if (!$moved) {
+        if (file_put_contents($target, $image, LOCK_EX) !== strlen($image)) {
+            if (is_file($target)) {
+                unlink($target);
+            }
             throw new RuntimeException('The file could not be saved.');
         }
         chmod($target, 0640);
+        if (!$this->requireHttpUpload) {
+            unlink($tmp); // HTTP uploads are removed by PHP at the end of the request
+        }
 
         return $name;
+    }
+
+    /**
+     * The image without metadata; checked again afterwards (same type and size).
+     *
+     * @throws RuntimeException with a message that can be shown to staff
+     */
+    private static function withoutMetadata(string $image, int $imageType, int $width, int $height): string
+    {
+        try {
+            $clean = ImageMetadata::strip($image, $imageType);
+        } catch (\UnexpectedValueException $exception) {
+            throw new RuntimeException('The file is not a valid image (max. 4096×4096 pixels).', 0, $exception);
+        }
+        $info = @getimagesizefromstring($clean);
+        if ($info === false || $info[2] !== $imageType || $info[0] !== $width || $info[1] !== $height) {
+            throw new RuntimeException('The file is not a valid image (max. 4096×4096 pixels).');
+        }
+
+        return $clean;
     }
 
     /** Absolute path of a stored image, or null for unknown or malformed names. */
