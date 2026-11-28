@@ -230,6 +230,10 @@ class Scheduler
                 $this->autoPayment->run($invoiceId);
             }
         }
+        // Free renewals issued again elsewhere (e.g. after an add-on cancellation) are settled the same way.
+        foreach ($this->db->fetchAll("SELECT `id`, `currency` FROM `nx_invoices` WHERE `type` = 'renewal' AND `status` = 'unpaid' AND `total` = 0 ORDER BY `id` LIMIT 200") as $free) {
+            $this->payments->recordPayment('free', 'free-invoice-' . $free['id'], (int) $free['id'], 0, (string) $free['currency']);
+        }
 
         return sprintf('%d renewal invoice(s) created', $created);
     }

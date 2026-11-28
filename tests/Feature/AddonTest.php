@@ -350,6 +350,82 @@ final class AddonTest extends FeatureTestCase
         self::assertSame('cancelled', $this->booked($second)['status']);
     }
 
+    public function testCancellationCannotBeTakenBackOnceTheNextTermWasInvoicedWithoutTheAddon(): void
+    {
+        $customer = $this->createUser();
+        $serviceId = $this->fulfil($this->order($customer, $this->lxc, ['hostname' => 'web1'], [$this->ipv4 => '1']));
+        $this->runProvisionJobs();
+        $addon = $this->booked($serviceId);
+        self::assertSame('active', $addon['status']);
+        $lines = fn (int $invoice): array => array_map('intval', array_column($this->db->fetchAll('SELECT unit_amount FROM nx_invoice_items WHERE invoice_id = ? ORDER BY id', [$invoice]), 'unit_amount'));
+
+        // The renewal is issued with the add-on; the cancellation issues it again without it, and it is paid.
+        $this->clock()->freeze(new DateTimeImmutable('2026-07-25 00:00:00'));
+        $service = $this->app->container()->get(ServiceRepository::class)->find($serviceId);
+        self::assertNotNull($service);
+        self::assertSame([1000, 300], $lines((int) $this->app->container()->get(InvoiceService::class)->createRenewal($service)));
+        $this->actingAs($customer);
+        $this->post('/services/' . $serviceId . '/addons/' . $addon['id'] . '/cancel', ['confirm' => '1']);
+        $renewal = (int) $this->db->fetchValue("SELECT id FROM nx_invoices WHERE service_id = ? AND type = 'renewal' AND status = 'unpaid'", [$serviceId]);
+        self::assertSame([1000], $lines($renewal));
+        $this->pay($renewal);
+
+        // Taking the cancellation back now would keep the add-on in a term that was paid without it.
+        $this->post('/services/' . $serviceId . '/addons/' . $addon['id'] . '/cancel/withdraw');
+        self::assertSame('2026-08-01 00:00:00', $this->booked($serviceId)['cancel_at']);
+        self::assertStringContainsString('The next term has already been invoiced. Please book the add-on again after the renewal.', $this->get('/services/' . $serviceId)->body());
+        self::assertSame(0, (int) $this->db->fetchValue("SELECT COUNT(*) FROM nx_audit_log WHERE action = 'addon.cancellation_withdrawn'"));
+
+        // It ends at its cancellation date.
+        $this->clock()->freeze(new DateTimeImmutable('2026-08-01 00:00:00'));
+        $this->app->container()->get(AddonService::class)->process();
+        self::assertSame('removing', $this->booked($serviceId)['status']);
+    }
+
+    public function testRenewalIssuedAgainWithoutTheAddonIsSettledWhenNothingIsLeftToPay(): void
+    {
+        $free = $this->app->container()->get(ProductRepository::class)->create([
+            'category' => 'lxc', 'name' => 'LXC Free', 'slug' => 'lxc-free', 'price' => 0, 'setup_fee' => 0, 'currency' => 'EUR', 'billing_cycle' => 'monthly',
+            'tax_rate_bp' => 1900, 'is_visible' => 1, 'is_active' => 1, 'auto_provision' => 0,
+            'provisioning_config' => ['ostemplate' => 'local:vztmpl/debian-12.tar.zst', 'storage' => 'local-lvm', 'bridge' => 'vmbr0', 'cores' => 1, 'memory_mb' => 1024, 'disk_gb' => 10],
+        ]);
+        $customer = $this->createUser();
+        $serviceId = $this->fulfil($this->order($customer, $free, ['hostname' => 'web1'], [$this->ipv4 => '1']));
+        $this->runProvisionJobs();
+        $addon = $this->booked($serviceId);
+
+        $this->clock()->freeze(new DateTimeImmutable('2026-07-25 00:00:00'));
+        $service = $this->app->container()->get(ServiceRepository::class)->find($serviceId);
+        self::assertNotNull($service);
+        $renewal = (int) $this->app->container()->get(InvoiceService::class)->createRenewal($service);
+        self::assertSame(357, (int) $this->db->fetchValue('SELECT total FROM nx_invoices WHERE id = ?', [$renewal]));
+        $this->actingAs($customer);
+        $this->post('/services/' . $serviceId . '/addons/' . $addon['id'] . '/cancel', ['confirm' => '1']);
+        // Without the add-on the renewal costs nothing: no gateway could pay it, so it is settled as free.
+        $again = (array) $this->db->fetchOne("SELECT * FROM nx_invoices WHERE service_id = ? AND type = 'renewal' AND id <> ?", [$serviceId, $renewal]);
+        self::assertSame([0, 'paid', 'free'], [(int) $again['total'], $again['status'], $this->db->fetchValue('SELECT gateway FROM nx_transactions WHERE invoice_id = ?', [$again['id']])]);
+        self::assertSame('2026-09-01 00:00:00', $this->db->fetchValue('SELECT next_due_at FROM nx_services WHERE id = ?', [$serviceId]));
+    }
+
+    public function testAddonBookedAfterAnEarlyRenewalIsChargedUntilTheDueDate(): void
+    {
+        $customer = $this->createUser();
+        $serviceId = $this->fulfil($this->order($customer, $this->teamspeak, ['server_name' => 'Clan'], []));
+        // The renewal for August is paid early: the service is paid until 1 September.
+        $this->clock()->freeze(new DateTimeImmutable('2026-07-26 00:00:00'));
+        $service = $this->app->container()->get(ServiceRepository::class)->find($serviceId);
+        self::assertNotNull($service);
+        $this->pay((int) $this->app->container()->get(InvoiceService::class)->createRenewal($service));
+        self::assertSame('2026-09-01 00:00:00', $this->db->fetchValue('SELECT next_due_at FROM nx_services WHERE id = ?', [$serviceId]));
+
+        $this->actingAs($customer);
+        $this->post('/services/' . $serviceId . '/addons', ['addon_id' => (string) $this->support, 'quantity' => '1', 'accept' => '1']);
+        $invoice = (array) $this->db->fetchOne('SELECT * FROM nx_invoices WHERE id = ?', [$this->booked($serviceId)['invoice_id']]);
+        // 10.00 per month for the 37 days from 26 July to 1 September, measured by the 31 days of August – not one period only.
+        self::assertSame((int) round(1000 * 37 / 31), (int) $invoice['subtotal']);
+        self::assertSame(1000, (int) $this->booked($serviceId)['recurring_amount']);
+    }
+
     public function testAddonsEndWithTheirServiceAndFailuresGoToStaff(): void
     {
         $customer = $this->createUser();

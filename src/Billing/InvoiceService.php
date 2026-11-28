@@ -51,6 +51,7 @@ class InvoiceService
         private readonly Coupons\CouponService $coupons,
         private readonly \Nebrix\Service\Addon\AddonRepository $addons,
         private readonly \Nebrix\Finance\GiftCards\GiftCardService $giftCards,
+        private readonly \Nebrix\Audit\AuditLogger $audit,
     ) {
     }
 
@@ -161,6 +162,8 @@ class InvoiceService
             }
             // The billing cycle the customer chose for the next term starts with this renewal.
             $service = $this->applyCycleChange($service);
+            // A permanent bundle discount ends once another service of the bundle has ended.
+            $service = $this->endBrokenBundle($service);
             // An upgrade still waiting for payment was priced up to the old due date only. It is
             // withdrawn, so a renewal at the old price can never extend the larger package; the
             // customer requests it again after the renewal (priced for the new period).
@@ -268,16 +271,20 @@ class InvoiceService
      */
     private function applyCycleChange(Service $service): Service
     {
-        $row = $this->db->fetchOne('SELECT `billing_cycle`, `next_billing_cycle`, `next_recurring_amount` FROM `nx_services` WHERE `id` = ?', [$service->id]);
+        $row = $this->db->fetchOne('SELECT `billing_cycle`, `recurring_amount`, `bundle_discount`, `next_billing_cycle`, `next_recurring_amount` FROM `nx_services` WHERE `id` = ?', [$service->id]);
         $next = (string) ($row['next_billing_cycle'] ?? '');
         if ($row === null || $next === '' || $next === $row['billing_cycle'] || !BillingCycle::isRecurring($next) || $row['next_recurring_amount'] === null) {
             return $service;
         }
         $from = BillingCycle::months((string) $row['billing_cycle']);
         $to = BillingCycle::months($next);
+        $old = (int) $row['recurring_amount'];
+        $new = max(0, (int) $row['next_recurring_amount']);
         $this->services->update($service->id, [
             'billing_cycle' => $next,
-            'recurring_amount' => max(0, (int) $row['next_recurring_amount']),
+            'recurring_amount' => $new,
+            // The new price keeps every discount in proportion, the bundle's part as well.
+            'bundle_discount' => $old > 0 ? intdiv((int) $row['bundle_discount'] * $new * 2 + $old, 2 * $old) : 0,
             'next_billing_cycle' => null,
             'next_recurring_amount' => null,
         ]);
@@ -287,6 +294,51 @@ class InvoiceService
                 $this->addons->update((int) $addon['id'], ['recurring_amount' => intdiv((int) $addon['recurring_amount'] * $to * 2 + $from, 2 * $from)]);
             }
         }
+
+        return $this->services->find($service->id) ?? $service;
+    }
+
+    /**
+     * Ends the discount of a permanent bundle (inside the renewal
+     * transaction, service row locked): the bundle lasts as long as all of
+     * its services. When another service of the same order and bundle has
+     * ended – terminated, cancelled, or cancelled for a date up to the start
+     * of this period – the renewal price rises by the bundle's part of the
+     * discount (stored with the order item and the service), from this
+     * renewal on. Services without a recorded bundle part keep their price.
+     */
+    private function endBrokenBundle(Service $service): Service
+    {
+        $row = $this->db->fetchOne('SELECT `bundle_discount`, `order_item_id`, `next_due_at` FROM `nx_services` WHERE `id` = ?', [$service->id]);
+        if ($row === null || (int) $row['bundle_discount'] <= 0 || $row['order_item_id'] === null || $row['next_due_at'] === null) {
+            return $service;
+        }
+        $item = $this->db->fetchOne('SELECT `id`, `order_id`, `bundle_id` FROM `nx_order_items` WHERE `id` = ?', [(int) $row['order_item_id']]);
+        if ($item === null || $item['bundle_id'] === null) {
+            return $service;
+        }
+        $partners = $this->db->fetchAll(
+            'SELECT oi.`id`, s.`status`, s.`cancel_at` FROM `nx_order_items` oi LEFT JOIN `nx_services` s ON s.`order_item_id` = oi.`id`
+              WHERE oi.`order_id` = ? AND oi.`bundle_id` = ? AND oi.`id` <> ? AND oi.`product_id` IS NOT NULL',
+            [(int) $item['order_id'], (int) $item['bundle_id'], (int) $item['id']],
+        );
+        $ended = null;
+        foreach ($partners as $partner) {
+            if ($partner['status'] === null
+                || in_array($partner['status'], [Service::STATUS_TERMINATED, Service::STATUS_CANCELLED], true)
+                || ($partner['cancel_at'] !== null && (string) $partner['cancel_at'] <= (string) $row['next_due_at'])) {
+                $ended = (int) $partner['id'];
+                break;
+            }
+        }
+        if ($ended === null) {
+            return $service;
+        }
+        $this->services->update($service->id, [
+            'recurring_amount' => $service->recurringAmount + (int) $row['bundle_discount'],
+            'bundle_discount' => 0,
+        ]);
+        $this->audit->log(null, 'service.bundle_ended', 'service', $service->id, ['bundle' => (int) $item['bundle_id'], 'ended_item' => $ended, 'recurring_before' => $service->recurringAmount, 'bundle_discount' => (int) $row['bundle_discount']]);
 
         return $this->services->find($service->id) ?? $service;
     }

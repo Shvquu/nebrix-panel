@@ -44,8 +44,10 @@ class CreditGateway implements PaymentGateway
 
     public function isAvailableFor(array $invoice, User $user): bool
     {
-        // Credit cannot buy credit: neither top-ups nor gift cards.
+        // Credit cannot buy credit: neither top-ups nor gift cards. Only positive totals: debiting a
+        // negative amount would add credit, and invoices of 0 are settled as free (OrderService, Scheduler).
         return !in_array($invoice['type'], [InvoiceRepository::TYPE_CREDIT, InvoiceRepository::TYPE_GIFT_CARD], true)
+            && (int) $invoice['total'] > 0
             && strtoupper((string) $invoice['currency']) === ($this->settings->string('general.default_currency') ?: 'EUR')
             && $this->credit->balance($user->id) >= (int) $invoice['total'];
     }
@@ -63,6 +65,9 @@ class CreditGateway implements PaymentGateway
                 $locked = $this->db->fetchOne('SELECT `status`, `total` FROM `nx_invoices` WHERE `id` = ? FOR UPDATE', [(int) $invoice['id']]);
                 if ($locked === null || $locked['status'] !== InvoiceRepository::STATUS_UNPAID) {
                     return PaymentOutcome::rejected('The invoice is no longer open.');
+                }
+                if ((int) $locked['total'] <= 0) {
+                    return PaymentOutcome::rejected('This invoice cannot be paid with account credit.');
                 }
 
                 $this->credit->adjust($user->id, -(int) $locked['total'], 'Payment of invoice ' . $invoice['number'], 'invoice', (string) $invoice['id']);

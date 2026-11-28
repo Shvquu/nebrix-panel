@@ -97,6 +97,8 @@ class ProvisioningService
                 'billing_cycle' => $cycle,
                 // Renewal price: without one-time coupon discounts (recurring_discount; older orders: discount).
                 'recurring_amount' => BillingCycle::isRecurring($cycle) ? max(0, (int) $item['unit_price'] - (int) ($item['recurring_discount'] ?? $item['discount'])) : 0,
+                // The part of that discount a permanent bundle gives (it ends when another service of the bundle ends).
+                'bundle_discount' => BillingCycle::isRecurring($cycle) ? max(0, (int) ($item['bundle_recurring'] ?? 0)) : 0,
                 'tax_rate_bp' => (int) $item['tax_rate_bp'],
                 'currency' => (string) $order['currency'],
                 'next_due_at' => BillingCycle::isRecurring($cycle) ? BillingCycle::advance($now, $cycle)->format('Y-m-d H:i:s') : null,

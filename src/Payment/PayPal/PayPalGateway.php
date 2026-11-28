@@ -61,7 +61,7 @@ class PayPalGateway implements PaymentGateway
 
     public function isAvailableFor(array $invoice, User $user): bool
     {
-        return in_array(strtoupper((string) $invoice['currency']), ['EUR', 'USD', 'GBP', 'CHF', 'AUD', 'CAD', 'PLN', 'SEK', 'DKK', 'NOK', 'CZK'], true);
+        return (int) $invoice['total'] > 0 && in_array(strtoupper((string) $invoice['currency']), ['EUR', 'USD', 'GBP', 'CHF', 'AUD', 'CAD', 'PLN', 'SEK', 'DKK', 'NOK', 'CZK'], true);
     }
 
     public function client(): PayPalClient
@@ -77,6 +77,9 @@ class PayPalGateway implements PaymentGateway
 
     public function start(array $invoice, User $user, string $returnUrl, string $cancelUrl): string|PaymentOutcome
     {
+        if (!$this->isAvailableFor($invoice, $user)) {
+            return PaymentOutcome::rejected('This payment method is not available for this invoice.');
+        }
         $currency = strtoupper((string) $invoice['currency']);
         $order = $this->client()->createOrder([
             'intent' => 'CAPTURE',

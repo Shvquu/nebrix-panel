@@ -35,6 +35,10 @@ class GatewayRegistry
      */
     public function availableFor(array $invoice, User $user): array
     {
+        // Nothing to pay (or a broken negative total): no gateway. Invoices of 0 are settled as free.
+        if ((int) ($invoice['total'] ?? 0) <= 0) {
+            return [];
+        }
         $available = [];
         foreach (array_keys(self::GATEWAYS) as $key) {
             $gateway = $this->get($key);

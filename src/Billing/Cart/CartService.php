@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Nebrix\Billing\Cart;
 
+use Nebrix\Billing\OrderException;
 use Nebrix\Catalog\ProductCategory;
 use Nebrix\Core\Clock;
 use Nebrix\Database\Connection;
@@ -159,20 +160,29 @@ class CartService
 
     /**
      * Empties the cart after the checkout (inside the order transaction):
-     * only the items that were ordered, in case another tab added one.
+     * only the items that were ordered, in case another tab added one. The
+     * cart row is locked and every ordered item must still be there: when a
+     * second checkout of the same items (double click, two tabs) gets here
+     * after the first one committed, it finds them gone and the whole order
+     * is rolled back.
      *
      * @param list<int> $itemIds
+     *
+     * @throws OrderException when the cart changed since it was read
      */
     public function clear(int $userId, array $itemIds): void
     {
-        $cart = $this->cart($userId);
-        if ($cart === null) {
-            return;
+        $cartId = $this->db->fetchValue('SELECT `id` FROM `nx_carts` WHERE `user_id` = ? FOR UPDATE', [$userId]);
+        $itemIds = array_values(array_unique(array_map('intval', $itemIds)));
+        if ($cartId === null || $itemIds === []) {
+            throw new OrderException('Your cart has changed in the meantime. Please check it and order again.');
         }
-        foreach ($itemIds as $id) {
-            $this->db->delete('nx_cart_items', ['id' => $id, 'cart_id' => (int) $cart['id']]);
+        $placeholders = implode(', ', array_fill(0, count($itemIds), '?'));
+        $deleted = $this->db->run('DELETE FROM `nx_cart_items` WHERE `cart_id` = ? AND `id` IN (' . $placeholders . ')', [(int) $cartId, ...$itemIds])->rowCount();
+        if ($deleted !== count($itemIds)) {
+            throw new OrderException('Your cart has changed in the meantime. Please check it and order again.');
         }
-        $this->db->update('nx_carts', ['coupon_code' => null, 'updated_at' => $this->clock->nowString()], ['id' => (int) $cart['id']]);
+        $this->db->update('nx_carts', ['coupon_code' => null, 'updated_at' => $this->clock->nowString()], ['id' => (int) $cartId]);
     }
 
     /** Removes carts that were not touched for the configured number of days. */

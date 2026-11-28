@@ -57,6 +57,7 @@ php bin/nebrix migrate
 | `2026_11_30_000022_create_carts` | carts (`nx_carts`, `nx_cart_items`) |
 | `2026_11_30_000023_create_bundles` | bundles (`nx_bundles`), applied bundle on `nx_orders` (`bundle_id`, `bundle_name`, `bundle_discount`) and the share per item (`nx_order_items.bundle_discount`) |
 | `2026_11_30_000024_create_addons` | add-on catalog (`nx_addons`), booked add-ons (`nx_service_addons`), `addon_id` and `parent_item_id` on `nx_order_items` |
+| `2026_11_30_000025_add_bundle_partners` | bundle of an order item (`nx_order_items.bundle_id`, `bundle_recurring`) and the bundle share of a service's recurring discount (`nx_services.bundle_discount`), so the discount ends when another service of the bundle ends |
 | `2026_11_30_000030_create_marketing_content` | landing pages (`nx_landing_pages`), blog posts (`nx_blog_posts`); permissions `content.view`, `content.manage` for the Administrator role |
 | `2026_11_30_000031_create_review_invitations` | marketing consents (`nx_marketing_consents`), sent review invitations (`nx_review_invitations`) |
 | `2026_11_30_000032_create_newsletter` | newsletter subscribers, campaigns and deliveries (`nx_newsletter_subscribers`, `nx_newsletter_campaigns`, `nx_newsletter_deliveries`); permissions `newsletter.view`, `newsletter.manage`, `newsletter.export` for the Administrator role |

@@ -250,10 +250,11 @@ Amounts are entered as decimals (`5`, `2.50` or `2,50`) and booked in the defaul
 
 Coupon codes have no global settings; they are managed under Sales → Coupons ([ADMIN_GUIDE.md](ADMIN_GUIDE.md#coupons)).
 
-### Cart & add-ons (Settings → General)
+### Orders, cart & add-ons (Settings → General)
 | Setting | Default |
 |---|---|
 | Maximum items in a cart (`orders.cart_max_items`, 1–50) | 20 |
+| Cap of first-period-only discounts in months of the monthly price (`orders.first_period_discount_cap_months`, 0 = no cap) | 0 |
 | Delete carts not changed for … days (`orders.cart_retention_days`) | 30 |
 
 Billing cycles are set per product (*Additional billing cycles*), bundles and add-ons under Sales – see [ORDERS.md](ORDERS.md).

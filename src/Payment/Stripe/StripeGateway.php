@@ -81,6 +81,9 @@ class StripeGateway implements PaymentGateway
 
     public function start(array $invoice, User $user, string $returnUrl, string $cancelUrl): string|PaymentOutcome
     {
+        if (!$this->isAvailableFor($invoice, $user)) {
+            return PaymentOutcome::rejected('This payment method is not available for this invoice.');
+        }
         $currency = strtolower((string) $invoice['currency']);
         $session = $this->client()->checkout->sessions->create([
             'mode' => 'payment',
