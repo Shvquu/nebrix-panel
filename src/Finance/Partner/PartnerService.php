@@ -14,6 +14,7 @@ use Nebrix\Core\Config;
 use Nebrix\Database\Connection;
 use Nebrix\Finance\Csv;
 use Nebrix\Mail\Mailer;
+use Nebrix\Referral\ReferralService;
 use Nebrix\Security\Encrypter;
 use Nebrix\Settings\SettingsRepository;
 use Psr\Log\LoggerInterface;
@@ -65,6 +66,7 @@ class PartnerService
         private readonly Config $config,
         private readonly LoggerInterface $logger,
         private readonly SepaCreditTransfer $sepa,
+        private readonly ReferralService $referrals,
     ) {
     }
 
@@ -550,7 +552,7 @@ class PartnerService
         $months = max(1, $this->settings->int('partner.commission_months'));
         $holding = max(0, $this->settings->int('partner.holding_days'));
         $candidates = $this->db->fetchAll(
-            "SELECT r.`id` AS referral_id, r.`referrer_id`, i.`id` AS invoice_id, i.`subtotal`, i.`currency`, i.`paid_at`
+            "SELECT r.`id` AS referral_id, r.`referrer_id`, r.`status` AS referral_status, i.`id` AS invoice_id, i.`subtotal`, i.`currency`, i.`paid_at`
                FROM `nx_referrals` r
                JOIN `nx_partners` p ON p.`user_id` = r.`referrer_id` AND p.`status` = 'active'
                JOIN `nx_invoices` i ON i.`user_id` = r.`referred_id`
@@ -569,7 +571,14 @@ class PartnerService
             [$this->currency()],
         );
         $accrued = 0;
+        $held = [];
         foreach ($candidates as $row) {
+            // Referrals that look like a self-referral are held for review before they earn anything.
+            $referralId = (int) $row['referral_id'];
+            $held[$referralId] ??= in_array($row['referral_status'], ['pending', 'qualified'], true) && $this->referrals->holdIfSuspicious($referralId);
+            if ($held[$referralId]) {
+                continue;
+            }
             $amount = Money::discount((int) $row['subtotal'], $rate);
             if ($amount <= 0) {
                 continue;

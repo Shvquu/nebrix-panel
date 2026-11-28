@@ -117,7 +117,7 @@ final class ReferralTest extends FeatureTestCase
         // Paid by bank transfer: qualified, but rewarded only after the holding period.
         $this->later('+2 hours');
         $this->pay($order['invoice_id'], 'manual', 'bank-1');
-        self::assertSame(['qualified' => 1, 'rewarded' => 0, 'reset' => 0, 'reversed' => 0], $this->referrals->process());
+        self::assertSame(['qualified' => 1, 'rewarded' => 0, 'reset' => 0, 'reversed' => 0, 'held' => 0], $this->referrals->process());
         self::assertSame($order['invoice_id'], (int) $this->db->fetchValue('SELECT `invoice_id` FROM `nx_referrals` WHERE `referred_id` = ?', [$referred->id]));
         $this->later('+13 days');
         $this->referrals->process();
@@ -135,7 +135,7 @@ final class ReferralTest extends FeatureTestCase
 
         // Processing again changes nothing.
         $this->later('+1 day');
-        self::assertSame(['qualified' => 0, 'rewarded' => 0, 'reset' => 0, 'reversed' => 0], $this->referrals->process());
+        self::assertSame(['qualified' => 0, 'rewarded' => 0, 'reset' => 0, 'reversed' => 0, 'held' => 0], $this->referrals->process());
         self::assertSame(1000, $this->credit($referrer));
 
         // The referrer's page: link, statistics – but not who registered.
@@ -265,6 +265,92 @@ final class ReferralTest extends FeatureTestCase
         $this->later('+181 days');
         $this->referrals->process();
         self::assertSame(0, (int) $this->db->fetchValue('SELECT COUNT(*) FROM `nx_referrals` WHERE `signup_ip` IS NOT NULL'));
+    }
+
+    private function signedIn(User $user, string $ip): void
+    {
+        $this->db->insert('nx_login_history', ['user_id' => $user->id, 'identifier' => $user->email, 'ip' => $ip, 'user_agent' => 'x', 'success' => 1, 'created_at' => $this->clock()->nowString()]);
+    }
+
+    /** A referred customer with a paid qualifying order; returns the referral status after the next run. */
+    private function qualifyAfterPayment(User $referred): string
+    {
+        $order = $this->order($referred, 1000);
+        $this->pay($order['invoice_id'], 'manual', 'bank-' . $order['invoice_id']);
+        $this->referrals->process();
+
+        return $this->referralStatus($referred);
+    }
+
+    public function testSelfReferralChecksCompareNetworksIbansAddressesAndPaymentMethods(): void
+    {
+        // Sign-up: IPv6 addresses of the same /64 as the referrer's sign-in are held, IPv4 needs the same address.
+        $referrer = $this->createUser();
+        $this->signedIn($referrer, '2001:db8:4:7::10');
+        $this->signedIn($referrer, '192.0.2.10');
+        self::assertSame(ReferralService::REVIEW, $this->referralStatus($this->referred($referrer, '2001:db8:4:7:abcd::99')));
+        self::assertSame(ReferralService::PENDING, $this->referralStatus($this->referred($referrer, '2001:db8:4:8::10')));
+        self::assertSame(ReferralService::PENDING, $this->referralStatus($this->referred($referrer, '192.0.2.11')));
+        self::assertSame(ReferralService::REVIEW, $this->referralStatus($this->referred($referrer, '192.0.2.10')));
+
+        // Before qualifying: the referred customer signed in from the referrer's network later on.
+        $later = $this->referred($referrer, '198.51.100.20');
+        $this->signedIn($later, '2001:db8:4:7::77');
+        self::assertSame(ReferralService::REVIEW, $this->qualifyAfterPayment($later));
+        $row = (array) $this->db->fetchOne('SELECT * FROM `nx_referrals` WHERE `referred_id` = ?', [$later->id]);
+        self::assertSame(['Possible self-referral: both accounts signed in from the same network.', null], [$row['note'], $row['invoice_id']]);
+        $audit = (array) $this->db->fetchOne("SELECT * FROM `nx_audit_log` WHERE `action` = 'referral.held' AND `target_id` = ?", [(string) $row['id']]);
+        self::assertSame(['network'], json_decode((string) $audit['details'], true)['reasons'] ?? null);
+
+        // The same billing name and address (spelled differently).
+        $address = ['first_name' => 'Erika', 'last_name' => 'Musterfrau', 'address_line1' => 'Lindenstraße 12', 'postcode' => '50667', 'city' => 'Köln', 'country' => 'DE'];
+        $owner = $this->createUser(Role::CUSTOMER, $address);
+        $twin = $this->createUser(Role::CUSTOMER, ['first_name' => 'ERIKA', 'address_line1' => 'Lindenstr. 12'] + $address);
+        $this->referrals->attach($twin->id, $this->referrals->codeFor($owner->id), '198.51.100.21');
+        self::assertSame(ReferralService::REVIEW, $this->qualifyAfterPayment($twin));
+        self::assertStringContainsString('same billing name and address', (string) $this->db->fetchValue('SELECT `note` FROM `nx_referrals` WHERE `referred_id` = ?', [$twin->id]));
+        // Same address, another person (e.g. a flatmate): not held.
+        $flatmate = $this->createUser(Role::CUSTOMER, ['first_name' => 'Hans'] + $address);
+        $this->referrals->attach($flatmate->id, $this->referrals->codeFor($owner->id), '198.51.100.22');
+        self::assertSame(ReferralService::QUALIFIED, $this->qualifyAfterPayment($flatmate));
+
+        // The same IBAN: the referrer's partner payout account paid the referred customer's invoice by bank transfer.
+        $this->settings->set('partner.enabled', true);
+        $partner = $this->createUser();
+        $this->app->container()->get(\Nebrix\Finance\Partner\PartnerService::class)->join($partner, '203.0.113.1');
+        $this->app->container()->get(\Nebrix\Finance\Partner\PartnerService::class)->saveDetails($partner->id, 'DE89 3704 0044 0532 0130 00', 'P', '', '203.0.113.1');
+        $payer = $this->referred($partner, '198.51.100.23');
+        $order = $this->order($payer, 1000);
+        $this->pay($order['invoice_id'], 'bank', 'bank-iban-1');
+        $import = $this->db->insert('nx_bank_imports', ['format' => 'camt053', 'filename' => 's.xml', 'file_sha256' => str_repeat('a', 64), 'created_at' => $this->clock()->nowString()]);
+        $this->db->insert('nx_bank_entries', ['import_id' => $import, 'entry_hash' => str_repeat('b', 64), 'booking_date' => '2026-07-01', 'direction' => 'credit', 'amount' => 1190, 'currency' => 'EUR',
+            'counterparty_iban' => 'DE89370400440532013000', 'status' => 'matched', 'invoice_id' => $order['invoice_id'], 'created_at' => $this->clock()->nowString()]);
+        $this->referrals->process();
+        self::assertSame(ReferralService::REVIEW, $this->referralStatus($payer));
+        self::assertStringContainsString('same IBAN', (string) $this->db->fetchValue('SELECT `note` FROM `nx_referrals` WHERE `referred_id` = ?', [$payer->id]));
+
+        // The same saved card (brand, last four digits, expiry).
+        $cardOwner = $this->createUser();
+        $cardUser = $this->referred($cardOwner, '198.51.100.24');
+        $methods = $this->app->container()->get(\Nebrix\Payment\PaymentMethodRepository::class);
+        $card = ['type' => 'card', 'brand' => 'visa', 'last4' => '4242', 'exp_month' => 12, 'exp_year' => 2030, 'country' => 'DE'];
+        $methods->save($cardOwner->id, 'stripe', 'pm_owner1', 'cus_owner1', $card);
+        $methods->save($cardUser->id, 'stripe', 'pm_user1', 'cus_user1', $card);
+        self::assertSame(ReferralService::REVIEW, $this->qualifyAfterPayment($cardUser));
+        self::assertStringContainsString('same payment card', (string) $this->db->fetchValue('SELECT `note` FROM `nx_referrals` WHERE `referred_id` = ?', [$cardUser->id]));
+        // Another card of the same brand: not held.
+        $otherUser = $this->referred($cardOwner, '198.51.100.25');
+        $methods->save($otherUser->id, 'stripe', 'pm_user2', 'cus_user2', ['last4' => '1881'] + $card);
+        self::assertSame(ReferralService::QUALIFIED, $this->qualifyAfterPayment($otherUser));
+
+        // Staff clear a held referral: it qualifies and is not held again.
+        $this->actingAs($this->createUser(Role::ADMIN));
+        $id = (int) $this->db->fetchValue('SELECT `id` FROM `nx_referrals` WHERE `referred_id` = ?', [$cardUser->id]);
+        $this->post('/admin/referrals/' . $id . '/approve');
+        self::assertNotNull($this->db->fetchValue('SELECT `reviewed_at` FROM `nx_referrals` WHERE `id` = ?', [$id]));
+        $this->referrals->process();
+        self::assertSame(ReferralService::QUALIFIED, $this->referralStatus($cardUser));
+        self::assertStringContainsString('Possible self-referral', $this->get('/admin/referrals')->body());
     }
 
     public function testInvalidCodesDisabledFeatureAndClosedAccounts(): void

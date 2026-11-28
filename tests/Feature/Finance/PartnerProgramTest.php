@@ -502,6 +502,28 @@ final class PartnerProgramTest extends FeatureTestCase
         self::assertSame(['2026-07-01 11:00:00', $admin->id, '2026-07-03 11:00:00', $admin->id], [$period['suspended_at'], (int) $period['suspended_by'], $period['reactivated_at'], (int) $period['reactivated_by']]);
     }
 
+    public function testSelfReferralsAreHeldBeforeCommissionsAccrue(): void
+    {
+        $address = ['address_line1' => 'Hauptstraße 5', 'postcode' => '10115', 'city' => 'Berlin', 'country' => 'DE'];
+        $partner = $this->createUser(Role::CUSTOMER, ['first_name' => 'Max', 'last_name' => 'Muster'] + $address);
+        $this->partners->join($partner, '203.0.113.1');
+        $self = $this->createUser(Role::CUSTOMER, ['first_name' => 'max', 'last_name' => 'Muster', 'address_line1' => 'Hauptstr. 5'] + $address);
+        $this->referrals->attach($self->id, $this->referrals->codeFor($partner->id), '198.51.100.70');
+        self::assertSame('pending', $this->db->fetchValue('SELECT `status` FROM `nx_referrals` WHERE `referred_id` = ?', [$self->id]));
+
+        // The partner task runs first: the referral is held and earns nothing.
+        $invoice = $this->paidOrder($self, 3000);
+        $this->partners->process();
+        $referral = (array) $this->db->fetchOne('SELECT * FROM `nx_referrals` WHERE `referred_id` = ?', [$self->id]);
+        self::assertSame(['review', 'Possible self-referral: both accounts have the same billing name and address.'], [$referral['status'], $referral['note']]);
+        self::assertSame(0, (int) $this->db->fetchValue('SELECT COUNT(*) FROM `nx_partner_commissions` WHERE `invoice_id` = ?', [$invoice]));
+
+        // Staff clear it: it is not held again and earns from then on.
+        $this->referrals->approve((int) $referral['id'], $this->createUser(Role::ADMIN)->id, '127.0.0.1');
+        $this->process();
+        self::assertSame([['pending', 300]], $this->entries($partner));
+    }
+
     public function testIbanValidation(): void
     {
         foreach (['DE89 3704 0044 0532 0130 00', 'GB82WEST12345698765432', 'AT611904300234573201', 'NL91ABNA0417164300', 'FR1420041010050500013M02606'] as $iban) {

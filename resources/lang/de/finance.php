@@ -450,6 +450,12 @@ return [
     'Only if the first file was lost: check in your online banking that it was not executed before you upload this one.' => 'Nur wenn die erste Datei verloren gegangen ist: Prüfen Sie im Online-Banking, dass sie nicht ausgeführt wurde, bevor Sie diese hochladen.',
     'You cannot change the status of your own partner account.' => 'Sie können den Status Ihres eigenen Partnerkontos nicht ändern.',
 
+    // ------------------------------------------- self-referral checks (refer a friend, partners)
+    'Possible self-referral: both accounts signed in from the same network.' => 'Mögliche Selbstempfehlung: Beide Konten haben sich aus demselben Netz angemeldet.',
+    'Possible self-referral: both accounts use the same IBAN.' => 'Mögliche Selbstempfehlung: Beide Konten verwenden dieselbe IBAN.',
+    'Possible self-referral: both accounts have the same billing name and address.' => 'Mögliche Selbstempfehlung: Beide Konten haben denselben Rechnungsnamen und dieselbe Anschrift.',
+    'Possible self-referral: both accounts saved the same payment card or bank account.' => 'Mögliche Selbstempfehlung: Beide Konten haben dieselbe Zahlungskarte oder dasselbe Bankkonto hinterlegt.',
+
     // --------------------------------------------------------- reseller tiers
     'Rules move customers into customer groups (and their discounts). Evaluated daily: upgrades at once, at most one downgrade per :days days. Customers in other groups assigned by hand are not changed.' => 'Regeln ordnen Kunden Kundengruppen (und deren Rabatten) zu. Tägliche Auswertung: Höherstufungen sofort, höchstens eine Herabstufung je :days Tage. Kunden in anderen, von Hand zugewiesenen Gruppen bleiben unverändert.',
     'Evaluate now' => 'Jetzt auswerten',
