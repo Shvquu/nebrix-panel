@@ -152,11 +152,16 @@ final class TicketWorkflowTest extends FeatureTestCase
         $settings->set('support.inbound_secret', str_repeat('s3cr3t-', 6));
         $this->post('/admin/tickets/' . $ticketId . '/reply', ['message' => 'Please try again now.']);
         $replyTo = (string) ($this->lastMail('ticket_reply')['headers']['reply_to'] ?? '');
-        self::assertMatchesRegularExpression('/^support\+' . $ticketId . '\.[a-f0-9]{24}@support\.example\.test$/', $replyTo);
+        self::assertMatchesRegularExpression('/^support\+' . $ticketId . '\.\d+\.[a-f0-9]{24}@support\.example\.test$/', $replyTo);
         $addresses = $this->app->container()->get(ReplyAddress::class);
         self::assertSame($ticketId, $addresses->parse($replyTo));
         self::assertSame($ticketId, $addresses->parse(strtoupper($replyTo)), 'Case-insensitive.');
         self::assertNull($addresses->parse(str_replace('+' . $ticketId . '.', '+' . ($ticketId + 1) . '.', $replyTo)), 'The signature is bound to the ticket.');
         self::assertNull($addresses->parse(str_replace('@support.example.test', '@evil.test', $replyTo)));
+        self::assertNull($addresses->parse((string) preg_replace('/\.(\d+)\./', '.1.', $replyTo, 1)), 'The issue day is signed.');
+
+        // Expires after support.reply_address_days (default 90).
+        $this->clock()->freeze($this->clock()->now()->modify('+91 days'));
+        self::assertNull($addresses->parse($replyTo));
     }
 }

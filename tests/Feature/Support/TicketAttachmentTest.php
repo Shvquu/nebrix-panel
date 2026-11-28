@@ -58,7 +58,7 @@ final class TicketAttachmentTest extends FeatureTestCase
         $download = $this->get('/tickets/' . $ticketId . '/attachments/' . $rows[1]['id']);
         self::assertSame(200, $download->status());
         self::assertStringContainsString('kernel panic', $download->body());
-        self::assertStringStartsWith('attachment; filename="boot.log"', (string) $download->header('Content-Disposition'));
+        self::assertStringStartsWith('attachment; filename="boot.txt"', (string) $download->header('Content-Disposition'), 'The extension follows the detected type.');
         self::assertSame('nosniff', $download->header('X-Content-Type-Options'));
         self::assertSame('text/plain; charset=UTF-8', $download->header('Content-Type'));
         self::assertStringContainsString('sandbox', (string) $download->header('Content-Security-Policy'));
@@ -148,5 +148,19 @@ final class TicketAttachmentTest extends FeatureTestCase
         self::assertSame(1, $count());
         $this->post('/tickets', ['subject' => 'Without files', 'message' => 'Tickets still work without files.', 'priority' => 'normal']);
         self::assertSame(2, $count());
+    }
+
+    public function testNamesAreCleanedAndTheDailyQuotaIsEnforced(): void
+    {
+        self::assertSame('Rechnung_2026_fdp.js', \Nebrix\Support\TicketAttachments::displayName("Rechnung_2026_\u{202E}fdp.js"), 'Bidi overrides are removed.');
+
+        $this->app->container()->get(\Nebrix\Settings\SettingsRepository::class)->set('support.attachment_daily_mb', 1);
+        $attachments = $this->app->container()->get(\Nebrix\Support\TicketAttachments::class);
+        $customer = $this->createUser();
+        $attachments->checkQuota($customer->id, [['name' => 'a.txt', 'tmp_name' => '', 'mime' => 'text/plain', 'size' => 900 * 1024]]);
+        $ticketId = $this->app->container()->get(\Nebrix\Support\TicketRepository::class)->create($customer->id, 'Help', 'Text', null, 'normal');
+        $this->db->insert('nx_ticket_attachments', ['ticket_id' => $ticketId, 'message_id' => null, 'user_id' => $customer->id, 'is_staff' => 0, 'original_name' => 'a.txt', 'stored_name' => str_repeat('a', 32) . '.txt', 'mime' => 'text/plain', 'size' => 900 * 1024, 'sha256' => str_repeat('0', 64), 'created_at' => $this->clock()->nowString()]);
+        $this->expectException(\RuntimeException::class);
+        $attachments->checkQuota($customer->id, [['name' => 'b.txt', 'tmp_name' => '', 'mime' => 'text/plain', 'size' => 200 * 1024]]);
     }
 }

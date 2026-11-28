@@ -141,6 +141,33 @@ class TicketAttachments
         return $checked;
     }
 
+    /** Bytes a customer may upload per 24 hours (all tickets together). */
+    public function dailyQuotaBytes(): int
+    {
+        return max(1, min(1000, $this->settings->int('support.attachment_daily_mb') ?: 50)) * 1024 * 1024;
+    }
+
+    /**
+     * Customers stay within their daily upload quota (the disk cannot be filled by one account).
+     *
+     * @param list<array{name: string, tmp_name: string, mime: string, size: int}> $files from validate()
+     *
+     * @throws RuntimeException with a message for the user
+     */
+    public function checkQuota(int $userId, array $files): void
+    {
+        if ($files === []) {
+            return;
+        }
+        $used = (int) $this->db->fetchValue(
+            'SELECT COALESCE(SUM(`size`), 0) FROM `nx_ticket_attachments` WHERE `user_id` = ? AND `is_staff` = 0 AND `created_at` >= ?',
+            [$userId, $this->clock->now()->modify('-1 day')->format('Y-m-d H:i:s')],
+        );
+        if ($used + array_sum(array_column($files, 'size')) > $this->dailyQuotaBytes()) {
+            throw new RuntimeException('You have uploaded many attachments today. Please try again tomorrow or contact us without attachments.');
+        }
+    }
+
     /**
      * Stores validated files for a message.
      *
@@ -222,7 +249,9 @@ class TicketAttachments
         }
         $mime = (string) $attachment['mime'];
         $response = new Response($content, 200, ['Content-Type' => $mime === 'text/plain' ? 'text/plain; charset=UTF-8' : (isset(self::TYPES[$mime]) ? $mime : 'application/octet-stream')]);
-        $filename = (string) $attachment['original_name'];
+        // The extension always follows the detected type: a script uploaded as "fix.cmd" downloads as "fix.txt".
+        $base = pathinfo(self::displayName((string) $attachment['original_name']), PATHINFO_FILENAME);
+        $filename = ($base !== '' ? $base : 'attachment') . '.' . (self::TYPES[$mime] ?? 'bin');
         $ascii = (string) preg_replace('/[^A-Za-z0-9._-]/', '_', $filename);
         $response->setHeader('Content-Disposition', sprintf("attachment; filename=\"%s\"; filename*=UTF-8''%s", $ascii, rawurlencode($filename)));
         $response->setHeader('X-Content-Type-Options', 'nosniff');
@@ -273,7 +302,9 @@ class TicketAttachments
     public static function displayName(string $name): string
     {
         $name = basename(str_replace('\\', '/', $name));
-        $name = trim((string) preg_replace('/[\x00-\x1F\x7F"<>]+/u', '', $name));
+        // Control characters, quotes and Unicode format characters (bidi overrides such as U+202E
+        // would display "invoice_<RLO>fdp.js" as "invoice_sj.pdf").
+        $name = trim((string) preg_replace('/[\x00-\x1F\x7F"<>]+|\p{Cf}+/u', '', $name));
         if (!mb_check_encoding($name, 'UTF-8')) {
             $name = '';
         }

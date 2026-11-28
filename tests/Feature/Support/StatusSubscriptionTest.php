@@ -124,11 +124,11 @@ final class StatusSubscriptionTest extends FeatureTestCase
         self::assertSame(1, $this->app->container()->get(StatusSubscriptions::class)->purgeExpired());
         self::assertSame(0, (int) $this->db->fetchValue('SELECT COUNT(*) FROM `nx_status_subscribers`'));
 
-        // At most 3 confirmation e-mails per address and day.
+        // A pending link stays valid: repeated requests neither replace it nor send more e-mails.
         for ($i = 0; $i < 4; $i++) {
             $this->subscribe('flood@example.test');
         }
-        self::assertSame(1 + 3, (int) $this->db->fetchValue("SELECT COUNT(*) FROM `nx_jobs` WHERE `type` = 'mail.send' AND JSON_UNQUOTE(JSON_EXTRACT(payload, '$.template')) = 'status_subscription_confirm'"), 'late@ once, flood@ three times.');
+        self::assertSame(1 + 1, (int) $this->db->fetchValue("SELECT COUNT(*) FROM `nx_jobs` WHERE `type` = 'mail.send' AND JSON_UNQUOTE(JSON_EXTRACT(payload, '$.template')) = 'status_subscription_confirm'"), 'late@ once, flood@ once.');
 
         // Per network: 10 subscription requests per hour.
         $limiter = $this->app->container()->get(RateLimiter::class);

@@ -233,4 +233,8 @@ return [
     'Support ticket assigned (staff)' => 'Support-Ticket zugewiesen (Team)',
     'Status page: confirm subscription' => 'Statusseite: Abonnement bestätigen',
     'Status page: update for subscribers' => 'Statusseite: Update für Abonnenten',
+    'Attachment upload quota per customer and day (MB)' => 'Upload-Kontingent für Anhänge pro Kunde und Tag (MB)',
+    'You have uploaded many attachments today. Please try again tomorrow or contact us without attachments.' => 'Sie haben heute bereits viele Anhänge hochgeladen. Bitte versuchen Sie es morgen erneut oder schreiben Sie uns ohne Anhang.',
+    'Validity of personal reply addresses (days)' => 'Gültigkeit persönlicher Antwortadressen (Tage)',
+    'E-mail replies to older ticket notifications are not accepted (the customer answers in the customer area instead).' => 'E-Mail-Antworten auf ältere Ticket-Benachrichtigungen werden nicht angenommen (der Kunde antwortet dann im Kundenbereich).',
 ];

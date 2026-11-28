@@ -177,7 +177,10 @@ final class TicketController extends Controller
     private function checkedUploads(Request $request): array
     {
         try {
-            return $this->attachments->validate(TicketAttachments::uploadedFiles($request->file('attachments')));
+            $files = $this->attachments->validate(TicketAttachments::uploadedFiles($request->file('attachments')));
+            $this->attachments->checkQuota($this->user($request)->id, $files);
+
+            return $files;
         } catch (RuntimeException $exception) {
             throw ValidationException::withMessages(['attachments' => $exception->getMessage()]);
         }

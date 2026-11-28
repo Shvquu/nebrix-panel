@@ -23,6 +23,7 @@ class ReplyAddress
     public function __construct(
         private readonly SettingsRepository $settings,
         private readonly Signer $signer,
+        private readonly \Nebrix\Core\Clock $clock,
     ) {
     }
 
@@ -40,7 +41,10 @@ class ReplyAddress
             return null;
         }
 
-        return sprintf('%s+%d.%s@%s', $this->localPart(), $ticketId, $this->signer->sign(self::PURPOSE, (string) $ticketId, self::SIGNATURE_LENGTH), $this->domain());
+        // The day of issue is part of the signed address: it expires after support.reply_address_days.
+        $day = intdiv($this->clock->now()->getTimestamp(), 86400);
+
+        return sprintf('%s+%d.%d.%s@%s', $this->localPart(), $ticketId, $day, $this->signer->sign(self::PURPOSE, $ticketId . '.' . $day, self::SIGNATURE_LENGTH), $this->domain());
     }
 
     /**
@@ -49,14 +53,19 @@ class ReplyAddress
     public function parse(string $address): ?int
     {
         $address = mb_strtolower(trim($address));
-        if (preg_match('/^([a-z0-9._-]{1,30})\+(\d{1,18})\.([a-f0-9]{' . self::SIGNATURE_LENGTH . '})@([a-z0-9.-]{1,150})$/', $address, $m) !== 1) {
+        if (preg_match('/^([a-z0-9._-]{1,30})\+(\d{1,18})\.(\d{1,7})\.([a-f0-9]{' . self::SIGNATURE_LENGTH . '})@([a-z0-9.-]{1,150})$/', $address, $m) !== 1) {
             return null;
         }
-        if ($m[1] !== $this->localPart() || $m[4] !== $this->domain()) {
+        if ($m[1] !== $this->localPart() || $m[5] !== $this->domain()) {
             return null;
+        }
+        $age = intdiv($this->clock->now()->getTimestamp(), 86400) - (int) $m[3];
+        $valid = max(1, min(3650, $this->settings->int('support.reply_address_days') ?: 90));
+        if ($age < 0 || $age > $valid) {
+            return null; // expired (or issued in the future)
         }
 
-        return $this->signer->verify(self::PURPOSE, $m[2], $m[3], self::SIGNATURE_LENGTH) ? (int) $m[2] : null;
+        return $this->signer->verify(self::PURPOSE, $m[2] . '.' . $m[3], $m[4], self::SIGNATURE_LENGTH) ? (int) $m[2] : null;
     }
 
     private function localPart(): string

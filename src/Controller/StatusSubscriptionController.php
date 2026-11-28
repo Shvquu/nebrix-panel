@@ -41,7 +41,11 @@ final class StatusSubscriptionController extends Controller
     public function subscribe(Request $request): Response
     {
         $this->ensureEnabled();
-        if (!$this->limiter->attempt('status-subscribe:' . RateLimiter::network($request->clientIp(), 48), 10, 3600)) {
+        // Per address/network and per IPv4 /24 (a handful of addresses must not exhaust the shared cap).
+        $ip = $request->clientIp();
+        $ipv4Net = filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false ? implode('.', array_slice(explode('.', $ip), 0, 3)) : null;
+        if (!$this->limiter->attempt('status-subscribe:' . RateLimiter::network($ip, 48), 10, 3600)
+            || ($ipv4Net !== null && !$this->limiter->attempt('status-subscribe-v4net:' . $ipv4Net, 20, 3600))) {
             throw HttpException::tooManyRequests();
         }
         $data = $this->validate($request, ['email' => 'required|email|max:190']);

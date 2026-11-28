@@ -40,6 +40,7 @@ class StatusSubscriptions
         private readonly SettingsRepository $settings,
         private readonly Translator $translator,
         private readonly RateLimiter $limiter,
+        private readonly \Psr\Log\LoggerInterface $logger,
     ) {
     }
 
@@ -60,8 +61,18 @@ class StatusSubscriptions
         if ($existing !== null && $existing['confirmed_at'] !== null) {
             return;
         }
+        // A pending confirmation stays valid: a new request must not invalidate the link the owner of
+        // the address already received (nor send a stranger a second mail).
+        if ($existing !== null && $existing['confirm_expires_at'] !== null && (string) $existing['confirm_expires_at'] > $this->clock->nowString()) {
+            return;
+        }
         // At most 3 confirmation e-mails per address and day, 200 per hour in total.
-        if (!$this->limiter->attempt('status-subscribe-to:' . hash('sha256', $email), 3, 86400) || !$this->limiter->attempt('status-subscribe-mail:all', 200, 3600)) {
+        if (!$this->limiter->attempt('status-subscribe-to:' . hash('sha256', $email), 3, 86400)) {
+            return;
+        }
+        if (!$this->limiter->attempt('status-subscribe-mail:all', 200, 3600)) {
+            $this->logger->warning('Hourly limit of status subscription e-mails reached – possible abuse of the subscription form');
+
             return;
         }
 
