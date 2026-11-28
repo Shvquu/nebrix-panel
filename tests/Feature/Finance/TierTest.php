@@ -140,6 +140,49 @@ final class TierTest extends FeatureTestCase
         self::assertGreaterThan(0, $first);
     }
 
+    public function testChargebacksAndRefundsDoNotCountAsRevenue(): void
+    {
+        $payments = $this->app->container()->get(PaymentService::class);
+
+        // A chargeback leaves the invoice "paid" but takes it out of the revenue: Silver → none.
+        $disputed = $this->createUser();
+        $invoice = $this->paid($disputed, 25000);
+        $this->tiers->evaluate();
+        self::assertSame('Silver', $this->group($disputed));
+        self::assertTrue($payments->recordDispute('manual', 'dp_tier_1', 'm-' . $invoice, null, null)->isSuccessful());
+        self::assertSame('paid', $this->db->fetchValue('SELECT `status` FROM `nx_invoices` WHERE `id` = ?', [$invoice]));
+        self::assertSame(1, $this->tiers->evaluate()['downgraded']);
+        self::assertNull($this->group($disputed));
+        self::assertSame(0, (int) $this->db->fetchValue('SELECT `revenue_12m` FROM `nx_customer_tiers` WHERE `user_id` = ?', [$disputed->id]));
+
+        // Charged back right away: no tier at all.
+        $other = $this->createUser();
+        $otherInvoice = $this->paid($other, 25000);
+        $payments->recordDispute('manual', 'dp_tier_2', 'm-' . $otherInvoice, null, null);
+        $this->tiers->evaluate();
+        self::assertNull($this->group($other));
+
+        // A partial refund is deducted proportionally (half of 250.00 net): Bronze, not Silver.
+        $partial = $this->createUser();
+        $partialInvoice = $this->paid($partial, 25000);
+        self::assertTrue($payments->recordRefund('manual', 'rf_tier_1', 'm-' . $partialInvoice, 14875, 'EUR')->isSuccessful());
+        $this->tiers->evaluate();
+        self::assertSame('Bronze', $this->group($partial));
+
+        // Paid twice and both payments refunded: the invoice counts as zero, never as negative revenue.
+        $twice = $this->createUser();
+        $twiceInvoice = $this->paid($twice, 25000);
+        $total = (int) $this->db->fetchValue('SELECT `total` FROM `nx_invoices` WHERE `id` = ?', [$twiceInvoice]);
+        $payments->recordPayment('manual', 'm2-' . $twiceInvoice, $twiceInvoice, $total, 'EUR');
+        $payments->recordRefund('manual', 'rf_tier_2', 'm-' . $twiceInvoice, $total, 'EUR');
+        $payments->recordRefund('manual', 'rf_tier_3', 'm2-' . $twiceInvoice, $total, 'EUR');
+        self::assertSame(2 * $total, (int) $this->db->fetchValue('SELECT `amount_refunded` FROM `nx_invoices` WHERE `id` = ?', [$twiceInvoice]));
+        $this->paid($twice, 6000);
+        $this->tiers->evaluate();
+        self::assertSame('Bronze', $this->group($twice));
+        self::assertSame(6000, (int) $this->db->fetchValue('SELECT `revenue_12m` FROM `nx_customer_tiers` WHERE `user_id` = ?', [$twice->id]));
+    }
+
     public function testAdminPagesAndScheduler(): void
     {
         $this->actingAs($this->createUser(Role::SUPPORT));

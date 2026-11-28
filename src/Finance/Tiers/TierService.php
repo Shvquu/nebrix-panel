@@ -221,17 +221,21 @@ class TierService
 
     /**
      * Paid net revenue of the last 12 months per customer (refunds deducted
-     * proportionally; order, renewal and upgrade invoices in the default currency).
+     * proportionally; order, renewal and upgrade invoices in the default
+     * currency). Invoices with a chargeback (dispute) do not count at all: a
+     * dispute changes neither the invoice status nor the refunded amount, and
+     * the money is lost or at least held by the bank.
      *
      * @return array<int, int>
      */
     private function revenueByCustomer(): array
     {
         $rows = $this->db->fetchAll(
-            "SELECT `user_id`, SUM(`subtotal` - IF(`total` > 0, FLOOR(`subtotal` * `amount_refunded` / `total`), 0)) AS revenue
-               FROM `nx_invoices`
-              WHERE `type` IN ('order', 'renewal', 'upgrade') AND `status` IN ('paid', 'refunded') AND `paid_at` >= ? AND `currency` = ?
-           GROUP BY `user_id`",
+            "SELECT i.`user_id`, SUM(GREATEST(0, i.`subtotal` - IF(i.`total` > 0, FLOOR(i.`subtotal` * LEAST(i.`amount_refunded`, i.`total`) / i.`total`), 0))) AS revenue
+               FROM `nx_invoices` i
+              WHERE i.`type` IN ('order', 'renewal', 'upgrade') AND i.`status` IN ('paid', 'refunded') AND i.`paid_at` >= ? AND i.`currency` = ?
+                AND NOT EXISTS (SELECT 1 FROM `nx_payment_events` e WHERE e.`invoice_id` = i.`id` AND e.`event_type` = 'payment.disputed')
+           GROUP BY i.`user_id`",
             [$this->clock->now()->modify('-12 months')->format('Y-m-d H:i:s'), strtoupper($this->settings->string('general.default_currency') ?: 'EUR')],
         );
 
