@@ -438,6 +438,14 @@ class OrderService
                 default => 0,
             };
             $bundleDiscount += $itemBundle;
+            // The part of the renewal discount that a permanent bundle gives: it ends with the next
+            // renewal after another service of the bundle ended (InvoiceService::createRenewal()).
+            $bundleRecurring = 0;
+            if ($row['bundle'] === 'permanent' && BillingCycle::isRecurring($lines[$index]['cycle'])) {
+                $ownBase = $parts['promo'] + $parts['group'];
+                $own = $parts['list'] - $ownBase - self::recurringCoupon($couponRow, $parts['list'] - $ownBase, $amounts['coupon_recurring'] > 0);
+                $bundleRecurring = max(0, $own - $amounts['recurring']);
+            }
 
             $addonRows = [];
             foreach ($lines[$index]['addons'] as $booked) {
@@ -467,6 +475,8 @@ class OrderService
                 'coupon' => $amounts['coupon'],
                 'coupon_recurring' => $amounts['coupon_recurring'],
                 'bundle_discount' => $itemBundle,
+                'bundle_recurring' => $bundleRecurring,
+                'bundled' => $row['bundle'] !== null,
                 'addons' => $addonRows,
             ];
         }
@@ -580,6 +590,21 @@ class OrderService
     }
 
     /**
+     * Renewal discount of a "forever" coupon on another renewal price (the
+     * price of a line without its permanent bundle).
+     *
+     * @param array<string, mixed>|null $coupon
+     */
+    private static function recurringCoupon(?array $coupon, int $base, bool $applies): int
+    {
+        if ($coupon === null || !$applies || $coupon['duration'] !== Coupons\CouponService::FOREVER || $base <= 0) {
+            return 0;
+        }
+
+        return $coupon['type'] === Coupons\CouponService::PERCENT ? Money::discount($base, (int) $coupon['value']) : min((int) $coupon['value'], $base);
+    }
+
+    /**
      * Price of an add-on for one billing period of its service.
      *
      * @param array<string, mixed> $addon
@@ -685,6 +710,9 @@ class OrderService
                     'discount' => $priced['discount'],
                     'recurring_discount' => $priced['recurring_discount'],
                     'bundle_discount' => $priced['bundle_discount'],
+                    // Which items share the bundle, and the part of the renewal discount it gives.
+                    'bundle_id' => $priced['bundled'] && $prices['bundle'] !== null && $prices['bundle_discount'] > 0 ? (int) $prices['bundle']['id'] : null,
+                    'bundle_recurring' => $priced['bundled'] && $prices['bundle'] !== null && $prices['bundle_discount'] > 0 ? $priced['bundle_recurring'] : 0,
                     'promo_bp' => $priced['promo_bp'] > 0 ? $priced['promo_bp'] : null,
                     'sale_id' => $priced['sale'] !== null ? (int) $priced['sale']['id'] : null,
                     'tax_rate_bp' => $priced['tax_rate_bp'],

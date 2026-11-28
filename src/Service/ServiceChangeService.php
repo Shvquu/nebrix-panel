@@ -303,8 +303,8 @@ class ServiceChangeService
             $invoiceId = $this->invoices->createUpgrade($service, $owner, $product, (int) $offer['charge'], $description, $start, $end);
             $this->db->update('nx_service_changes', ['invoice_id' => $invoiceId], ['id' => $changeId]);
         } elseif ($status === self::SCHEDULED) {
-            // The next renewal is already invoiced at the new price.
-            $this->services->update($service->id, ['recurring_amount' => (int) $offer['recurring']]);
+            // The next renewal is already invoiced at the new price (which has no bundle discount).
+            $this->services->update($service->id, ['recurring_amount' => (int) $offer['recurring'], 'bundle_discount' => 0]);
         }
 
         return ['change_id' => $changeId, 'status' => $status, 'invoice_id' => $invoiceId, 'direction' => $direction, 'to' => (int) $product['id']];
@@ -434,6 +434,8 @@ class ServiceChangeService
                 'product_id' => (int) $product['id'],
                 'config' => $newConfig,
                 'recurring_amount' => (int) $change['new_recurring'],
+                // The price of the new package has no bundle discount (recurringPrice()).
+                'bundle_discount' => 0,
                 'tax_rate_bp' => (int) $product['tax_rate_bp'],
             ]);
             $this->db->update('nx_service_changes', ['status' => self::COMPLETED, 'error' => null, 'completed_at' => $this->clock->nowString(), 'updated_at' => $this->clock->nowString()], ['id' => $change['id']]);
