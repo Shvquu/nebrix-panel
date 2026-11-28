@@ -22,10 +22,20 @@ The administration area is available at `/admin` for staff accounts. What a staf
 |---|---|---|
 | Super Administrator | Owners | Everything, including roles, permissions and other super administrators. Cannot be locked out: the last active super administrator cannot be demoted or suspended. |
 | Administrator | Operations | Everything except managing roles and super administrators. |
-| Support | Support team | Dashboard, customers (view), services (view/manage), tickets (view/reply/manage), orders, invoices, products and integrations (view). No credit, refunds, settings or staff. |
-| Finance | Accounting | Dashboard, orders and invoices (view/manage), transactions, refunds, credit adjustments, customers, products and services (view). |
+| Support | Support team | Dashboard, customers (view), services (view/manage), tickets (view/reply/manage), status page, help center and canned responses, orders, invoices, products and integrations (view). No credit, refunds, settings or staff. |
+| Finance | Accounting | Dashboard, orders and invoices (view/manage), transactions, refunds, credit adjustments, customers, products and services (view), accounting export, bank import, gift cards and partners (not the finance settings). |
 | Customer | Customers | No admin access. |
 
+* Permissions of the marketing, support and finance areas:
+
+  | Group | Permission | Built-in roles |
+  |---|---|---|
+  | Marketing | `content.view`, `content.manage` (landing pages, blog), `newsletter.view`, `newsletter.manage`, `newsletter.export` | Administrator |
+  | Support | `help_center.manage`, `canned_responses.manage` | Administrator, Support |
+  | Finance | `accounting.export`, `bank.import`, `gift_cards.manage`, `partners.manage` | Administrator, Finance |
+  | Finance | `finance.settings` (Settings → Finance) | Administrator |
+
+  The migrations grant them to the built-in roles of existing installations; tick them for custom roles in **Roles**. Server self-service, bundles and add-ons use existing permissions (`products.*`, `services.*`, `integrations.manage`), reseller tiers `customer_groups.manage`, the marketing settings `settings.branding`.
 * Super administrators can create custom staff roles in **Roles** and tick individual permissions (e.g. a "Support lead" with `staff.manage`).
 * Staff managers can only assign roles whose permissions they hold themselves, and cannot edit staff members who have more permissions than they do.
 * Nobody can change their own role or status. Changing a member's role signs that member out everywhere.
@@ -113,8 +123,19 @@ With the website switched on (default), `/` shows a public start page instead of
 * **About us** `/about`: shown when the text is set (plain text, blank lines start paragraphs) together with the company address, e-mail and phone from the general settings.
 * **Reviews (Trustpilot)**: enter your Trustpilot domain to show the section with links to your Trustpilot page and the review form. Optionally enter the TrustBox *business unit ID* and *template ID* from the TrustBox code in your Trustpilot business account: the widget is then offered as a **two-click** element – nothing is loaded from Trustpilot before the visitor clicks *Show Trustpilot reviews* (mention this in your privacy policy). The Content Security Policy allows `widget.trustpilot.com` only on the start page and only while a TrustBox is configured. The widget itself was not tested against Trustpilot (no account in the development environment) – check it once after entering your IDs.
 * The footer links imprint, privacy policy and terms (Settings → General) and the cancellation form. In Germany an imprint is mandatory: set the imprint URL before going live.
-* Colours come from the branding (primary colour = accent of the website); the design is dark. The illustration is original artwork (SVG, `resources/views/website/_hero_art.twig`). `robots.txt` allows search engines on `/`, `/products`, `/about` and `/status` only.
+* Colours come from the branding (primary colour = accent of the website); the design is dark. The illustration is original artwork (SVG, `resources/views/website/_hero_art.twig`). `/robots.txt` is generated (see [Marketing](#marketing-seo-landing-pages-blog-newsletter)): it allows the public website pages and disallows the customer and admin areas.
 * Switch the website off to get the previous behaviour (`/` leads to the sign-in page, the website pages answer 404).
+
+## Marketing (SEO, landing pages, blog, newsletter)
+
+Settings: **Settings → Marketing** (*Configuration → Marketing* in the navigation, permission `settings.branding`); content: **Marketing → Landing pages / Blog / Newsletter**. Everything is off or invisible until you enable it. Details: [MARKETING.md](MARKETING.md).
+
+* **SEO**: `/robots.txt` and `/sitemap.xml` are generated from the public content (the former static `public/robots.txt` was removed). Upload the *preview image for social networks* (PNG/JPEG) and set the meta description of the start page and your company profiles (`sameAs`).
+* **Landing pages** (`content.view` / `content.manage`): address `/{slug}`, draft/published, staff preview, SEO fields, hero, introduction, advantages, FAQ and the packages of a product page. Addresses used by the panel are refused.
+* **Blog**: switch on *Show the blog on the website*; posts with Markdown, cover image and a publication date (a future date schedules the post).
+* **Review invitations**: switch on *Invite customers to write a review* and enter your Trustpilot review link. Only customers who ticked the consent checkbox (registration, order) or switched it on in Account → E-mail preferences get one e-mail, *N* days after their first service became active.
+* **Newsletter**: switch on *Offer the newsletter*; subscribers confirm by double opt-in. Subscriber list (`newsletter.view`), CSV export (`newsletter.export`), campaigns and deletion (`newsletter.manage`); campaigns are sent in batches (*E-mails per batch*, *Seconds between two batches*) through the queue – the worker must run.
+* Uploaded images are kept in `storage/uploads/marketing` – include it in your backups.
 
 ## Orders, invoices and transactions
 
@@ -122,6 +143,16 @@ With the website switched on (default), `/` shows a public start page instead of
 * **Invoices**: order, renewal and credit top-up invoices with status `unpaid`, `paid`, `cancelled`, `refunded`, plus correction documents (type `credit_note`, status `issued`). Actions: cancel an unpaid invoice, record a manual payment (bank transfer), download PDF and XRechnung XML. The invoice page shows the payment event history and related correction documents.
 * **Transactions**: all payments and refunds with provider references; refunds are issued here (see [PAYMENTS.md](PAYMENTS.md#refunds)). A full refund suspends the services the invoice paid for. Every refund creates a correction document (credit note) for the refunded amount.
 * **Webhook events**: every received payment webhook with its processing status.
+
+## Billing cycles, cart, bundles and add-ons
+
+Details: [ORDERS.md](ORDERS.md).
+
+* **Billing cycles**: product form → *Additional billing cycles* – tick quarterly, every 6 months or annually and enter a discount in % (the product's own cycle is always offered without discount; domains stay yearly). Customers choose the cycle on the website and the order page and can switch it for the next term on the service page.
+* **Cart**: customers collect several products (with cycle, options, configuration and add-ons) and check out with one order, one invoice and one coupon; prices are calculated again at checkout. *Settings → General → Cart & add-ons*: maximum items per cart and how long untouched carts are kept.
+* **Bundles** (*Sales → Bundles*, `products.view` / `products.manage`): 2–5 products or categories, percent or fixed discount, permanent or first period, validity. The best complete bundle of an order is applied automatically and never adds up with promotions or sales.
+* **Add-ons** (*Sales → Add-ons*, `products.view` / `products.manage`): kind (IPv4, backup storage, priority support, custom), monthly price, setup fee, maximum quantity and the products/categories that offer them. Customers book them with the order or later (prorated invoice); they renew with the service and are cancelled for the end of the term. Additional IPv4 addresses on Proxmox are set up automatically from the service's IP pool.
+* **Add-ons to set up** (*Overview → Add-ons to set up*, `services.view`; actions `services.manage`): add-ons without an automatic provisioner, failed automatic set-ups and ended add-ons to remove by hand – *Mark as set up*, *Retry*, *Mark as removed*.
 
 ## Fraud check
 
@@ -196,6 +227,16 @@ Switch it on under *Settings → General → Refer a friend* ([CONFIGURATION.md]
 * **Location evidence (OSS)**: for payments by card, SEPA direct debit or PayPal the panel stores the country the provider reports for the payment method (card issuer, bank account, PayPal account) with the invoice. If it differs from the billing country the tax was based on (standard rate or outside the EU; not for reverse charge or small business), the invoice shows a warning and appears under *Invoices → Location evidence → Conflicts to check* (also when the customer has no country, and for credit top-ups compared with the billing address). *Paid without payment country* lists paid invoices without any evidence (credit, manual payments, PayPal webhooks) for your own checks. Check the case (e.g. ask the customer, look at further evidence) and mark it as checked with the result (`invoices.manage`, audit-logged); correct the invoice with a cancellation if the tax was wrong. Credit and manual payments carry no country.
 * Validate a sample XRechnung with the official KoSIT validator before you send e-invoices to business customers (see [INTEGRATIONS.md](INTEGRATIONS.md#e-invoices-xrechnung)).
 
+## Finance (accounting export, bank import, gift cards, partners, reseller tiers)
+
+The **Finance** section of the navigation; settings under **Settings → Finance** (`finance.settings`). Have the account assignment and a first export checked by your tax advisor. Details: [FINANCE.md](FINANCE.md).
+
+* **Accounting export** (`accounting.export`): DATEV posting batch and CSV exports of documents and payments for a period. Set consultant and client number, chart of accounts (SKR 03/04), account length, fiscal year and – if your accounts differ from the defaults – the revenue and clearing accounts first. **lexoffice**: API key, posting categories per tax case and optionally the hourly transfer; the accounting page shows the transfer status and *Sync now* (see [INTEGRATIONS.md](INTEGRATIONS.md#lexoffice-accounting)).
+* **Bank transfers** (`bank.import`): import CAMT.053 or bank CSV statements (presets Sparkasse, DKB, generic; own column profiles). A transfer with exactly one open invoice number and exactly the open amount is booked like a manual payment (*Book clear matches automatically*); everything else waits in the review list – book as payment (optionally with the excess as credit), book as account credit or ignore. Outgoing entries are never booked.
+* **Gift cards** (`gift_cards.manage`): create codes (shown once, CSV download once within 15 minutes), list, void. *Customers can redeem gift cards* / *Customers can buy gift cards* switch the customer pages on; bought cards are invoiced without VAT (multi-purpose voucher) and the code is e-mailed after the confirmed payment. Only unused cards can be refunded, and only in full.
+* **Partners** (`partners.manage`): needs *Refer a friend*. Partners join with consent to your partner terms (URL and version in the settings) and earn a percentage of the paid net invoices of their referred customers. Approve or reject payout requests, create the SEPA credit transfer file of approved payouts, mark them paid with the bank reference, suspend partners. The panel creates no self-billing credit note – partners invoice their commission.
+* **Reseller tiers** (`customer_groups.manage`): create the customer groups, then rules (group by 12-month revenue or active services, rank); *Assign customer groups automatically by tier rules* runs the daily evaluation (*Evaluate now* on demand).
+
 ## Cancellations and withdrawals
 
 * Customers cancel through the **"Cancel contracts here"** link (§ 312k BGB) and withdraw through **"Withdraw from contract here"** (EU withdrawal function, mandatory since 19 June 2026). Both links are on every page, also for visitors who are not signed in; the forms work without an account.
@@ -228,9 +269,31 @@ Cancellations, package changes, orders, payment methods, account settings, API t
 * **Backups**: Proxmox products with a backup storage and Pterodactyl products with a backup limit offer *Create / Restore / Delete backup* (Pterodactyl also *Download*). Customers only see the backups of their own server; restores of Proxmox guests run through the job queue like a reinstall. Terminating a service deletes its customer backups. See [INTEGRATIONS.md](INTEGRATIONS.md#customer-backups).
 * Services are suspended automatically when their renewal invoice is unpaid after the grace period and reactivated when it is paid. Termination of long-suspended services happens only if enabled in the billing settings.
 
+## Server self-service
+
+Limits in **Settings → System → Server self-service** (SSH keys per customer, DNS/reverse DNS changes and snapshot requests per hour, graph cache time). Details: [SERVER_FEATURES.md](SERVER_FEATURES.md).
+
+* **DNS records**: tick *Customers manage the DNS records of their domains* on the SKRIME or INWX integration (off by default). Customers then edit A, AAAA, CNAME, MX, TXT, SRV and CAA records of domains whose zone is hosted at that registrar; changes go directly to the registrar and are audit-logged.
+* **SSH keys**: customers store public keys under Account → SSH keys and choose them when ordering or reinstalling a Proxmox server.
+* **Server templates** (*Infrastructure → Server templates*, `products.view` / `products.manage`): OS/app templates per Proxmox integration (KVM template VM ID or LXC `vztmpl` volume, optional cloud-init user, SSH keys on/off), assigned to products; offered at order and reinstall next to the existing template settings.
+* **Snapshots**: set *Snapshots per server* (`max_snapshots`, 0–50) on VPS/LXC products; customers create, roll back and delete snapshots through the queue. The Proxmox token needs `VM.Snapshot` and `VM.Snapshot.Rollback`.
+* **Resource graphs**: shown to the owner and to staff with `services.view` (service page → *Server tools*).
+* **Reverse DNS**: dedicated servers of a Hetzner Robot integration offer it automatically; for Proxmox addresses link the IP pool to a Robot integration (IP pool → *Reverse DNS through Hetzner Robot*, `integrations.manage`).
+* **Additional IPv4 addresses**: booked as add-on of kind `ipv4` (see [Billing cycles, cart, bundles and add-ons](#billing-cycles-cart-bundles-and-add-ons)) or added/removed by staff on the service page (*Server tools → Add IPv4 address*, `services.manage`; the price is not changed).
+
 ## Support tickets
 
 Customers open tickets (optionally about one of their services). Staff reply, change status/priority and assign tickets. Ticket replies notify the customer by e-mail. Messages are shown as plain text.
+
+Settings in **Settings → System** (groups *Support & help center*, *AI assistant*, *Notifications*). Details: [SUPPORT.md](SUPPORT.md).
+
+* **Help center** (*Support → Help center*, `help_center.manage`): categories and articles (safe Markdown, published/draft, sort order, preview, helpful counters) at `/help`; suggestions while customers type a ticket subject.
+* **Canned responses** (*Support → Canned responses*, `canned_responses.manage`) with the placeholders `{customer_name}`, `{ticket_id}`, `{ticket_subject}`, `{staff_name}`, inserted from the reply box.
+* **Attachments** (images, PDF, text/log; size and count limits) are stored in `storage/attachments` – a Docker volume, include it in backups. Staff download them with `tickets.view`.
+* **Assignment and ratings**: the assignee gets an e-mail; customers rate closed tickets (1–5 and comment), shown in the ticket list and on the ticket page.
+* **E-mail replies** (off by default): enter the reply domain and a shared secret (≥ 32 characters) and let your mail provider post incoming replies to `/webhooks/inbound-mail` ([INTEGRATIONS.md](INTEGRATIONS.md#inbound-e-mail-ticket-replies)).
+* **AI assistant** (off by default): Claude API key, model ID, effort and the limits per customer and per day ([INTEGRATIONS.md](INTEGRATIONS.md#claude-api-ai-assistant)). Keep the daily cap low until you know the costs.
+* **Notifications**: customers choose optional e-mails (and Discord direct messages, if offered) under Account → Notifications. *Discord channel webhook for staff notifications* posts new orders, tickets, failed payments and failed provisioning; status page visitors can subscribe by e-mail (double opt-in).
 
 ## Integrations
 
@@ -243,11 +306,11 @@ Add Proxmox clusters, Hetzner Robot accounts, Plesk servers, INWX or SKRIME acco
 **Hetzner server auction**: products in the mode *Buy a matching server from the Hetzner server auction* buy the cheapest auction server within the maximum price, minimum memory/disk, CPU text and location you set on the product (requires *Allow ordering* on the integration; test it with test mode first). Nothing outside the limits is bought – while no offer matches, the order waits in provisioning.
 
 ### IP pools
-Admin → IP pools: create IPv4 pools and IPv6 pools (network or prefix, gateway, resolvers, optional range; IPv6 pools hand out single addresses, at most 4096 per pool, and accept a link-local gateway such as `fe80::1`) and assign them to VPS/LXC products – one IPv4 and one IPv6 pool per product; without an IPv6 pool guests use SLAAC. The pool page shows every address with its status and service; free addresses can be reserved (and released) with a note. Pools that are used by products or still have assigned addresses cannot be deleted.
+Admin → IP pools: create IPv4 pools and IPv6 pools (network or prefix, gateway, resolvers, optional range; IPv6 pools hand out single addresses, at most 4096 per pool, and accept a link-local gateway such as `fe80::1`) and assign them to VPS/LXC products – one IPv4 and one IPv6 pool per product; without an IPv6 pool guests use SLAAC. The pool page shows every address with its status and service; free addresses can be reserved (and released) with a note. Pools that are used by products or still have assigned addresses cannot be deleted. *Reverse DNS through Hetzner Robot* links a pool to a Robot integration, so customers can set the PTR records of its addresses (`integrations.manage`).
 
 ## E-mail templates
 
-Admin → E-mail templates lists all system e-mails (registration, verification, password reset/changed, order confirmation, invoice, payment confirmation and reminder, correction document, cancellation receipt and confirmation, service provisioned/suspended/expiring, ticket reply, test). Each template has a subject, an HTML and a text body with `{{ variable }}` placeholders (the available variables are listed next to the editor) in **English and German** – switch the language above the editor. Customers receive the version in their account language; *Reset* restores the default of the selected language. *Preview* renders sample data in a sandbox. Variable values are HTML-escaped.
+Admin → E-mail templates lists all system e-mails (registration, verification, password reset/changed, order confirmation, invoice, payment confirmation and reminder, correction document, cancellation receipt and confirmation, service provisioned/suspended/expiring, ticket reply/closed/assigned, status page subscription and update, review invitation, newsletter confirmation and frame, add-on ready/cancelled, gift card purchased, partner payout paid, test). Each template has a subject, an HTML and a text body with `{{ variable }}` placeholders (the available variables are listed next to the editor) in **English and German** – switch the language above the editor. Customers receive the version in their account language; *Reset* restores the default of the selected language. *Preview* renders sample data in a sandbox. Variable values are HTML-escaped.
 
 ## Staff, roles and logs
 
@@ -270,4 +333,5 @@ Admin → E-mail templates lists all system e-mails (registration, verification,
 * Integrations healthy? (Integrations)
 * Webhooks arriving? (Payments → Webhook events)
 * New cancellations or withdrawals waiting for review? (Cancellations)
-* Backups of database, `APP_KEY` and the invoice archive (`storage/invoices`) tested?
+* Add-ons waiting to be set up or removed? (Add-ons to set up) Bank entries in the review list, payout requests, lexoffice errors? (Finance)
+* Backups of database, `APP_KEY`, the invoice archive (`storage/invoices`), ticket attachments (`storage/attachments`) and marketing images (`storage/uploads/marketing`) tested?

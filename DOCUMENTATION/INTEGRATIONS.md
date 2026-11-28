@@ -2,7 +2,7 @@
 
 Integrations connect Nebrix to the systems that run customers' services. They are managed in **Admin → Integrations** (permission `integrations.manage`); several connections per type are possible (e.g. one Proxmox entry per cluster). Each product is linked to one integration.
 
-> **Test status.** All integrations (Proxmox incl. backups, Pterodactyl incl. backups, Nextcloud, TeamSpeak, Hetzner Robot, Plesk, INWX, SKRIME, EU VIES) are covered by automated tests against **stateful fakes of their APIs** (mocked HTTP, a fake ServerQuery socket server and a fake console WebSocket server). They have **not** been tested against live systems because no credentials or test systems were available. Before going live, run the connection test in the admin panel and walk through order → provisioning → actions → suspension → unsuspension → termination on a staging system for every product type. Use the Hetzner order **test mode**, the INWX **OTE** system and the SKRIME **sandbox** first.
+> **Test status.** All integrations (Proxmox incl. backups, snapshots and graphs, Pterodactyl incl. backups, Nextcloud, TeamSpeak, Hetzner Robot incl. reverse DNS, Plesk, INWX and SKRIME incl. DNS records, EU VIES, lexoffice, the Claude API, Discord direct messages and staff webhook, the inbound e-mail webhook) are covered by automated tests against **stateful fakes of their APIs** (mocked HTTP, a fake ServerQuery socket server and a fake console WebSocket server). They have **not** been tested against live systems because no credentials or test systems were available. Before going live, run the connection test in the admin panel and walk through order → provisioning → actions → suspension → unsuspension → termination on a staging system for every product type. Use the Hetzner order **test mode**, the INWX **OTE** system and the SKRIME **sandbox** first.
 
 ## Common behaviour
 
@@ -25,7 +25,7 @@ A product is provisioned automatically when it has an integration and "Provision
 | VPS/KVM, LXC | Proxmox VE |
 | Dedicated server | Hetzner Robot |
 | Webhosting | Plesk |
-| Domain | INWX or SKRIME (registrar interface for further registrars) |
+| Domain | INWX or SKRIME (registrar interface for further registrars; optional DNS record management) |
 | Minecraft / game server | Pterodactyl |
 | Nextcloud storage | Nextcloud |
 | TeamSpeak 3 | TeamSpeak ServerQuery |
@@ -69,15 +69,23 @@ Granting the role on `/` is the simplest option; for tighter scoping grant it on
 
 For customer backups additionally `VM.Backup` (create, restore, delete backups) and `Datastore.AllocateSpace` + `Datastore.Audit` on the backup storage. Additional privileges for the console and the password reset: `VM.Console` (`vncproxy`/`vncwebsocket`) and the privilege for QEMU guest agent calls (`VM.Monitor` on Proxmox VE 8; newer versions use `VM.GuestAgent.*` privileges). Check the API viewer of your Proxmox version for `agent/set-user-password` and `vncproxy`.
 
+For customer **snapshots** additionally `VM.Snapshot` (create and delete – `…/snapshot`) and `VM.Snapshot.Rollback` (`…/snapshot/<name>/rollback`); listing snapshots and the **resource graphs** (`…/rrddata`) need `VM.Audit` (already part of the role above). SSH keys (cloud-init `sshkeys`, LXC `ssh-public-keys`) and additional IPv4 interfaces use the existing `VM.Config.Cloudinit` / `VM.Config.Network` privileges. Existing tokens must be extended before you offer snapshots, e.g.:
+
+```bash
+pveum role modify NebrixProvisioner -privs "VM.Snapshot VM.Snapshot.Rollback" -append 1
+```
+
 ### Product configuration
 **VPS / KVM server** – Node (empty = node with the most free memory), template VM ID, target storage, CPU cores, memory, disk size, bridge, rate limit, first VM ID, IPv4 pool (empty = DHCP), IPv6 pool (empty = SLAAC), additional templates for reinstall (`VM ID|Label` per line). Customers choose a hostname when ordering.
 
 **LXC container** – Node, OS template (`local:vztmpl/debian-12-standard_….tar.zst`), root disk storage, cores, memory, swap, disk, bridge, rate limit, unprivileged flag, first container ID, IPv4 pool, IPv6 pool, additional OS templates for reinstall (`template|Label` per line).
 
-Both: **backup storage** (a Proxmox storage with content type `backup` – directory/NFS/CIFS or Proxmox Backup Server; empty = no customer backups) and **backups per server** (0–50).
+Both: **backup storage** (a Proxmox storage with content type `backup` – directory/NFS/CIFS or Proxmox Backup Server; empty = no customer backups), **backups per server** (0–50) and **snapshots per server** (`max_snapshots`, 0–50; the guest's storage must support snapshots – ZFS, LVM-thin, Ceph, qcow2). **Server templates** (Admin → Server templates) add OS/app templates per integration that customers choose when ordering and reinstalling, next to the template settings above; customers' **SSH keys** are installed through cloud-init (`sshkeys`, URL-encoded as Proxmox requires) or the LXC `ssh-public-keys` parameter. Details: [SERVER_FEATURES.md](SERVER_FEATURES.md).
 
 ### IP pools (static addressing)
 Admin → IP pools manages IPv4 networks (CIDR /16–/32) and IPv6 prefixes (/48–/127, not multicast, link-local or IPv4-mapped) with gateway, resolvers and an optional assignable range. Ranges of different pools must not overlap (the same address would go to two customers). IPv4: network, broadcast and gateway addresses are never assigned. IPv6: single addresses of an on-link prefix (typically a /64 on the bridge) are handed out, at most 4096 per pool – from `…::100` by default (the addresses below are usually the router's and the node's own), or from the range you set, e.g. `2001:db8:1::10` to `2001:db8:1::fff`; the gateway may be inside the prefix or link-local (`fe80::1`). Single addresses can be reserved (e.g. for routers). A product with pools gives each service one address per family: KVM via cloud-init (`ipconfig0 ip=…/prefix,gw=…,ip6=…/prefix,gw6=…`, `nameserver`), LXC via `net0 ip=…,gw=…,ip6=…,gw6=…` and `nameserver` (resolvers of both pools). Without an IPv6 pool IPv6 stays on SLAAC (`ip6=auto`); a pool of the wrong family stops provisioning with an error. The allocation is idempotent per service (row lock, unique key), survives reinstalls and is released after the guest has been deleted. When a pool is exhausted provisioning stops with a clear error.
+
+**Additional IPv4 addresses** (add-on kind `ipv4`, or added by staff on the service page) come from the service's IPv4 pool and are attached as further interfaces (`net1` …): LXC `netN … ip=<address>/<prefix>` at once, KVM a hot-plugged NIC plus cloud-init `ipconfigN` (configured by the guest at its next start). **Reverse DNS**: a pool can be linked to a Hetzner Robot integration (*Reverse DNS through Hetzner Robot*), see [Reverse DNS](#reverse-dns-dedicated-servers-and-ip-pools).
 
 ### Lifecycle
 | Step | KVM | LXC |
@@ -169,8 +177,16 @@ Mode (*pool*, *order* or *market*), server model (pool: part of the Robot produc
 | Installation | Deactivates an active rescue system (only one boot configuration can be active), activates the Linux installation (Hetzner generates the root password, stored encrypted), hardware reset, waits until the installer has booted and at least 10 minutes have passed. |
 | Suspend / unsuspend | Enables the Robot firewall without rules (incoming traffic dropped) after saving the current firewall (input and output rules); unsuspend restores it. The server keeps running. |
 | Terminate | A server that was bought or ordered for the service but is not delivered yet is awaited first (the termination retries until Hetzner delivers or cancels it), so it never stays unclaimed. Boots the rescue system (the customer's OS stops), optionally cancels ordered servers at the earliest date, and renames the server to `nebrix-wipe-<number>`. With *automatic wiping* the server is queued for the disk wipe; otherwise wipe it by hand, remove its firewall configuration and rename it to the pool prefix to return it to the pool. |
-| Customer actions | Reboot (CTRL+ALT+DEL), hardware reset, power button, rescue system (password under access data), reverse DNS of the main IPv4, reinstall with an offered image. |
+| Customer actions | Reboot (CTRL+ALT+DEL), hardware reset, power button, rescue system (password under access data), reverse DNS of the main IPv4, reinstall with an offered image; the *Reverse DNS* page for all addresses of the server (see below). |
 | Status | Model, location, IPv4/IPv6, traffic; cached for 5 minutes because of the Robot API request limits. |
+
+### Reverse DNS (dedicated servers and IP pools)
+Customers set or remove PTR records on the service page (*Reverse DNS*) through the Robot API (`GET/POST/DELETE /rdns/{ip}`):
+
+* **Dedicated servers**: the main IPv4, the server's additional single IPv4 addresses and single addresses inside its IPv6 subnets (server data read live after the name check `nebrix-service-<id>`). IPv4 subnets of dedicated servers are not offered.
+* **Proxmox addresses from IP pools**: edit the pool (Admin → IP pools) and choose a Hetzner Robot integration under *Reverse DNS through Hetzner Robot* (`integrations.manage`). Robot only manages PTR records of addresses that belong to its account, so link only pools whose addresses Hetzner assigned to that Robot account. Pools without the setting offer no reverse DNS.
+
+Only addresses of the customer's own service are accepted; host names must be fully qualified. Changes are audit-logged and limited per service and hour (*Settings → System → Server self-service*); current values are cached for 10 minutes (Robot request limits). **Tested against a fake of the Robot API only.**
 
 ### Disk wiping
 With *Wipe disks of returned servers automatically* the scheduler task `hetzner.wipe` (every 5 minutes) takes each terminated server through these steps; the integration page shows the queue (state, attempts, start/end, last error, the last lines of the wipe log) and staff with `integrations.manage` can restart failed wipes or queue servers that already wait under `nebrix-wipe-<number>` (e.g. after switching the option on).
@@ -223,7 +239,10 @@ Top-level domain (e.g. `de`); product billing cycle *annually*. Customers enter 
 * The service becomes active only when INWX reports the domain with status `OK`. Pending registrations are re-checked every 5 minutes, pending transfers every hour; after 2 days (registration) or 10 days (transfer) the job fails with a message to check the domain at the registrar.
 * A domain in the INWX account belongs to a service only if the service submitted it and INWX reports the service's registrant contact; other domains are never adopted, changed or deleted.
 * Suspend: renewal mode *AUTOEXPIRE*; unsuspend: *AUTORENEW*; terminate: *AUTODELETE* (deleted at the end of the term, never immediately).
-* Customer actions: change name servers, show the auth code (stored under access data).
+* Customer actions: change name servers, show the auth code (stored under access data), manage DNS records (below).
+
+### DNS records
+With *Customers manage the DNS records of their domains* (integration setting, off by default) customers edit the A, AAAA, CNAME, MX, TXT, SRV and CAA records of domains whose zone is hosted at INWX (`nameserver.info`); other record types are shown read-only. Changes use `nameserver.createRecord` (relative name, empty for the apex), `nameserver.updateRecord` and `nameserver.deleteRecord`; record IDs are accepted only when they belong to the current zone of the customer's own domain (the same ownership check as for name server changes). TTL 300–86400 seconds. Changes are applied directly, audit-logged and limited per domain and hour; there is no "reset to defaults". Validation rules: [SERVER_FEATURES.md](SERVER_FEATURES.md#dns-records-of-domains). **Tested against a fake only** – check the apex handling in the OTE system first.
 
 ## SKRIME (domains)
 
@@ -253,9 +272,10 @@ Instead of entering every ending by hand, use **Admin → Products → Import TL
 * The service becomes active when SKRIME reports the domain product as `active` (transfers: waits up to 10 days).
 * **Renewal**: SKRIME's own auto renewal stays off. The scheduler task `domains.renew` (hourly) renews a domain (`product/renew`) while its expiry date at SKRIME lies before the date the customer has paid for (`next_due_at`) – so only paid periods are renewed, from the SKRIME balance. At most one renewal is requested per expiry date (a lost answer is never repeated; check such cases in the SKRIME interface); refused renewals (e.g. insufficient balance) are retried every 6 hours. Suspended or terminated services are not renewed, so the domain ends with its term.
 * Suspend, unsuspend and terminate keep SKRIME's auto renewal off (never an immediate deletion).
-* Customer actions: change name servers; show the auth code (fetched from SKRIME only on this request, stored under access data).
+* Customer actions: change name servers; show the auth code (fetched from SKRIME only on this request, stored under access data); manage DNS records (below).
 * A product that SKRIME blocks (e.g. overdue payment) answers with HTTP 423; the panel shows SKRIME's message and changes nothing.
-* Not supported: `.it` domains (SKRIME needs a tax or ID number as `regCode`, which the panel does not collect), DNS zone management and contact changes after the registration (do them in the SKRIME interface).
+* **DNS records** (optional): with *Customers manage the DNS records of their domains* (integration setting, off by default) customers edit the A, AAAA, CNAME, MX, TXT, SRV and CAA records of domains whose zone is hosted at SKRIME (`GET /domain/dns`). SKRIME replaces the whole zone with every `POST /domain/dns`: the panel reads the zone, changes one record and sends all records back, including those it does not edit. SKRIME has no record IDs and no per-record TTL; MX/SRV priorities are sent as the first field of `data` (`10 mail.example.com`) as described in the API documentation – verify this in the sandbox. Ownership is checked by the SKRIME product ID; changes are audit-logged and limited per domain and hour; no "reset to defaults" (no API for it). **Tested against a fake only.**
+* Not supported: `.it` domains (SKRIME needs a tax or ID number as `regCode`, which the panel does not collect), DNSSEC and contact changes after the registration (do them in the SKRIME interface).
 
 **Test status.** The client was tested against a stateful fake of the documented API; the public endpoints `domain/check` and `domain/pricelist` (shape used by the TLD import) and the error answer for an invalid key were checked against the live API. Orders were **not** placed for real, and the sandbox could not be reached from the development environment (Cloudflare check). Before going live: run the connection test with your key, place a test order in the **sandbox**, then register one cheap domain live and check it in the SKRIME interface.
 
@@ -340,6 +360,49 @@ Customers link their Discord account on the dashboard; optionally they are added
 * Roles are applied by the queue worker (`discord.sync`; Discord rate limits are retried) right after linking and re-checked by the scheduler every 30 minutes (`discord.sync_roles`): "linked" while the account is linked and active, "active customer" while at least one service is active. The panel only removes roles it granted itself – roles your team gives by hand stay untouched.
 * Stored: Discord user ID, user name, display name, link time, the roles the panel granted and the last sync status. Mention the Discord link in your privacy policy.
 * Not tested against the live Discord API in this environment (no application credentials); the automated tests use a fake Discord API.
+
+**Direct messages to customers (optional).** Admin → Settings → System → *Notifications* → *Offer Discord direct messages…* (off by default; needs the bot token above). Customers with a linked account then choose per event under Account → Notifications whether they also (or instead) get a direct message. The bot opens the DM channel (`POST /users/@me/channels`) and posts a short text with a link – no access data, mentions are never resolved – through the queue (`notifications.discord_dm`). Discord delivers it only while the customer shares a server with the bot and accepts direct messages from server members; a refusal (403) is logged and not retried, rate limits are retried. **Tested against a mock only.**
+
+**Staff notifications in a channel (optional).** Create a webhook in your staff channel (Discord: channel settings → Integrations → Webhooks) and paste its URL into *Discord channel webhook for staff notifications* (secret setting; must match `https://discord.com/api/webhooks/<id>/<token>`). Choose the events (new orders, new tickets, failed payments, failed provisioning). The scheduler task `notifications.staff_discord` (every minute) queues one post per new event; posts contain numbers, amounts and admin links only – no customer names, e-mail addresses or ticket texts. Every request is checked by the URL guard (pinned IP, no redirects, 10 s timeout), mentions are disabled, the URL is never logged. **Tested against a mock only.**
+
+## lexoffice (accounting)
+
+Transfers issued invoices and correction documents to lexoffice as vouchers (bookkeeping, *Belegerfassung*). Configured under Admin → Settings → Finance → *lexoffice* (permission `finance.settings`); status, errors and *Sync now* on Finance → Accounting export (`accounting.export`).
+
+| Setting | Notes |
+|---|---|
+| Transfer invoices to lexoffice | Off by default. |
+| lexoffice API key | Created in lexoffice (public API). Encrypted, write-only, sent only as bearer token to the fixed host `https://api.lexoffice.io/v1` (no redirects, short timeouts), never logged. |
+| Transfer automatically (every hour) | Scheduler task `accounting.lexoffice_sync`; without it only *Sync now* transfers. |
+| Only documents issued on or after | Start date, so documents you already booked by hand are not sent again. |
+| Posting categories | Domestic revenue has a default; reverse charge, OSS, outside the EU and small business need the category ID of your lexoffice account (`GET /v1/posting-categories`) – documents of a case without ID fail before anything is sent. |
+
+Order, renewal and upgrade invoices and their correction documents in EUR become `salesinvoice` / `salescreditnote` vouchers (gross amounts per tax rate, collective customer contact) with the archived PDF attached (`POST /vouchers`, `POST /vouchers/{id}/files`). Credit top-ups and gift cards are not revenue and are not sent. The voucher ID is stored per document (`nx_accounting_sync`), so a voucher is created at most once; after a lost answer the next attempt looks the number up (`GET /voucherlist`) first. About two requests per second, one transfer at a time. sevDesk is not supported. Details: [FINANCE.md](FINANCE.md#lexoffice).
+
+**Tested against a mock only** (mocked HTTP); never sent to a real lexoffice account. Try it with a lexoffice test account before switching on the automatic transfer.
+
+## Claude API (AI assistant)
+
+The optional AI assistant of the help center (`/help/assistant`, signed-in customers only) answers questions from the published help articles through the Claude API (Anthropic Messages API). Configured under Admin → Settings → System → *AI assistant* (off by default).
+
+| Setting | Notes |
+|---|---|
+| Enable the AI assistant | Off by default. |
+| Anthropic API key | Created in the Anthropic Console. Encrypted, write-only, sent only in the `x-api-key` header to the fixed endpoint `https://api.anthropic.com/v1/messages` (no redirects, 60 s timeout), never logged. |
+| Model ID, effort | Model ID of the Claude API (only `claude-…` IDs are accepted; the default is the currently recommended model) and the effort level (default *low*). |
+| Limits | Maximum question length, maximum tokens per answer, questions per customer and hour/day and per day in total (cost cap). |
+
+Sent per question: a fixed system prompt, the up to five published articles that match the question, the last three exchanges of the conversation and the question – **no customer data** (name, e-mail, account, services, invoices). Questions without a matching article are answered locally without an API call. Answers are shown as escaped text, marked as AI-generated and offer *Create ticket*; errors and refusals are never shown as an answer. Anthropic bills every request (input and output tokens) – keep the daily cap low at first and mention the processing in your privacy policy. The panel needs outbound HTTPS to `api.anthropic.com`. Details: [SUPPORT.md](SUPPORT.md#ai-assistant-optional-off-by-default).
+
+**Tested against a mock only** (fake HTTP client); no request to the real Claude API was made. Test with your own key on a staging installation before enabling it for customers.
+
+## Inbound e-mail (ticket replies)
+
+Customers can answer ticket e-mails by e-mail. Admin → Settings → System → *Support & help center*: *Accept e-mail replies to ticket notifications* (off by default), the local part (default `support`) and domain of the reply address and a shared secret (at least 32 characters). Ticket e-mails then carry a personal Reply-To address `<local part>+<ticket ID>.<signature>@<reply domain>` (HMAC of the ticket ID with a key derived from `APP_KEY`).
+
+Set up the reply domain at a mail provider that can forward inbound mail as JSON (or a small relay script) and let it `POST` every message to `https://<panel>/webhooks/inbound-mail` with the headers `X-Nebrix-Timestamp` (Unix time) and `X-Nebrix-Signature: sha256=<HMAC-SHA256 of "<timestamp>.<raw body>" with the shared secret>`. The body contains `message_id`, `from`, `to`, `subject`, `text` and optionally `headers`. The endpoint has no CSRF token (the signature authenticates it), accepts timestamps within ±5 minutes and at most 256 KiB, processes each Message-ID once, ignores auto-replies and bounces, accepts only the ticket owner's address as sender, strips quotes and signatures and is rate-limited per network, ticket and sender. Attachments of e-mails are not imported. Request format and answers: [SUPPORT.md](SUPPORT.md#e-mail-replies).
+
+**Tested against simulated signed webhook requests only** (no real mail provider). Mail clients honour the one-click unsubscribe headers of newsletters and status e-mails only for DKIM-signed mail – sign your outgoing mail.
 
 ## EU VIES (VAT ID check)
 
