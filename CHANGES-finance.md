@@ -2,6 +2,36 @@
 
 Details: [DOCUMENTATION/FINANCE.md](DOCUMENTATION/FINANCE.md).
 
+## Security review follow-up (not yet in CHANGELOG / ADMIN_GUIDE / DATABASE)
+
+### Fixed
+* **Gift card chargebacks**: when taking back a redeemed card's credit leaves the redeeming account in debt, its active services are suspended exactly as after a charged-back credit top-up (`GiftCardService::reverseForInvoice()` returns the account and balance).
+* **Gift cards paid twice**: refunds/chargebacks within the surplus keep the card (`PaymentService::standingAmount()`, payment event `gift_card.kept`); staff can refund the duplicate payment of a redeemed card within the surplus.
+* **Reseller tiers**: invoices with a chargeback (`payment.disputed`) no longer count as revenue; refunds stay deducted proportionally (capped at the invoice total).
+* **Partner payouts**: commissions are re-checked on approve, SEPA export and mark paid; a payout that is not exported yet is recalculated (approval revoked, new approval needed; rejected when nothing is left), the SEPA export leaves such payouts out. The amount of an exported payout is final; later reversals are set off against later commissions (negative payable balance, documented).
+* **Exported payouts** cannot be rejected; new action *SEPA file again* regenerates the file of one exported payout (same amount, details, end-to-end ID and remittance; message ID `NXSEPA-R-<reference>`). FINANCE.md: lost-file procedure.
+* **Partner status**: staff cannot change the status of their own partner account; invoices paid during a suspension never earn a commission (also after reactivation).
+* **Bank import duplicates**: only the bank's unique entry reference (CAMT `AcctSvcrRef`) is a duplicate key; placeholders (`NOTPROVIDED`, `NONREF`, …) count as none; otherwise content hash (incl. value date, counterparty IBAN, remittance, occurrence). CSV reference columns are never the key on their own.
+* **Self-referrals** (refer a friend and partner program): sign-ups are compared by network (IPv4 address, IPv6 /64); before qualifying and before a commission accrues, both accounts are compared by sign-in networks, IBANs, billing name + address and saved payment methods – a match holds the referral for review (audit `referral.held`); staff-approved referrals are not held again. **ADMIN_GUIDE.md "Refer a friend → Abuse protection" (line ~216) still describes the old exact-IP check and needs this update.**
+
+### Migrations
+| Migration | Tables / columns |
+|---|---|
+| `2026_11_30_000065_create_partner_suspensions` | `nx_partner_suspensions` (partner, suspended at/by, reactivated at/by); open periods for partners suspended at migration time (from the audit log, else `updated_at`) |
+| `2026_11_30_000066_add_referral_review_columns` | `nx_referrals.reviewed_by`, `nx_referrals.reviewed_at` |
+
+### Routes
+`POST /admin/partners/payouts/{id}/sepa` (permission `partners.manage`): SEPA file of one exported payout again.
+
+### Audit / payment events
+`partner.payout_recalculated`, `partner.payout_rejected` (automatic, reason `commissions_reversed`), `partner.sepa_reexported`, `referral.held`; payment event `gift_card.kept`. `ReferralService::process()` returns an additional `held` count.
+
+### Limitations
+* The payment-method comparison uses the stored card brand/last four digits/expiry and SEPA country/last four digits; provider fingerprints are not stored.
+* If staff transfer a payout by hand and a reversal arrives before *Mark as paid*, the payout is recalculated; an amount already transferred cannot be recorded as such (documented: transfer right after approving, or use the SEPA file).
+* A returned SEPA transfer (R-transaction) of an exported payout cannot be undone in the panel (exported payouts can no longer be rejected).
+* Order and credit top-up invoices paid twice: refunding the duplicate payment still counts as a refund of the invoice (status, services, top-up credit) – only gift cards apply the surplus rule.
+
 ## User-visible changes
 
 ### Admin (new navigation section "Finance")
