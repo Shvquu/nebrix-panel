@@ -75,6 +75,15 @@ class PaymentService
                 return PaymentOutcome::duplicate((int) $existing['id']);
             }
 
+            // Defensive: a negative invoice or payment is never booked, and only the free and manual paths
+            // settle an invoice of 0 (a gateway or credit "payment" of nothing must not complete an order).
+            if ($amount < 0 || (int) $invoice['total'] < 0 || ($amount === 0 && !in_array($gateway, ['free', 'manual'], true))) {
+                $this->event($gateway, 'payment.invalid_amount', $reference, $invoiceId, (int) $invoice['user_id'], $amount, $currency, $metadata + ['expected_amount' => (int) $invoice['total']]);
+                $this->logger->warning('Payment with an invalid amount refused', ['gateway' => $gateway, 'invoice' => $invoiceId, 'reference' => $reference, 'amount' => $amount]);
+
+                return PaymentOutcome::rejected('The paid amount does not match the invoice. Our team has been notified.');
+            }
+
             if ($currency !== strtoupper((string) $invoice['currency']) || $amount !== (int) $invoice['total']) {
                 $transactionId = $this->upsertTransaction($existing, $gateway, $reference, $invoice, $amount, $currency, 'failed', 'Amount or currency does not match the invoice.', $metadata);
                 $this->event($gateway, 'payment.amount_mismatch', $reference, $invoiceId, (int) $invoice['user_id'], $amount, $currency, $metadata + ['expected_amount' => (int) $invoice['total'], 'expected_currency' => $invoice['currency']]);

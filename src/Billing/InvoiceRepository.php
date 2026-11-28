@@ -76,6 +76,19 @@ class InvoiceRepository
      */
     public function create(array $invoice, array $items): int
     {
+        // Defensive: no document may have negative lines or totals (a negative invoice "paid" with
+        // credit would add credit; XRechnung BR-27 forbids negative item prices). Discounts are
+        // part of the line amounts and corrections are separate documents with positive amounts.
+        foreach (['subtotal', 'tax', 'total'] as $column) {
+            if ((int) ($invoice[$column] ?? 0) < 0) {
+                throw new \DomainException('An invoice cannot have a negative ' . $column . '.');
+            }
+        }
+        foreach ($items as $item) {
+            if ((int) ($item['unit_amount'] ?? 0) < 0 || (int) ($item['total'] ?? 0) < 0) {
+                throw new \DomainException('An invoice line cannot have a negative amount.');
+            }
+        }
         $now = $this->clock->nowString();
         $id = $this->db->insert('nx_invoices', $invoice + ['created_at' => $now, 'updated_at' => $now]);
         foreach ($items as $item) {
