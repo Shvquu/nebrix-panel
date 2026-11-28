@@ -22,6 +22,8 @@ return [
     // ------------------------------------------------------------- newsletter
     'newsletter.enabled' => ['group' => 'newsletter', 'type' => 'bool', 'default' => false, 'label' => 'Offer the newsletter', 'help' => 'Sign-up on the website (/newsletter) and in the customer account with double opt-in. Only confirmed addresses receive campaigns.'],
     'newsletter.confirm_hours' => ['group' => 'newsletter', 'type' => 'int', 'default' => 48, 'label' => 'Confirmation link valid for … hours', 'rules' => 'required|int|min:1|max:168'],
+    'newsletter.confirm_mails_per_domain' => ['group' => 'newsletter', 'type' => 'int', 'default' => 20, 'label' => 'Confirmation e-mails per recipient domain and hour', 'rules' => 'required|int|min:1|max:1000', 'help' => 'Stops sign-ups of many addresses of one domain (e.g. a catch-all mailbox); large mail providers such as gmail.com count as one domain.'],
+    'newsletter.confirm_mails_per_hour' => ['group' => 'newsletter', 'type' => 'int', 'default' => 100, 'label' => 'Confirmation e-mails per hour in total', 'rules' => 'required|int|min:1|max:10000', 'help' => 'Protects the reputation of your mail server if the sign-up form is abused. Reaching the limit is logged as a warning; further sign-ups get no e-mail until the next hour.'],
     'newsletter.batch_size' => ['group' => 'newsletter', 'type' => 'int', 'default' => 50, 'label' => 'E-mails per batch', 'rules' => 'required|int|min:1|max:1000', 'help' => 'Campaigns are sent in batches through the job queue, so the mail server is not flooded.'],
     'newsletter.batch_interval' => ['group' => 'newsletter', 'type' => 'int', 'default' => 60, 'label' => 'Seconds between two batches', 'rules' => 'required|int|min:10|max:3600'],
 

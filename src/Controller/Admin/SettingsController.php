@@ -15,6 +15,7 @@ use Nebrix\Http\Request;
 use Nebrix\Http\Response;
 use Nebrix\Mail\Mailer;
 use Nebrix\Queue\JobQueue;
+use Nebrix\Security\Captcha;
 use Nebrix\Security\ValidationException;
 use Nebrix\Settings\BrandingAssets;
 use Nebrix\Settings\SettingsRepository;
@@ -46,6 +47,7 @@ final class SettingsController extends Controller
         private readonly Migrator $migrator,
         private readonly JobQueue $jobs,
         private readonly Clock $clock,
+        private readonly Captcha $captcha,
     ) {
     }
 
@@ -82,6 +84,7 @@ final class SettingsController extends Controller
             ],
             'system' => $page === 'system' ? $this->systemInfo() : null,
             'discord_redirect' => rtrim($this->config->string('app.url'), '/') . '/account/discord/callback',
+            'newsletter_captcha_missing' => $page === 'marketing' && $this->settings->bool('newsletter.enabled') && !$this->captcha->enabled(),
         ]);
     }
 
