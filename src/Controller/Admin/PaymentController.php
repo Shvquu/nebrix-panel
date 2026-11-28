@@ -97,11 +97,14 @@ final class PaymentController extends Controller
             // Refunding a credit top-up removes the credit again; credit that
             // was already spent cannot be paid out a second time.
             $invoiceType = $transaction['invoice_id'] !== null ? $this->db->fetchValue('SELECT `type` FROM `nx_invoices` WHERE `id` = ?', [(int) $transaction['invoice_id']]) : null;
+            // A gift card paid twice: the surplus can be refunded, the card stays paid by the other payment.
+            $withinSurplus = $invoiceType === InvoiceRepository::TYPE_GIFT_CARD
+                && $this->container->get(\Nebrix\Payment\PaymentService::class)->standingAmount((int) $transaction['invoice_id']) - $amount >= (int) $this->db->fetchValue('SELECT `total` FROM `nx_invoices` WHERE `id` = ?', [(int) $transaction['invoice_id']]);
             // A bought gift card that was redeemed has become credit of its recipient.
-            if ($invoiceType === InvoiceRepository::TYPE_GIFT_CARD && $this->container->get(\Nebrix\Finance\GiftCards\GiftCardService::class)->redeemedForInvoice((int) $transaction['invoice_id'])) {
+            if ($invoiceType === InvoiceRepository::TYPE_GIFT_CARD && !$withinSurplus && $this->container->get(\Nebrix\Finance\GiftCards\GiftCardService::class)->redeemedForInvoice((int) $transaction['invoice_id'])) {
                 throw ValidationException::withMessages(['amount' => 'The gift card has already been redeemed and cannot be refunded.']);
             }
-            if ($invoiceType === InvoiceRepository::TYPE_GIFT_CARD && $amount + $refunded !== (int) $transaction['amount']) {
+            if ($invoiceType === InvoiceRepository::TYPE_GIFT_CARD && !$withinSurplus && $amount + $refunded !== (int) $transaction['amount']) {
                 throw ValidationException::withMessages(['amount' => 'A gift card is refunded in full only (the card is voided).']);
             }
             if ($invoiceType === InvoiceRepository::TYPE_CREDIT) {

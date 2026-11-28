@@ -307,4 +307,139 @@ final class GiftCardTest extends FeatureTestCase
         self::assertSame(-3000, (int) $this->db->fetchValue("SELECT `amount` FROM `nx_credit_ledger` WHERE `user_id` = ? ORDER BY `id` DESC LIMIT 1", [$friend->id]));
         self::assertSame(InvoiceRepository::TYPE_GIFT_CARD, $this->db->fetchValue('SELECT `type` FROM `nx_invoices` WHERE `id` = ?', [$second]));
     }
+
+    /** Buys a gift card (paid with Stripe as $reference) and lets $redeemer redeem it; returns the invoice ID. */
+    private function boughtAndRedeemed(User $buyer, int $value, string $reference, ?User $redeemer = null): int
+    {
+        $this->settings->set('giftcard.sale_enabled', true);
+        $invoice = $this->app->container()->get(\Nebrix\Finance\GiftCards\GiftCardSales::class)->createInvoice($buyer, $value);
+        self::assertTrue($this->app->container()->get(PaymentService::class)->recordPayment('stripe', $reference, $invoice, $value, 'EUR')->isSuccessful());
+        if ($redeemer !== null) {
+            $mail = $this->lastMail('gift_card_purchased');
+            self::assertNotNull($mail);
+            self::assertSame(1, preg_match('/([A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4})/', $mail['text'], $match));
+            self::assertSame($value, $this->giftCards->redeem($redeemer, $match[1], '203.0.113.' . random_int(2, 250)));
+        }
+
+        return $invoice;
+    }
+
+    private function activeService(User $user): int
+    {
+        return $this->app->container()->get(\Nebrix\Service\ServiceRepository::class)->create([
+            'user_id' => $user->id, 'category' => 'teamspeak', 'name' => 'Voice', 'status' => 'active', 'billing_cycle' => 'monthly', 'currency' => 'EUR', 'config' => [],
+        ]);
+    }
+
+    public function testChargebackOfASpentGiftCardSuspendsTheServicesOfTheAccountInDebt(): void
+    {
+        $payments = $this->app->container()->get(PaymentService::class);
+        $buyer = $this->createUser();
+
+        // The redeemed credit was spent: after the chargeback the account is in debt and its services stop,
+        // exactly as after a charged-back credit top-up.
+        $mule = $this->createUser();
+        $service = $this->activeService($mule);
+        $invoice = $this->boughtAndRedeemed($buyer, 3000, 'pi_gc_debt', $mule);
+        $this->app->container()->get(\Nebrix\Billing\CreditService::class)->adjust($mule->id, -2500, 'Spent on an order');
+        self::assertTrue($payments->recordDispute('stripe', 'dp_gc_debt', 'pi_gc_debt', 3000, 'EUR')->isSuccessful());
+        self::assertSame(-2500, $this->credit($mule));
+        self::assertSame('suspended', $this->db->fetchValue('SELECT `status` FROM `nx_services` WHERE `id` = ?', [$service]));
+        $event = (array) $this->db->fetchOne("SELECT * FROM `nx_payment_events` WHERE `event_type` = 'services.reversed' AND `invoice_id` = ?", [$invoice]);
+        self::assertSame($mule->id, (int) $event['user_id'], 'The redeeming account, not the buyer.');
+        self::assertSame(['suspended' => [$service], 'reason' => 'negative_credit'], array_intersect_key((array) json_decode((string) $event['payload'], true), ['suspended' => 0, 'reason' => 0]));
+        $reversed = json_decode((string) $this->db->fetchValue("SELECT `payload` FROM `nx_payment_events` WHERE `event_type` = 'gift_card.reversed' AND `invoice_id` = ?", [$invoice]), true);
+        self::assertSame(['redeemed_by' => $mule->id, 'balance_after' => -2500], $reversed);
+
+        // A refund through the provider (webhook) has the same effect.
+        $other = $this->createUser();
+        $otherService = $this->activeService($other);
+        $this->boughtAndRedeemed($buyer, 2000, 'pi_gc_debt2', $other);
+        $this->app->container()->get(\Nebrix\Billing\CreditService::class)->adjust($other->id, -2000, 'Spent on an order');
+        self::assertTrue($payments->recordRefund('stripe', 're_gc_debt2', 'pi_gc_debt2', 2000, 'EUR')->isSuccessful());
+        self::assertSame('suspended', $this->db->fetchValue('SELECT `status` FROM `nx_services` WHERE `id` = ?', [$otherService]));
+
+        // Credit not spent yet: taken back, the balance stays positive, the services keep running.
+        $saver = $this->createUser();
+        $saverService = $this->activeService($saver);
+        $this->db->update('nx_users', ['credit_balance' => 1000], ['id' => $saver->id]);
+        $this->boughtAndRedeemed($buyer, 2000, 'pi_gc_saver', $saver);
+        $payments->recordDispute('stripe', 'dp_gc_saver', 'pi_gc_saver', 2000, 'EUR');
+        self::assertSame(1000, $this->credit($saver));
+        self::assertSame('active', $this->db->fetchValue('SELECT `status` FROM `nx_services` WHERE `id` = ?', [$saverService]));
+
+        // The buyer's own services are not touched by any of this.
+        self::assertSame(0, (int) $this->db->fetchValue("SELECT COUNT(*) FROM `nx_payment_events` WHERE `event_type` = 'services.reversed' AND `user_id` = ?", [$buyer->id]));
+    }
+
+    public function testRefundingADuplicatePaymentKeepsTheGiftCard(): void
+    {
+        $payments = $this->app->container()->get(PaymentService::class);
+        $buyer = $this->createUser();
+        $invoice = $this->boughtAndRedeemed($buyer, 2000, 'pi_gc_twice');
+        // Paid a second time with PayPal: recorded as overpayment, the card exists once.
+        self::assertTrue($payments->recordPayment('paypal', 'cap_gc_twice', $invoice, 2000, 'EUR')->isSuccessful());
+        self::assertSame(1, (int) $this->db->fetchValue('SELECT COUNT(*) FROM `nx_gift_cards` WHERE `invoice_id` = ?', [$invoice]));
+        self::assertSame(4000, $payments->standingAmount($invoice));
+
+        // Refunds within the surplus (partial or full) keep the card.
+        self::assertTrue($payments->recordRefund('paypal', 'ref_gc_1', 'cap_gc_twice', 500, 'EUR')->isSuccessful());
+        self::assertSame('active', $this->db->fetchValue('SELECT `status` FROM `nx_gift_cards` WHERE `invoice_id` = ?', [$invoice]));
+        self::assertTrue($payments->recordRefund('paypal', 'ref_gc_2', 'cap_gc_twice', 1500, 'EUR')->isSuccessful());
+        self::assertSame('active', $this->db->fetchValue('SELECT `status` FROM `nx_gift_cards` WHERE `invoice_id` = ?', [$invoice]));
+        self::assertSame(2, (int) $this->db->fetchValue("SELECT COUNT(*) FROM `nx_payment_events` WHERE `event_type` = 'gift_card.kept' AND `invoice_id` = ?", [$invoice]));
+        self::assertSame(0, (int) $this->db->fetchValue("SELECT COUNT(*) FROM `nx_payment_events` WHERE `event_type` = 'gift_card.reversed' AND `invoice_id` = ?", [$invoice]));
+
+        // A refund that eats into the money that paid for the card voids it.
+        self::assertTrue($payments->recordRefund('stripe', 're_gc_3', 'pi_gc_twice', 100, 'EUR')->isSuccessful());
+        self::assertSame('void', $this->db->fetchValue('SELECT `status` FROM `nx_gift_cards` WHERE `invoice_id` = ?', [$invoice]));
+
+        // A chargeback of the duplicate payment keeps the card as well; one of the remaining payment voids it.
+        $second = $this->boughtAndRedeemed($buyer, 2500, 'pi_gc_twice2');
+        $payments->recordPayment('paypal', 'cap_gc_twice2', $second, 2500, 'EUR');
+        $payments->recordDispute('paypal', 'pp_dp_1', 'cap_gc_twice2', 2500, 'EUR');
+        self::assertSame('active', $this->db->fetchValue('SELECT `status` FROM `nx_gift_cards` WHERE `invoice_id` = ?', [$second]));
+        $payments->recordDispute('stripe', 'dp_gc_twice2', 'pi_gc_twice2', 2500, 'EUR');
+        self::assertSame('void', $this->db->fetchValue('SELECT `status` FROM `nx_gift_cards` WHERE `invoice_id` = ?', [$second]));
+    }
+
+    public function testStaffCanRefundTheDuplicatePaymentOfARedeemedGiftCard(): void
+    {
+        $payments = $this->app->container()->get(PaymentService::class);
+        $buyer = $this->createUser();
+        $friend = $this->createUser();
+        $invoice = $this->boughtAndRedeemed($buyer, 2000, 'pi_gc_admin', $friend);
+        $payments->recordPayment('stripe', 'pi_gc_admin_dup', $invoice, 2000, 'EUR');
+
+        $this->settings->set('payments.stripe.enabled', true);
+        $this->settings->set('payments.stripe.secret_key', 'sk_test_abc123');
+        $stripe = new FakeStripeHttp();
+        $refunds = 0;
+        $stripe->on('post', '/v1/refunds', static function (array $p) use (&$refunds): array {
+            $refunds++;
+
+            return [200, ['id' => 're_gc_admin_' . $refunds, 'object' => 'refund', 'status' => 'succeeded', 'amount' => (int) $p['amount'], 'currency' => 'eur', 'payment_intent' => (string) $p['payment_intent']]];
+        });
+        ApiRequestor::setHttpClient($stripe);
+        try {
+            $this->actingAs($this->createUser(Role::FINANCE));
+            $this->get('/admin/transactions');
+            $original = (int) $this->db->fetchValue("SELECT `id` FROM `nx_transactions` WHERE `reference` = 'pi_gc_admin'");
+            $duplicate = (int) $this->db->fetchValue("SELECT `id` FROM `nx_transactions` WHERE `reference` = 'pi_gc_admin_dup'");
+            // Within the surplus a payment of the redeemed card can be refunded, also in part.
+            $this->post('/admin/transactions/' . $duplicate . '/refund', ['amount' => '5.00', 'reason' => 'Paid twice', 'refund_key' => str_repeat('cd', 16)]);
+            self::assertCount(1, $stripe->callsTo('post', '/v1/refunds'));
+            // More than the remaining surplus would void the redeemed card: refused before calling Stripe.
+            $this->post('/admin/transactions/' . $original . '/refund', ['amount' => '20.00', 'reason' => 'Paid twice', 'refund_key' => str_repeat('ef', 16)]);
+            self::assertStringContainsString('The gift card has already been redeemed and cannot be refunded.', $this->get('/admin/transactions')->body());
+            self::assertCount(1, $stripe->callsTo('post', '/v1/refunds'));
+            $this->post('/admin/transactions/' . $duplicate . '/refund', ['amount' => '15.00', 'reason' => 'Paid twice', 'refund_key' => str_repeat('ab', 16)]);
+            self::assertCount(2, $stripe->callsTo('post', '/v1/refunds'));
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+        self::assertSame(2000, (int) $this->db->fetchValue("SELECT SUM(`amount`) FROM `nx_transactions` WHERE `type` = 'refund' AND `invoice_id` = ?", [$invoice]));
+        self::assertSame('redeemed', $this->db->fetchValue('SELECT `status` FROM `nx_gift_cards` WHERE `invoice_id` = ?', [$invoice]));
+        self::assertSame(2000, $this->credit($friend), 'The redeemed credit stays.');
+    }
 }
