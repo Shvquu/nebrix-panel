@@ -23,11 +23,16 @@ use Psr\Log\LoggerInterface;
  * DNS records of a customer's domain whose zone is hosted at the registrar.
  * Scoped to the signed-in customer; changes need the "manage services" right
  * of the domain owner's customer group (also for team members), are
- * rate-limited per domain and audit-logged.
+ * rate-limited per domain and audit-logged. Page views read the zone from
+ * the registrar and are limited per user (the zone is cached briefly).
  */
 final class DnsController extends Controller
 {
     private const RECORD_ID = '/^[A-Za-z0-9]{1,40}$/';
+
+    /** Page views (registrar reads) per user. */
+    private const VIEWS_PER_WINDOW = 60;
+    private const VIEW_WINDOW_SECONDS = 600;
 
     public function __construct(
         private readonly CustomerGroupRepository $groups,
@@ -44,10 +49,13 @@ final class DnsController extends Controller
         if (!$this->dns->available($service)) {
             throw HttpException::notFound();
         }
+        if (!$this->limiter->attempt('domain-dns-view:' . $this->user($request)->id, self::VIEWS_PER_WINDOW, self::VIEW_WINDOW_SECONDS)) {
+            throw HttpException::tooManyRequests();
+        }
         $zone = null;
         $error = null;
         try {
-            $zone = $this->dns->zone($service);
+            $zone = $this->dns->cachedZone($service);
         } catch (ServiceStateException $exception) {
             $error = $exception->getMessage();
         } catch (IntegrationException $exception) {

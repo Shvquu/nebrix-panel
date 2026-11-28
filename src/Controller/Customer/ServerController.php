@@ -23,10 +23,15 @@ use Psr\Log\LoggerInterface;
  * Server self-service of customers: snapshots, resource graphs and reverse
  * DNS. Every lookup is scoped to the signed-in customer (IDOR); snapshots
  * and reverse DNS need the "manage services" right of the service owner's
- * customer group (also for team members); changes are rate-limited.
+ * customer group (also for team members) and are rate-limited – changes per
+ * service, page views (remote reads) per user.
  */
 final class ServerController extends Controller
 {
+    /** Page views that read from Proxmox / Hetzner Robot, per user. */
+    private const VIEWS_PER_WINDOW = 60;
+    private const VIEW_WINDOW_SECONDS = 600;
+
     public function __construct(
         private readonly CustomerGroupRepository $groups,
         private readonly SnapshotService $snapshots,
@@ -46,11 +51,12 @@ final class ServerController extends Controller
         if (!$this->mayManage($request, $service) || !$this->snapshots->available($service)) {
             throw HttpException::notFound();
         }
+        $this->limitViews($request, 'server-snapshots-view');
         $snapshots = [];
         $blocker = null;
         $error = null;
         try {
-            $snapshots = $this->snapshots->snapshots($service);
+            $snapshots = $this->snapshots->cachedSnapshots($service);
             $blocker = $this->snapshots->blocker($service);
         } catch (IntegrationException $exception) {
             $this->logger->notice('Snapshots unavailable', ['service' => $id, 'message' => $exception->getMessage()]);
@@ -162,6 +168,7 @@ final class ServerController extends Controller
         if (!$this->mayManage($request, $service) || !$this->rdns->available($service)) {
             throw HttpException::notFound();
         }
+        $this->limitViews($request, 'server-rdns-view');
         $overview = ['addresses' => [], 'subnets' => []];
         $error = null;
         try {
@@ -236,6 +243,14 @@ final class ServerController extends Controller
         $group = $this->groups->find($groupId);
 
         return $group === null || (bool) $group['can_manage_services'];
+    }
+
+    /** Pages that read from external APIs on every view: limited per user. */
+    private function limitViews(Request $request, string $page): void
+    {
+        if (!$this->limiter->attempt($page . ':' . $this->user($request)->id, self::VIEWS_PER_WINDOW, self::VIEW_WINDOW_SECONDS)) {
+            throw HttpException::tooManyRequests();
+        }
     }
 
     /** An own service or one shared with the user (team access) with the given permission. */

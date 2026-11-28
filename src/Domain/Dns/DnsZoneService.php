@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Nebrix\Domain\Dns;
 
 use Nebrix\Audit\AuditLogger;
+use Nebrix\Cache\SecureCache;
 use Nebrix\Catalog\ProductCategory;
 use Nebrix\Database\Connection;
 use Nebrix\Integration\IntegrationException;
@@ -27,17 +28,22 @@ use Nebrix\Service\Service;
  * directly at the registrar under a per-domain lock (SKRIME replaces the
  * whole zone, so concurrent changes must not overwrite each other) and are
  * audit-logged. NS and SOA records and types the panel does not edit are
- * shown read-only and passed on unchanged.
+ * shown read-only and passed on unchanged. The customer page shows the zone
+ * from a short cache (cachedZone); every change reads the zone live and
+ * drops the cache.
  */
 class DnsZoneService
 {
     public const MAX_RECORDS = 100;
+
+    private const CACHE_SECONDS = 60;
 
     public function __construct(
         private readonly ProvisionerRegistry $provisioners,
         private readonly IntegrationManager $integrations,
         private readonly Connection $db,
         private readonly AuditLogger $audit,
+        private readonly SecureCache $cache,
     ) {
     }
 
@@ -80,6 +86,41 @@ class DnsZoneService
         usort($marked, static fn (array $a, array $b): int => [$a['name'] === '@' ? '' : $a['name'], $a['type'], $a['content']] <=> [$b['name'] === '@' ? '' : $b['name'], $b['type'], $b['content']]);
 
         return ['domain' => $domain, 'hosted' => true, 'ttl' => $hosting->supportsDnsTtl(), 'records' => $marked];
+    }
+
+    /**
+     * The zone for the customer page: cached for a minute per service (the
+     * ownership check runs when the cache is filled); dropped on changes.
+     *
+     * @return array{domain: string, hosted: bool, ttl: bool, records: list<array{id: string, name: string, type: string, content: string, ttl: int|null, prio: int|null, editable: bool}>}
+     *
+     * @throws IntegrationException|ServiceStateException
+     */
+    public function cachedZone(Service $service): array
+    {
+        if (!$this->available($service)) {
+            throw new ServiceStateException('DNS management is not available for this domain.');
+        }
+        $cached = $this->cache->get($this->cacheKey($service->id));
+        $zone = $cached !== null ? json_decode($cached, true) : null;
+        if (is_array($zone) && is_string($zone['domain'] ?? null) && is_bool($zone['hosted'] ?? null) && is_bool($zone['ttl'] ?? null) && is_array($zone['records'] ?? null)) {
+            $records = [];
+            foreach ($zone['records'] as $record) {
+                if (is_array($record) && is_string($record['id'] ?? null) && is_string($record['name'] ?? null) && is_string($record['type'] ?? null) && is_string($record['content'] ?? null)) {
+                    $records[] = [
+                        'id' => $record['id'], 'name' => $record['name'], 'type' => $record['type'], 'content' => $record['content'],
+                        'ttl' => is_int($record['ttl'] ?? null) ? $record['ttl'] : null, 'prio' => is_int($record['prio'] ?? null) ? $record['prio'] : null,
+                        'editable' => (bool) ($record['editable'] ?? false),
+                    ];
+                }
+            }
+
+            return ['domain' => $zone['domain'], 'hosted' => $zone['hosted'], 'ttl' => $zone['ttl'], 'records' => $records];
+        }
+        $zone = $this->zone($service);
+        $this->cache->put($this->cacheKey($service->id), json_encode($zone, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), self::CACHE_SECONDS);
+
+        return $zone;
     }
 
     /**
@@ -136,11 +177,21 @@ class DnsZoneService
     private function locked(Service $service, callable $change): void
     {
         [$domain, $hosting] = $this->hosting($service);
-        // Lock names are limited to 64 characters: the domain is hashed.
-        $this->db->withLock('nebrix-dns-' . substr(hash('sha256', $domain), 0, 40), 10, function () use ($domain, $hosting, $change): void {
-            $records = $hosting->dnsRecords($domain) ?? throw new ServiceStateException('The DNS zone of this domain is not hosted with us. Manage the records where the name servers of the domain point to.');
-            $change($domain, $hosting, $records);
-        });
+        try {
+            // Lock names are limited to 64 characters: the domain is hashed.
+            $this->db->withLock('nebrix-dns-' . substr(hash('sha256', $domain), 0, 40), 10, function () use ($domain, $hosting, $change): void {
+                $records = $hosting->dnsRecords($domain) ?? throw new ServiceStateException('The DNS zone of this domain is not hosted with us. Manage the records where the name servers of the domain point to.');
+                $change($domain, $hosting, $records);
+            });
+        } finally {
+            // Also after a failed change: the registrar may have applied part of it.
+            $this->cache->forget($this->cacheKey($service->id));
+        }
+    }
+
+    private function cacheKey(int $serviceId): string
+    {
+        return 'dns-zone:' . $serviceId;
     }
 
     /**

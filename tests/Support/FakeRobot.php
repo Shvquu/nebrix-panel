@@ -155,6 +155,15 @@ final class FakeRobot
 
                 return $json(['rdns' => ['ip' => $m['ip'], 'ptr' => $this->rdns[$m['ip']]]]);
             })
+            ->on('GET', '/rdns/(?<ip>[0-9a-f.:]+)', fn ($r, array $m): Response => isset($this->rdns[$m['ip']]) ? $json(['rdns' => ['ip' => $m['ip'], 'ptr' => $this->rdns[$m['ip']]]]) : $notFound('RDNS_NOT_FOUND'))
+            ->on('DELETE', '/rdns/(?<ip>[0-9a-f.:]+)', function ($r, array $m) use ($json, $notFound): Response {
+                if (!isset($this->rdns[$m['ip']])) {
+                    return $notFound('RDNS_NOT_FOUND');
+                }
+                unset($this->rdns[$m['ip']]);
+
+                return $json(null);
+            })
             ->on('GET', '/server/(?<n>\d+)/cancellation', fn ($r, array $m): Response => $json(['cancellation' => ['server_number' => (int) $m['n'], 'cancelled' => isset($this->cancelled[(int) $m['n']]), 'earliest_cancellation_date' => '2026-12-31']]))
             ->on('POST', '/server/(?<n>\d+)/cancellation', function (RequestInterface $r, array $m) use ($json): Response {
                 $this->cancelled[(int) $m['n']] = FakeHttp::form($r)['cancellation_date'];

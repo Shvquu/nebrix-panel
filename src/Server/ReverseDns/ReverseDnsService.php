@@ -30,14 +30,19 @@ use Psr\Log\LoggerInterface;
  *   Robot integration (pool setting); other pools have no reverse DNS here.
  *
  * Only addresses that belong to the service are accepted; host names are
- * validated; every change is audit-logged. Current PTR values are cached for
- * a few minutes because of the Robot request limits.
+ * validated; every change is audit-logged. Because of the Robot request
+ * limits, current PTR values are cached for a few minutes per service and
+ * address, and the overview uses the server data of a dedicated server from
+ * a short cache (changes always read it live, with the marker check). When
+ * a pool address is released, its PTR record is removed by a queued job
+ * (removeReleased), so it does not carry over to the next holder.
  */
 class ReverseDnsService
 {
     public const HOSTNAME = '/^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/';
 
     private const CACHE_SECONDS = 600;
+    private const SERVER_CACHE_SECONDS = 120;
     private const MAX_IPV6_ENTRIES = 20;
 
     public function __construct(
@@ -82,15 +87,15 @@ class ReverseDnsService
      */
     public function overview(Service $service): array
     {
-        $targets = $this->targets($service);
+        $targets = $this->targets($service, true);
         $addresses = [];
         foreach ($targets['addresses'] as $ip => $client) {
-            $addresses[] = ['ip' => $ip, 'family' => str_contains($ip, ':') ? 6 : 4, 'ptr' => $this->currentPtr($client, $ip), 'custom' => false];
+            $addresses[] = ['ip' => $ip, 'family' => str_contains($ip, ':') ? 6 : 4, 'ptr' => $this->currentPtr($client, $service->id, $ip), 'custom' => false];
         }
         // IPv6 addresses inside the subnets that were set through the panel.
         foreach ($this->customEntries($service) as $ip) {
             if ($targets['subnet_client'] !== null && !isset($targets['addresses'][$ip]) && $this->inSubnets($ip, $targets['subnets'])) {
-                $addresses[] = ['ip' => $ip, 'family' => 6, 'ptr' => $this->currentPtr($targets['subnet_client'], $ip), 'custom' => true];
+                $addresses[] = ['ip' => $ip, 'family' => 6, 'ptr' => $this->currentPtr($targets['subnet_client'], $service->id, $ip), 'custom' => true];
             }
         }
 
@@ -106,7 +111,7 @@ class ReverseDnsService
         $ptr = self::normalizeHostname($hostname);
         [$client, $ip, $custom] = $this->resolve($service, $ip);
         $client->setReverseDns($ip, $ptr);
-        $this->cache->put($this->cacheKey($ip), $ptr, self::CACHE_SECONDS);
+        $this->cache->put($this->cacheKey($service->id, $ip), $ptr, self::CACHE_SECONDS);
         if ($custom) {
             $entries = $this->customEntries($service);
             if (!in_array($ip, $entries, true)) {
@@ -124,11 +129,41 @@ class ReverseDnsService
     {
         [$client, $ip, $custom] = $this->resolve($service, $ip);
         $client->deleteReverseDns($ip);
-        $this->cache->forget($this->cacheKey($ip));
+        $this->cache->forget($this->cacheKey($service->id, $ip));
         if ($custom) {
             $this->services->mergeRemote($service->id, ['rdns6' => array_values(array_diff($this->customEntries($service), [$ip]))]);
         }
         $this->audit->log($actorId, 'service.rdns_deleted', 'service', $service->id, ['ip' => $ip], $clientIp);
+    }
+
+    /**
+     * Queue job: removes the PTR record of an address that was returned to
+     * its pool (best effort; idempotent – a missing record counts as removed).
+     * Skipped when the address has been assigned again in the meantime: the
+     * record may then belong to the new holder.
+     *
+     * @return bool whether the record was removed
+     *
+     * @throws IntegrationException (the job is retried)
+     */
+    public function removeReleased(int $serviceId, string $ip, int $integrationId): bool
+    {
+        $binary = @inet_pton($ip);
+        if ($binary === false) {
+            return false;
+        }
+        $ip = (string) inet_ntop($binary);
+        $this->cache->forget($this->cacheKey($serviceId, $ip));
+        $owners = $this->pools->owners([$ip]);
+        if (($owners[$ip] ?? null) !== null) {
+            $this->logger->info('PTR record of a released address left alone: the address is assigned again', ['ip' => $ip, 'service' => $serviceId, 'holder' => $owners[$ip]]);
+
+            return false;
+        }
+        $this->integrations->hetznerRobot($this->integrations->get($integrationId))->deleteReverseDns($ip);
+        $this->audit->log(null, 'service.rdns_released', 'service', $serviceId, ['ip' => $ip]);
+
+        return true;
     }
 
     /**
@@ -160,7 +195,7 @@ class ReverseDnsService
             throw new ServiceStateException('This address does not belong to your service.');
         }
         $ip = (string) inet_ntop($binary);
-        $targets = $this->targets($service);
+        $targets = $this->targets($service, false);
         if (isset($targets['addresses'][$ip])) {
             return [$targets['addresses'][$ip], $ip, false];
         }
@@ -172,11 +207,12 @@ class ReverseDnsService
     }
 
     /**
+     * @param bool $cachedServer whether the server data of a dedicated server may come from the short cache (overview only)
      * @return array{addresses: array<string, RobotClient>, subnets: list<string>, subnet_client: RobotClient|null}
      *
      * @throws ServiceStateException|IntegrationException
      */
-    private function targets(Service $service): array
+    private function targets(Service $service, bool $cachedServer): array
     {
         if (!$this->available($service)) {
             throw new ServiceStateException('Reverse DNS is not available for this service.');
@@ -187,7 +223,7 @@ class ReverseDnsService
             if (!$provisioner instanceof HetznerRobotProvisioner) {
                 throw new ServiceStateException('Reverse DNS is not available for this service.');
             }
-            [$client, $server] = $provisioner->ownedServerData($service);
+            [$client, $server] = $this->serverData($service, $provisioner, $cachedServer);
             $addresses = [];
             foreach ([$server['server_ip'] ?? null, ...(is_array($server['ip'] ?? null) ? $server['ip'] : [])] as $ip) {
                 if (is_string($ip) && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
@@ -225,9 +261,34 @@ class ReverseDnsService
         return ['addresses' => $addresses, 'subnets' => [], 'subnet_client' => null];
     }
 
-    private function currentPtr(RobotClient $client, string $ip): ?string
+    /**
+     * Server data of a dedicated server (after the marker check). The
+     * overview may use a copy cached for two minutes; changes read live and
+     * refresh the copy.
+     *
+     * @return array{0: RobotClient, 1: array<string, mixed>}
+     *
+     * @throws IntegrationException
+     */
+    private function serverData(Service $service, HetznerRobotProvisioner $provisioner, bool $cached): array
     {
-        $cached = $this->cache->get($this->cacheKey($ip));
+        $key = 'robot-server:' . $service->id . ':' . (int) ($service->remote['server_number'] ?? 0);
+        if ($cached) {
+            $data = json_decode((string) $this->cache->get($key), true);
+            if (is_array($data) && is_array($data['server'] ?? null) && $service->integrationId !== null) {
+                return [$this->integrations->hetznerRobot($this->integrations->get($service->integrationId)), $data['server']];
+            }
+        }
+        [$client, $server] = $provisioner->ownedServerData($service);
+        $keep = array_intersect_key($server, array_flip(['server_number', 'server_name', 'server_ip', 'server_ipv6_net', 'ip', 'subnet']));
+        $this->cache->put($key, json_encode(['server' => $keep], JSON_THROW_ON_ERROR), self::SERVER_CACHE_SECONDS);
+
+        return [$client, $server];
+    }
+
+    private function currentPtr(RobotClient $client, int $serviceId, string $ip): ?string
+    {
+        $cached = $this->cache->get($this->cacheKey($serviceId, $ip));
         if ($cached !== null) {
             return $cached === '' ? null : $cached;
         }
@@ -238,7 +299,7 @@ class ReverseDnsService
 
             return null;
         }
-        $this->cache->put($this->cacheKey($ip), $ptr ?? '', self::CACHE_SECONDS);
+        $this->cache->put($this->cacheKey($serviceId, $ip), $ptr ?? '', self::CACHE_SECONDS);
 
         return $ptr;
     }
@@ -278,8 +339,9 @@ class ReverseDnsService
         return inet_ntop($binary) . '/' . $mask;
     }
 
-    private function cacheKey(string $ip): string
+    /** Per service and address: a cached value never carries over to the next holder of the address. */
+    private function cacheKey(int $serviceId, string $ip): string
     {
-        return 'rdns:' . $ip;
+        return 'rdns:' . $serviceId . ':' . $ip;
     }
 }

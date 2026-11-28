@@ -113,6 +113,61 @@ final class ServerSelfServiceTest extends FeatureTestCase
         self::assertSame(404, $this->get('/services/' . $plain->id . '/snapshots')->status());
     }
 
+    public function testSnapshotAndReverseDnsPagesUseShortCachesAndAreRateLimitedPerUser(): void
+    {
+        $owner = $this->createUser();
+        $service = $this->server($owner);
+        $vmid = 20000 + $service->id;
+        $this->pve->snapshots[$vmid] = [['name' => 'initial', 'description' => '', 'snaptime' => 1764300000]];
+        $this->actingAs($owner);
+        $listings = fn (): int => count($this->http->requests('GET', '/api2/json/nodes/pve1/lxc/' . $vmid . '/snapshot'));
+
+        self::assertSame(200, $this->get('/services/' . $service->id . '/snapshots')->status());
+        self::assertSame(1, $listings());
+        self::assertStringContainsString('initial', $this->get('/services/' . $service->id . '/snapshots')->body());
+        self::assertSame(1, $listings(), 'Cached briefly.');
+        // A request always checks live and drops the cache.
+        $this->post('/services/' . $service->id . '/snapshots', ['name' => 'second']);
+        self::assertSame(2, $listings());
+        $this->get('/services/' . $service->id . '/snapshots');
+        self::assertSame(3, $listings());
+
+        $limiter = $this->app->container()->get(\Nebrix\Security\RateLimiter::class);
+        for ($i = $limiter->attempts('server-snapshots-view:' . $owner->id); $i < 60; $i++) {
+            $limiter->hit('server-snapshots-view:' . $owner->id, 600);
+        }
+        self::assertSame(429, $this->get('/services/' . $service->id . '/snapshots')->status());
+        self::assertSame(3, $listings());
+
+        // Reverse DNS of a dedicated server: the Robot server data is cached for the page, read live for changes.
+        $robot = new FakeRobot();
+        $robot->register($this->http);
+        $robotId = $this->app->container()->get(IntegrationRepository::class)->create('hetzner_robot', 'Robot', true, ['base_url' => 'https://203.0.113.50', 'username' => '#ws+AbCdEf', 'pool_prefix' => 'nebrix-free', 'verify_tls' => true], ['password' => 'robot-pass']);
+        $services = $this->app->container()->get(ServiceRepository::class);
+        $id = $services->create(['user_id' => $owner->id, 'integration_id' => $robotId, 'category' => 'dedicated', 'name' => 'root1', 'status' => 'active', 'billing_cycle' => 'monthly', 'recurring_amount' => 5000, 'tax_rate_bp' => 1900, 'currency' => 'EUR', 'config' => ['mode' => 'pool']]);
+        $services->mergeRemote($id, ['server_number' => 700, 'server_ip' => FakeRobot::ip(700), 'step' => 'done']);
+        $robot->addServer(700, 'nebrix-service-' . $id);
+        $serverReads = fn (): int => count($this->http->requests('GET', '/server/700'));
+
+        self::assertSame(200, $this->get('/services/' . $id . '/rdns')->status());
+        self::assertSame(200, $this->get('/services/' . $id . '/rdns')->status());
+        self::assertSame(1, $serverReads(), 'Server data from the cache on the second view.');
+        self::assertCount(1, $this->http->requests('GET', '/rdns/' . preg_quote(FakeRobot::ip(700), '#')), 'PTR value cached as well.');
+        $this->post('/services/' . $id . '/rdns', ['ip' => FakeRobot::ip(700), 'ptr' => 'root1.example.com']);
+        self::assertSame(2, $serverReads(), 'A change checks the server live.');
+        self::assertStringContainsString('root1.example.com', $this->get('/services/' . $id . '/rdns')->body());
+
+        // A renamed server (no longer this service's): the cached page still renders, a change is refused.
+        $robot->servers[700]['server_name'] = 'nebrix-free-1';
+        $this->post('/services/' . $id . '/rdns', ['ip' => FakeRobot::ip(700), 'ptr' => 'other.example.com']);
+        self::assertSame('root1.example.com', $robot->rdns[FakeRobot::ip(700)]);
+
+        for ($i = $limiter->attempts('server-rdns-view:' . $owner->id); $i < 60; $i++) {
+            $limiter->hit('server-rdns-view:' . $owner->id, 600);
+        }
+        self::assertSame(429, $this->get('/services/' . $id . '/rdns')->status());
+    }
+
     public function testGraphsAreServedToTheOwnerAndStaffOnly(): void
     {
         $owner = $this->createUser();
