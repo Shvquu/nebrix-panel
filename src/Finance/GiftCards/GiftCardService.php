@@ -261,23 +261,29 @@ class GiftCardService
     /**
      * The purchase was refunded or charged back: an unused card is voided;
      * a redeemed card's credit is taken back from the redeeming account (the
-     * balance may become negative, which blocks new orders until settled).
+     * balance may become negative, which blocks new orders until settled;
+     * the caller suspends the services of an account in debt).
      * Runs inside the refund/dispute transaction.
      *
      * @param array<string, mixed> $invoice
+     * @return array{user_id: int, balance: int}|null the account the credit was taken back from and its new balance
      */
-    public function reverseForInvoice(array $invoice, string $reason): void
+    public function reverseForInvoice(array $invoice, string $reason): ?array
     {
         $card = $this->db->fetchOne('SELECT * FROM `nx_gift_cards` WHERE `invoice_id` = ? FOR UPDATE', [(int) $invoice['id']]);
         if ($card === null || $card['status'] === self::VOID) {
-            return;
+            return null;
         }
+        $affected = null;
         if ($card['status'] === self::REDEEMED && $card['redeemed_by'] !== null) {
-            $this->credit->adjust((int) $card['redeemed_by'], -(int) $card['value'], sprintf('%s (gift card ****%s, invoice %s)', $reason, $card['last4'], $invoice['number']), 'gift_card', (string) $card['id'], null, true);
-            $this->logger->warning('Redeemed gift card reversed', ['gift_card' => $card['id'], 'invoice' => $invoice['id']]);
+            $balance = $this->credit->adjust((int) $card['redeemed_by'], -(int) $card['value'], sprintf('%s (gift card ****%s, invoice %s)', $reason, $card['last4'], $invoice['number']), 'gift_card', (string) $card['id'], null, true);
+            $affected = ['user_id' => (int) $card['redeemed_by'], 'balance' => $balance];
+            $this->logger->warning('Redeemed gift card reversed', ['gift_card' => $card['id'], 'invoice' => $invoice['id'], 'balance_after' => $balance]);
         }
         $this->db->update('nx_gift_cards', ['status' => self::VOID, 'voided_at' => $this->clock->nowString(), 'void_reason' => mb_substr($reason . ($card['status'] === self::REDEEMED ? ' after redemption' : ''), 0, 255)], ['id' => (int) $card['id']]);
         $this->audit->log(null, 'gift_card.reversed', 'gift_card', (int) $card['id'], ['invoice' => (int) $invoice['id'], 'was' => $card['status']]);
+
+        return $affected;
     }
 
     /** Whether the gift card bought with this invoice was already redeemed (refunds are refused then). */

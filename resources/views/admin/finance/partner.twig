@@ -19,11 +19,15 @@
                 <dt>{{ 'Payout requested'|t }}</dt><dd>{{ balance.requested|money }}</dd>
                 <dt>{{ 'Paid out'|t }}</dt><dd>{{ balance.paid|money }}</dd>
             </dl>
+            {% if auth_user and auth_user.id == partner.user_id %}
+            <p class="small muted">{{ 'You cannot change the status of your own partner account.'|t }}</p>
+            {% else %}
             <form method="post" action="/admin/partners/{{ partner.user_id }}/status" class="filters">
                 {{ csrf_field() }}
                 {{ f.select('status', 'Status', {active: 'active', suspended: 'suspended'}, partner.status) }}
                 <button class="btn btn-outline" type="submit">{{ 'Save'|t }}</button>
             </form>
+            {% endif %}
         </div>
     </div>
     <div class="card">

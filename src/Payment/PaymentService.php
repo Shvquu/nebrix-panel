@@ -236,7 +236,12 @@ class PaymentService
      * Runs inside the refund/dispute transaction with the invoice locked.
      *
      * - Credit top-up: the refunded amount is removed from the balance (it
-     *   may become negative if the credit was already spent).
+     *   may become negative if the credit was already spent; the account's
+     *   services are suspended then).
+     * - Gift card: the card is voided or, if redeemed, its credit taken back
+     *   from the redeeming account (suspended like a top-up when that leaves
+     *   it in debt) – unless the money returned stays within the surplus of
+     *   an invoice paid more than once.
      * - Order / renewal, fully refunded or disputed: active services are
      *   suspended, not-yet-provisioned ones cancelled, the unfulfilled order
      *   cancelled. Nothing is deleted; staff decide about termination.
@@ -250,9 +255,21 @@ class PaymentService
         $label = sprintf('%s (invoice %s)', $reason, (string) $invoice['number']);
 
         if ($invoice['type'] === InvoiceRepository::TYPE_GIFT_CARD) {
+            // Paid more than once (e.g. with two providers): as long as the money returned stays
+            // within the surplus, the card is still paid for by the remaining payment.
+            $standing = $this->standingAmount($invoiceId);
+            if ($standing >= (int) $invoice['total']) {
+                $this->event($gateway, 'gift_card.kept', $reference, $invoiceId, $userId, $amount, (string) $invoice['currency'], ['standing' => $standing, 'reason' => 'within_overpayment']);
+
+                return;
+            }
             // The bought gift card is voided (or its credit taken back if it was redeemed).
-            $this->giftCards->reverseForInvoice($invoice, $reason);
-            $this->event($gateway, 'gift_card.reversed', $reference, $invoiceId, $userId, $amount, (string) $invoice['currency']);
+            $affected = $this->giftCards->reverseForInvoice($invoice, $reason);
+            $this->event($gateway, 'gift_card.reversed', $reference, $invoiceId, $userId, $amount, (string) $invoice['currency'], $affected !== null ? ['redeemed_by' => $affected['user_id'], 'balance_after' => $affected['balance']] : []);
+            if ($affected !== null && $affected['balance'] < 0) {
+                // The redeemed credit was already spent: the redeeming account is in debt, exactly as after a reversed top-up.
+                $this->suspendAccountInDebt($gateway, $reference, $invoiceId, $affected['user_id'], $label);
+            }
 
             return;
         }
@@ -262,19 +279,7 @@ class PaymentService
                 $balance = $this->credit->adjust($userId, -$amount, $label, 'invoice', (string) $invoiceId, null, true);
                 $this->event($gateway, 'credit.reversed', $reference, $invoiceId, $userId, $amount, (string) $invoice['currency'], ['balance_after' => $balance]);
                 if ($balance < 0) {
-                    // The credit was already spent on other invoices: the account is in debt.
-                    // Its services are suspended until the balance is settled and staff reactivate them.
-                    $suspended = [];
-                    foreach ($this->db->fetchAll("SELECT `id` FROM `nx_services` WHERE `user_id` = ? AND `status` = 'active'", [$userId]) as $row) {
-                        $service = $this->services->find((int) $row['id']);
-                        if ($service !== null) {
-                            $this->serviceManager->suspend($service, $label . ' – negative credit balance', null);
-                            $suspended[] = $service->id;
-                        }
-                    }
-                    if ($suspended !== []) {
-                        $this->event($gateway, 'services.reversed', $reference, $invoiceId, $userId, null, null, ['suspended' => $suspended, 'cancelled' => [], 'review' => [], 'reason' => 'negative_credit']);
-                    }
+                    $this->suspendAccountInDebt($gateway, $reference, $invoiceId, $userId, $label);
                 }
             }
 
@@ -317,6 +322,56 @@ class PaymentService
         if ($affected !== ['suspended' => [], 'cancelled' => [], 'review' => []]) {
             $this->event($gateway, 'services.reversed', $reference, $invoiceId, $userId, null, null, $affected);
         }
+    }
+
+    /**
+     * Credit that was already spent has been taken back (reversed top-up or
+     * redeemed gift card): the account is in debt. Its active services are
+     * suspended until the balance is settled and staff reactivate them.
+     */
+    private function suspendAccountInDebt(string $gateway, string $reference, int $invoiceId, int $userId, string $label): void
+    {
+        $suspended = [];
+        foreach ($this->db->fetchAll("SELECT `id` FROM `nx_services` WHERE `user_id` = ? AND `status` = 'active'", [$userId]) as $row) {
+            $service = $this->services->find((int) $row['id']);
+            if ($service !== null) {
+                $this->serviceManager->suspend($service, $label . ' – negative credit balance', null);
+                $suspended[] = $service->id;
+            }
+        }
+        if ($suspended !== []) {
+            $this->event($gateway, 'services.reversed', $reference, $invoiceId, $userId, null, null, ['suspended' => $suspended, 'cancelled' => [], 'review' => [], 'reason' => 'negative_credit']);
+        }
+    }
+
+    /**
+     * Money that still stands for an invoice: its completed payments minus
+     * their refunds; a payment under a dispute (chargeback) counts as lost up
+     * to the disputed amount. Above the invoice total when it was paid twice.
+     */
+    public function standingAmount(int $invoiceId): int
+    {
+        $disputed = [];
+        foreach ($this->db->fetchAll("SELECT `gateway`, `amount`, `payload` FROM `nx_payment_events` WHERE `invoice_id` = ? AND `event_type` = 'payment.disputed'", [$invoiceId]) as $event) {
+            $payload = json_decode((string) ($event['payload'] ?? ''), true);
+            if (is_array($payload) && is_string($payload['payment_reference'] ?? null)) {
+                $key = $event['gateway'] . "\0" . $payload['payment_reference'];
+                $disputed[$key] = ($disputed[$key] ?? 0) + (int) $event['amount'];
+            }
+        }
+        $standing = 0;
+        $payments = $this->db->fetchAll(
+            "SELECT t.`gateway`, t.`reference`, t.`amount`,
+                    (SELECT COALESCE(SUM(r.`amount`), 0) FROM `nx_transactions` r WHERE r.`parent_id` = t.`id` AND r.`type` = 'refund' AND r.`status` = 'completed') AS refunded
+               FROM `nx_transactions` t WHERE t.`invoice_id` = ? AND t.`type` = 'payment' AND t.`status` = 'completed'",
+            [$invoiceId],
+        );
+        foreach ($payments as $payment) {
+            $lost = (int) $payment['refunded'] + ($disputed[$payment['gateway'] . "\0" . $payment['reference']] ?? 0);
+            $standing += max(0, (int) $payment['amount'] - $lost);
+        }
+
+        return $standing;
     }
 
     /**

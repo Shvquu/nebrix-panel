@@ -74,6 +74,8 @@ php bin/nebrix migrate
 | `2026_11_30_000062_create_gift_cards` | gift cards (`nx_gift_cards`) |
 | `2026_11_30_000063_create_partner_program` | partner program (`nx_partners`, `nx_partner_commissions`, `nx_partner_payouts`) |
 | `2026_11_30_000064_create_customer_tiers` | reseller tiers (`nx_tier_rules`, `nx_customer_tiers`) |
+| `2026_11_30_000065_create_partner_suspensions` | suspension periods of partners (`nx_partner_suspensions`): invoices paid while a partner was suspended never earn a commission; open periods of partners suspended at migration time are backfilled from the audit log |
+| `2026_11_30_000066_add_referral_review_columns` | `nx_referrals.reviewed_by`, `reviewed_at` (a referral approved after a review is not held again) |
 | `2026_11_30_000070_create_saved_payment_methods` | saved Stripe payment methods (`nx_payment_methods`), automatic payment attempts and SEPA pre-notifications (`nx_autopay_attempts`), `stripe_customer_id` and `auto_pay_saved` on `nx_users` |
 | `2026_11_30_000071_create_account_members` | team access (`nx_account_members`) |
 | `2026_11_30_000072_add_order_fraud_review` | fraud check result and staff decision on `nx_orders` (`fraud_score`, `fraud_status`, `fraud_reasons`, `fraud_checked_at`, `fraud_reviewed_by`, `fraud_reviewed_at`) |

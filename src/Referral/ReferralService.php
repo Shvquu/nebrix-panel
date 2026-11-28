@@ -13,6 +13,8 @@ use Nebrix\Core\Clock;
 use Nebrix\Core\Config;
 use Nebrix\Database\Connection;
 use Nebrix\Mail\Mailer;
+use Nebrix\Security\Encrypter;
+use Nebrix\Security\RateLimiter;
 use Nebrix\Settings\SettingsRepository;
 use Psr\Log\LoggerInterface;
 use Throwable;
@@ -29,9 +31,15 @@ use Throwable;
  *             account credit
  * rewarded
  *
- * Sign-ups from an address the referrer recently signed in from are held
- * for review ("review") and only continue after a staff member approves
- * them. A monthly limit per referrer caps the damage of fake accounts.
+ * Sign-ups from the network of an address the referrer recently signed in
+ * from (IPv4 address, IPv6 /64) are held for review ("review") and only
+ * continue after a staff member approves them. Before a referral qualifies
+ * (and before a partner commission accrues), it is checked again for signs
+ * of a self-referral: shared networks of the two accounts' sign-ins, the
+ * same IBAN, the same billing name and address or the same saved payment
+ * card/account. A match holds it for review instead of qualifying it; a
+ * referral staff cleared is not held again. A monthly limit per referrer
+ * caps the damage of fake accounts.
  */
 class ReferralService
 {
@@ -53,6 +61,14 @@ class ReferralService
     /** Payments that do not count: account credit and free orders. */
     private const EXCLUDED_GATEWAYS = ['credit', 'free'];
 
+    /** Notes for staff per reason a referral is held (translated in the admin list). */
+    private const REASON_NOTES = [
+        'network' => 'Possible self-referral: both accounts signed in from the same network.',
+        'iban' => 'Possible self-referral: both accounts use the same IBAN.',
+        'billing' => 'Possible self-referral: both accounts have the same billing name and address.',
+        'payment_method' => 'Possible self-referral: both accounts saved the same payment card or bank account.',
+    ];
+
     public function __construct(
         private readonly Connection $db,
         private readonly Clock $clock,
@@ -62,6 +78,7 @@ class ReferralService
         private readonly AuditLogger $audit,
         private readonly Config $config,
         private readonly LoggerInterface $logger,
+        private readonly Encrypter $encrypter,
     ) {
     }
 
@@ -150,11 +167,7 @@ class ReferralService
         }
 
         // Same network as the referrer's recent sign-ins: a person may be referring themselves.
-        $since = $this->clock->now()->modify('-90 days')->format('Y-m-d H:i:s');
-        $sameNetwork = $ip !== '' && (int) $this->db->fetchValue(
-            'SELECT COUNT(*) FROM `nx_login_history` WHERE `user_id` = ? AND `success` = 1 AND `ip` = ? AND `created_at` >= ?',
-            [$referrerId, $ip, $since],
-        ) > 0;
+        $sameNetwork = $ip !== '' && $this->sharesNetwork($referrerId, [$ip]);
         $status = $sameNetwork ? self::REVIEW : self::PENDING;
 
         try {
@@ -233,12 +246,12 @@ class ReferralService
         return $this->db->fetchOne('SELECT * FROM `nx_referrals` WHERE `id` = ?', [$id]);
     }
 
-    /** Staff confirmed a held referral: it continues like any other. */
+    /** Staff confirmed a held referral: it continues like any other and is not held again by the checks. */
     public function approve(int $id, int $actorId, string $ip): bool
     {
         $changed = $this->db->run(
-            "UPDATE `nx_referrals` SET `status` = 'pending', `note` = 'Approved after review.' WHERE `id` = ? AND `status` = 'review'",
-            [$id],
+            "UPDATE `nx_referrals` SET `status` = 'pending', `note` = 'Approved after review.', `reviewed_by` = ?, `reviewed_at` = ? WHERE `id` = ? AND `status` = 'review'",
+            [$actorId, $this->clock->nowString(), $id],
         )->rowCount() > 0;
         if ($changed) {
             $this->audit->log($actorId, 'referral.approved', 'referral', $id, [], $ip);
@@ -264,11 +277,11 @@ class ReferralService
     /**
      * Scheduler task: qualifies, rewards and rechecks referrals.
      *
-     * @return array{qualified: int, rewarded: int, reset: int, reversed: int}
+     * @return array{qualified: int, rewarded: int, reset: int, reversed: int, held: int}
      */
     public function process(): array
     {
-        $result = ['qualified' => 0, 'rewarded' => 0, 'reset' => 0, 'reversed' => 0];
+        $result = ['qualified' => 0, 'rewarded' => 0, 'reset' => 0, 'reversed' => 0, 'held' => 0];
         // The sign-up address is only needed for the review; it is kept as long as the login history.
         $retention = max(7, $this->settings->int('system.login_history_retention_days'));
         $this->db->run(
@@ -286,6 +299,11 @@ class ReferralService
         foreach ($this->db->fetchAll("SELECT * FROM `nx_referrals` WHERE `status` = 'pending' ORDER BY `id` LIMIT 500") as $referral) {
             $invoice = $this->qualifyingInvoice($referral, $currency, $minimum);
             if ($invoice === null) {
+                continue;
+            }
+            // Signs of a self-referral: staff decide instead of the automatic qualification.
+            if ($this->holdIfSuspicious((int) $referral['id'])) {
+                $result['held']++;
                 continue;
             }
             $this->db->run(
@@ -312,6 +330,158 @@ class ReferralService
         }
 
         return $result;
+    }
+
+    /**
+     * Holds a pending or qualified referral for review when the two accounts
+     * look like one person (see suspicion()). Referrals cleared by staff are
+     * not held again.
+     */
+    public function holdIfSuspicious(int $referralId): bool
+    {
+        $referral = $this->find($referralId);
+        if ($referral === null || !in_array($referral['status'], [self::PENDING, self::QUALIFIED], true) || $referral['reviewed_at'] !== null) {
+            return false;
+        }
+        $reasons = $this->suspicion($referral);
+        if ($reasons === []) {
+            return false;
+        }
+        $held = $this->db->run(
+            "UPDATE `nx_referrals` SET `status` = 'review', `invoice_id` = NULL, `qualified_at` = NULL, `note` = ? WHERE `id` = ? AND `status` IN ('pending', 'qualified') AND `reviewed_at` IS NULL",
+            [self::REASON_NOTES[$reasons[0]], $referralId],
+        )->rowCount() > 0;
+        if ($held) {
+            $this->audit->log(null, 'referral.held', 'referral', $referralId, ['reasons' => $reasons]);
+        }
+
+        return $held;
+    }
+
+    /**
+     * Signs that the referrer and the referred customer are the same person.
+     *
+     * @param array<string, mixed> $referral
+     * @return list<'network'|'iban'|'billing'|'payment_method'>
+     */
+    private function suspicion(array $referral): array
+    {
+        $referrerId = (int) $referral['referrer_id'];
+        $referredId = (int) $referral['referred_id'];
+        $reasons = [];
+        $since = $this->clock->now()->modify('-90 days')->format('Y-m-d H:i:s');
+        $referredIps = array_map('strval', array_column($this->db->fetchAll('SELECT DISTINCT `ip` FROM `nx_login_history` WHERE `user_id` = ? AND `success` = 1 AND `created_at` >= ? LIMIT 500', [$referredId, $since]), 'ip'));
+        if (is_string($referral['signup_ip'] ?? null)) {
+            $referredIps[] = $referral['signup_ip'];
+        }
+        if ($this->sharesNetwork($referrerId, $referredIps)) {
+            $reasons[] = 'network';
+        }
+        if (array_intersect($this->ibans($referrerId), $this->ibans($referredId)) !== []) {
+            $reasons[] = 'iban';
+        }
+        $billing = $this->billingKeys($referrerId, $referredId);
+        if (isset($billing[$referrerId], $billing[$referredId]) && $billing[$referrerId] === $billing[$referredId]) {
+            $reasons[] = 'billing';
+        }
+        if (array_intersect($this->paymentMethodKeys($referrerId), $this->paymentMethodKeys($referredId)) !== []) {
+            $reasons[] = 'payment_method';
+        }
+
+        return $reasons;
+    }
+
+    /**
+     * Whether the referrer signed in during the last 90 days from the network
+     * of one of the addresses (IPv4: the same address, IPv6: the same /64).
+     *
+     * @param list<string> $ips
+     */
+    private function sharesNetwork(int $referrerId, array $ips): bool
+    {
+        $networks = [];
+        foreach ($ips as $ip) {
+            if ($ip !== '') {
+                $networks[RateLimiter::network($ip)] = true;
+            }
+        }
+        if ($networks === []) {
+            return false;
+        }
+        $since = $this->clock->now()->modify('-90 days')->format('Y-m-d H:i:s');
+        foreach ($this->db->fetchAll('SELECT DISTINCT `ip` FROM `nx_login_history` WHERE `user_id` = ? AND `success` = 1 AND `created_at` >= ? LIMIT 1000', [$referrerId, $since]) as $row) {
+            if (isset($networks[RateLimiter::network((string) $row['ip'])])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * IBANs of a customer: the partner payout account and the accounts that
+     * booked bank transfers for their invoices came from.
+     *
+     * @return list<string>
+     */
+    private function ibans(int $userId): array
+    {
+        $ibans = array_map('strval', array_column($this->db->fetchAll(
+            "SELECT DISTINCT b.`counterparty_iban` FROM `nx_bank_entries` b JOIN `nx_invoices` i ON i.`id` = b.`invoice_id`
+              WHERE i.`user_id` = ? AND b.`counterparty_iban` IS NOT NULL AND b.`status` IN ('matched', 'assigned', 'credited') LIMIT 100",
+            [$userId],
+        ), 'counterparty_iban'));
+        $encrypted = $this->db->fetchValue('SELECT `iban_encrypted` FROM `nx_partners` WHERE `user_id` = ?', [$userId]);
+        if (is_string($encrypted) && $encrypted !== '') {
+            try {
+                $ibans[] = $this->encrypter->decrypt($encrypted, 'partner:' . $userId . ':iban');
+            } catch (Throwable $exception) {
+                $this->logger->error('Partner IBAN could not be decrypted for the self-referral check', ['user' => $userId, 'message' => $exception->getMessage()]);
+            }
+        }
+
+        return array_values(array_unique(array_map(static fn (string $iban): string => strtoupper((string) preg_replace('/\s+/', '', $iban)), $ibans)));
+    }
+
+    /**
+     * Normalized billing name and address of the two customers (only when
+     * the name or company, the street and the postcode are filled in).
+     *
+     * @return array<int, string>
+     */
+    private function billingKeys(int $first, int $second): array
+    {
+        $normalize = static fn (mixed $value): string => (string) preg_replace('/[^\p{L}\p{N}]+/u', '', str_replace(['straße', 'strasse'], 'str', mb_strtolower(trim((string) $value))));
+        $keys = [];
+        foreach ($this->db->fetchAll('SELECT `id`, `first_name`, `last_name`, `company`, `address_line1`, `postcode`, `country` FROM `nx_users` WHERE `id` IN (?, ?)', [$first, $second]) as $row) {
+            $name = $normalize($row['company']) !== '' ? $normalize($row['company']) : $normalize((string) $row['first_name'] . (string) $row['last_name']);
+            $street = $normalize($row['address_line1']);
+            $postcode = $normalize($row['postcode']);
+            if ($name !== '' && $street !== '' && $postcode !== '') {
+                $keys[(int) $row['id']] = implode('|', [$name, $street, $postcode, strtoupper((string) $row['country'])]);
+            }
+        }
+
+        return $keys;
+    }
+
+    /**
+     * Saved payment methods as comparable keys (the panel keeps no provider
+     * fingerprint): card brand, last four digits and expiry; SEPA account
+     * country and last four digits. Removed methods count as well.
+     *
+     * @return list<string>
+     */
+    private function paymentMethodKeys(int $userId): array
+    {
+        $keys = [];
+        foreach ($this->db->fetchAll('SELECT `type`, `brand`, `last4`, `exp_month`, `exp_year`, `country` FROM `nx_payment_methods` WHERE `user_id` = ? AND `last4` IS NOT NULL LIMIT 50', [$userId]) as $row) {
+            $keys[] = $row['type'] === 'card'
+                ? implode('|', ['card', strtolower((string) $row['brand']), (string) $row['last4'], (string) $row['exp_month'], (string) $row['exp_year']])
+                : implode('|', [(string) $row['type'], (string) $row['country'], (string) $row['last4']]);
+        }
+
+        return array_values(array_unique($keys));
     }
 
     /**

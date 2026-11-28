@@ -177,6 +177,47 @@ final class BankImportTest extends FeatureTestCase
         self::assertSame(4, (int) $this->db->fetchValue('SELECT COUNT(*) FROM `nx_bank_entries`'));
     }
 
+    public function testPlaceholderAndPayerReferencesDoNotMergeDifferentTransfers(): void
+    {
+        // Banks that write NONREF / NOTPROVIDED instead of an entry reference: different transfers stay separate.
+        $first = $this->import($this->camt([
+            ['amount' => '5.00', 'text' => 'Spende Mai', 'ref' => 'NONREF'],
+            ['amount' => '7.00', 'text' => 'Spende Juni', 'ref' => 'NONREF'],
+            ['amount' => '9.00', 'text' => 'Spende Juli', 'ref' => 'NOTPROVIDED'],
+            ['amount' => '2.00', 'text' => 'Spende August', 'ref' => 'n/a'],
+        ]));
+        self::assertSame([4, 0], [$first['entries'], $first['duplicates']]);
+        self::assertSame(0, (int) $this->db->fetchValue('SELECT COUNT(*) FROM `nx_bank_entries` WHERE `entry_reference` IS NOT NULL'), 'Placeholders are not stored as references.');
+        // An overlapping statement: recognised by content.
+        $again = $this->import($this->camt([['amount' => '7.00', 'text' => 'Spende Juni', 'ref' => 'NONREF'], ['amount' => '3.00', 'text' => 'Spende neu', 'ref' => 'NONREF']], '08', 'STMT-2'));
+        self::assertSame([1, 1], [$again['entries'], $again['duplicates']]);
+
+        // A real bank reference (AcctSvcrRef) stays the key: identical content with two references is two entries,
+        // the same references in another file are duplicates.
+        $refs = $this->import($this->camt([['amount' => '4.00', 'text' => 'Miete', 'ref' => 'BANK-REF-1'], ['amount' => '4.00', 'text' => 'Miete', 'ref' => 'BANK-REF-2']], '08', 'STMT-3'));
+        self::assertSame(2, $refs['entries']);
+        $refsAgain = $this->import($this->camt([['amount' => '4.00', 'text' => 'Miete (Korrektur)', 'ref' => 'BANK-REF-2']], '08', 'STMT-4'));
+        self::assertSame([0, 1], [$refsAgain['entries'], $refsAgain['duplicates']]);
+
+        // A CSV reference column (here the payer's end-to-end ID) is not unique: two payers using "RECHNUNG"
+        // are two entries; the same rows in a later export are still recognised.
+        $mapping = ['delimiter' => ';', 'encoding' => 'UTF-8', 'date_format' => 'd.m.Y', 'decimal' => ',', 'booking_date' => 'Buchungstag', 'value_date' => 'Wertstellung',
+            'amount' => 'Betrag', 'currency' => '', 'remittance' => 'Verwendungszweck', 'counterparty_name' => 'Name', 'counterparty_iban' => 'IBAN', 'reference' => 'Kundenreferenz', 'status' => '', 'booked_value' => ''];
+        $header = "Buchungstag;Wertstellung;Betrag;Verwendungszweck;Name;IBAN;Kundenreferenz\n";
+        $rows = "02.05.2026;02.05.2026;10,00;Beitrag;Ada;DE89370400440532013000;RECHNUNG\n02.05.2026;02.05.2026;12,00;Beitrag;Bob;DE02120300000000202051;RECHNUNG\n";
+        $csv = $this->bank->import($header . $rows, 'a.csv', 'csv', $mapping, null, $this->staff->id, null);
+        self::assertSame([2, 0], [$csv['entries'], $csv['duplicates']]);
+        $csvAgain = $this->bank->import($header . $rows . "03.05.2026;03.05.2026;12,00;Beitrag;Bob;DE02120300000000202051;RECHNUNG\n", 'b.csv', 'csv', $mapping, null, $this->staff->id, null);
+        self::assertSame([1, 2], [$csvAgain['entries'], $csvAgain['duplicates']]);
+        self::assertSame('RECHNUNG', $this->db->fetchValue("SELECT `entry_reference` FROM `nx_bank_entries` WHERE `counterparty_name` = 'Ada'"), 'Kept for staff.');
+
+        // Placeholder detection.
+        foreach (['NOTPROVIDED', 'NONREF', ' nonref ', 'N/A', '-', '0000', 'Keine Angabe', ''] as $placeholder) {
+            self::assertNull(\Nebrix\Finance\Bank\StatementEntry::reference($placeholder), $placeholder);
+        }
+        self::assertSame('2026050412345', \Nebrix\Finance\Bank\StatementEntry::reference('2026050412345'));
+    }
+
     public function testUnsafeOrInvalidXmlIsRejected(): void
     {
         $parser = new Camt053Parser();

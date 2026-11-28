@@ -87,7 +87,7 @@
         <tbody>
         {% for p in payouts %}
             <tr><td>{{ p.requested_at|d }}</td><td class="mono">{{ p.reference }}</td><td class="text-right">{{ p.amount|money(p.currency) }}</td><td class="mono">**** {{ p.iban_last4 }}</td>
-                <td><span class="badge {{ p.status == 'paid' ? 'badge-success' : (p.status == 'rejected' ? 'badge-danger' : 'badge-warning') }}">{{ payout_statuses[p.status]|default(p.status)|t }}</span>{% if p.paid_at %}<div class="small muted">{{ p.paid_at|d }}</div>{% endif %}{% if p.status == 'rejected' and p.note %}<div class="small muted">{{ p.note }}</div>{% endif %}</td></tr>
+                <td><span class="badge {{ p.status == 'paid' ? 'badge-success' : (p.status == 'rejected' ? 'badge-danger' : 'badge-warning') }}">{{ payout_statuses[p.status]|default(p.status)|t }}</span>{% if p.paid_at %}<div class="small muted">{{ p.paid_at|d }}</div>{% endif %}{% if p.status == 'rejected' and p.note %}<div class="small muted">{{ p.note|t }}</div>{% endif %}</td></tr>
         {% else %}<tr><td colspan="5" class="empty">{{ 'No payouts yet.'|t }}</td></tr>{% endfor %}
         </tbody>
     </table></div>
