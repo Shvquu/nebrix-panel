@@ -106,7 +106,8 @@ final class BankCsvParser
                     Camt053Parser::clean($value($mapping['counterparty_name']), 140),
                     Camt053Parser::iban($value($mapping['counterparty_iban'])),
                     Camt053Parser::clean($remittance, 1000),
-                    $value($mapping['reference']) !== '' ? mb_substr($value($mapping['reference']), 0, 100) : null,
+                    // Not a duplicate key: a mapped reference column may hold payer-chosen IDs or placeholders.
+                    StatementEntry::reference(mb_substr($value($mapping['reference']), 0, 100)),
                 );
             }
         } finally {

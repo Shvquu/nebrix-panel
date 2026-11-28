@@ -94,12 +94,13 @@ final class Camt053Parser
         $reversal = strtolower($this->text($xpath, 'c:RvslInd', $entry)) === 'true';
         $bookingDate = self::date($this->text($xpath, 'c:BookgDt/c:Dt', $entry) ?: $this->text($xpath, 'c:BookgDt/c:DtTm', $entry));
         $valueDate = $this->text($xpath, 'c:ValDt/c:Dt', $entry) ?: $this->text($xpath, 'c:ValDt/c:DtTm', $entry);
-        $reference = $this->text($xpath, 'c:AcctSvcrRef', $entry);
+        // The bank's reference of the entry (unique per entry); placeholders such as NONREF count as none.
+        $reference = StatementEntry::reference($this->text($xpath, 'c:AcctSvcrRef', $entry));
         $additional = $this->text($xpath, 'c:AddtlNtryInf', $entry);
 
         $details = $this->nodes($xpath, 'c:NtryDtls/c:TxDtls', $entry);
         if ($details === []) {
-            return [new StatementEntry($bookingDate, $valueDate !== '' ? self::date($valueDate) : null, $direction, $entryAmount, $currency, '', '', self::clean($additional, 1000), $reference !== '' ? $reference : null, $reversal)];
+            return [new StatementEntry($bookingDate, $valueDate !== '' ? self::date($valueDate) : null, $direction, $entryAmount, $currency, '', '', self::clean($additional, 1000), $reference, $reversal, $reference !== null)];
         }
 
         $result = [];
@@ -111,12 +112,12 @@ final class Camt053Parser
             $remittance = array_filter([
                 implode(' ', array_map(fn (DOMElement $node): string => trim($node->textContent), $this->nodes($xpath, 'c:RmtInf/c:Ustrd', $detail))),
                 implode(' ', array_map(fn (DOMElement $node): string => trim($node->textContent), $this->nodes($xpath, 'c:RmtInf/c:Strd/c:CdtrRefInf/c:Ref', $detail))),
-                $this->text($xpath, 'c:Refs/c:EndToEndId', $detail) !== 'NOTPROVIDED' ? $this->text($xpath, 'c:Refs/c:EndToEndId', $detail) : '',
+                StatementEntry::reference($this->text($xpath, 'c:Refs/c:EndToEndId', $detail)) ?? '',
                 count($details) === 1 ? $additional : '',
             ]);
             $name = $this->text($xpath, 'c:RltdPties/c:' . $party . '/c:Nm', $detail) ?: $this->text($xpath, 'c:RltdPties/c:' . $party . '/c:Pty/c:Nm', $detail);
-            $txReference = $this->text($xpath, 'c:Refs/c:AcctSvcrRef', $detail);
-            $entryReference = $reference !== '' ? $reference . (count($details) > 1 ? '/' . ($index + 1) : '') : ($txReference !== '' ? $txReference : null);
+            $txReference = StatementEntry::reference($this->text($xpath, 'c:Refs/c:AcctSvcrRef', $detail));
+            $entryReference = $reference !== null ? $reference . (count($details) > 1 ? '/' . ($index + 1) : '') : $txReference;
             $result[] = new StatementEntry(
                 $bookingDate,
                 $valueDate !== '' ? self::date($valueDate) : null,
@@ -128,6 +129,7 @@ final class Camt053Parser
                 self::clean(implode(' ', $remittance), 1000),
                 $entryReference,
                 $reversal,
+                $entryReference !== null,
             );
         }
 
