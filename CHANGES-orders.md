@@ -25,7 +25,7 @@ Invoice type `addon` (column `nx_invoices.type`, no schema change) for add-ons b
 
 ## Settings
 
-Group *Cart & add-ons* on Admin → Settings → General (`config/settings/orders.php`): `orders.cart_max_items` (20), `orders.cart_retention_days` (30).
+Group *Orders, cart & add-ons* (formerly *Cart & add-ons*; ADMIN_GUIDE.md line "Settings → General → Cart & add-ons" needs the new name) on Admin → Settings → General (`config/settings/orders.php`): `orders.cart_max_items` (20), `orders.cart_retention_days` (30), `orders.first_period_discount_cap_months` (0 = no cap; see below).
 
 ## Permissions
 
@@ -62,8 +62,37 @@ Admin (`staff`): `/admin/bundles[...]`, `/admin/addons[...]` (`products.view`), 
 
 * At most one bundle per order (the best); components are matched greedily; a product can appear only once per bundle (use a category for "two of a kind").
 * Fixed coupons reduce one item of a cart (the most expensive eligible one); add-ons get no promotions, sales, bundle or coupon discounts.
-* A permanent bundle discount stays on each covered service even when another covered service ends.
+* A permanent bundle discount ends at the next renewal after another covered service ended (orders placed from migration `000025` on; older services keep their price). A withdrawn cancellation of the other service does not restore it automatically.
 * The cycle switch keeps the service's discounts proportionally (a fixed "forever" coupon is scaled with the cycle length).
 * Website "Order" buttons lead to the product page (where options such as the hostname are entered and the item is added to the cart); they do not add to the cart directly.
 * Add-on booking invoices get no payment reminders (the reminder task covers order/renewal/upgrade invoices); unpaid ones are cancelled after 14 days.
 * A partial refund of an add-on booking keeps the add-on; a full refund ends it (next `addons.process` run).
+
+## Security review fixes (orders and money)
+
+For merging into CHANGELOG / ADMIN_GUIDE / DATABASE; details in `DOCUMENTATION/ORDERS.md`.
+
+### Behaviour changes
+
+* **No negative prices** (critical): the coupon of the first payment is now a share of what the first payment costs after a domain's first-year price and first-period promotions (plus the setup fee), never of the renewal price; every discount is limited so that no line, order or invoice can be negative. Before, a domain renewing at 15.00 with a 1.00 first year and a 50 % coupon gave a −6.50 line (−7.73 invoice) that credit "paid" by adding 7.73 credit. Also: a first-period sale plus a "once" coupon no longer stack to more than the price (10.00, −50 % sale, −50 % coupon = 2.50, before 0). Orders with a negative line/total are refused (`OrderService::calculate()`), invoices with negative lines/totals cannot be created (`InvoiceRepository::create()`, `DomainException`).
+* **No payment of totals ≤ 0**: the credit gateway (also under the invoice lock), PayPal and Stripe refuse them, `GatewayRegistry::availableFor()` offers no gateway, `PaymentService::recordPayment()` refuses negative amounts/totals and books 0 only via `free` or a staff manual payment (event `payment.invalid_amount`). Free orders/renewals/add-on bookings are settled as before; a free renewal issued again (add-on cancellation) is settled at once, others by the next run of the renewal task.
+* **Add-on cancellation**: taking it back is refused once the term after the end date was invoiced (open *or paid* renewal issued without the add-on).
+* **First-period bundles** keep a permanent promotion/sale of their items for the renewals (`promo_bp`/`sale_id` kept); the bundle tops it up in the first period.
+* **Add-on quantities**: keys naming the same add-on (`addons[1]`, `addons[01]`) are added up before the maximum is checked (all order paths).
+* **Add-ons booked after an early renewal** are charged for the whole time up to the due date (no cap at one period).
+* **Double checkout**: the cart row is locked and every ordered item must be deleted in the order transaction; a second checkout of the same items is rolled back (*Your cart has changed in the meantime. Please check it and order again.*).
+* **Permanent bundles end with their services**: from the next renewal after another service of the same order and bundle ended (terminated, cancelled, or cancelled up to the start of the period), the renewal price rises by the bundle's part (audit `service.bundle_ended`). Scaled with cycle changes, dropped with package changes.
+* **Cap for first-period-only discounts** (new setting, default off).
+* Admin texts: the sale, bundle and coupon forms explain that first-period discounts scale with the cycle and point to the cap; the bundle help describes the new bundle rules. The settings group *Cart & add-ons* is now *Orders, cart & add-ons*.
+
+### Migration
+
+`2026_11_30_000025_add_bundle_partners` (additive): `nx_order_items.bundle_id` (bundle covering the item), `nx_order_items.bundle_recurring` (the permanent bundle's part of `recurring_discount`), `nx_services.bundle_discount` (that part of the service's renewal discount; 0 for older services).
+
+### Setting
+
+`orders.first_period_discount_cap_months` (group *Orders, cart & add-ons*, int 0–36, default 0 = no cap): first-period sales/bundles and "once" coupons together take at most this many months of the item's list price per month in the chosen cycle off the first payment.
+
+### Tests
+
+`tests/Feature/OrderSafeguardTest.php` (negative domain/coupon line, credit and gateways vs. totals ≤ 0, free re-issued renewals, coupon after a first-period sale, first-period bundle vs. permanent promotion/sale and renewal amounts, add-on key spellings, double checkout, bundle end incl. cycle change, cap) and three new tests in `tests/Feature/AddonTest.php` (withdrawal after a renewal without the add-on, free re-issued renewal, booking after an early renewal).
