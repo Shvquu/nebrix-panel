@@ -218,8 +218,11 @@ class AddonService
             try {
                 $this->invoices->cancel((int) $outcome['renewal']);
                 $updated = $this->services->find($service->id);
-                if ($updated !== null) {
-                    $this->invoices->createRenewal($updated);
+                $renewal = $updated !== null ? $this->invoices->createRenewal($updated) : null;
+                // Nothing left to pay (e.g. a free service): settled at once like free renewals.
+                $total = $renewal !== null ? $this->db->fetchValue('SELECT `total` FROM `nx_invoices` WHERE `id` = ?', [$renewal]) : null;
+                if ($renewal !== null && $total !== null && (int) $total === 0) {
+                    $this->payments->recordPayment('free', 'free-invoice-' . $renewal, $renewal, 0, $service->currency);
                 }
             } catch (Throwable $exception) {
                 $this->logger->error('Renewal invoice could not be replaced after an add-on cancellation', ['service' => $service->id, 'invoice' => $outcome['renewal'], 'message' => $exception->getMessage()]);
@@ -245,19 +248,30 @@ class AddonService
     }
 
     /**
-     * Takes a cancellation back before it takes effect.
+     * Takes a cancellation back before it takes effect – as long as the
+     * term after the cancellation date has not been invoiced. A renewal for
+     * that term (open or already paid) was issued without the add-on, so
+     * taking the cancellation back then would keep the add-on for a term
+     * nobody paid for it; the customer books it again instead.
      *
      * @throws ServiceChangeException
      */
     public function withdrawCancellation(Service $service, int $serviceAddonId, int $userId, ?string $ip): void
     {
         $this->db->transaction(function () use ($service, $serviceAddonId, $userId): void {
+            // The service row is locked: no renewal is issued in between.
+            $this->db->fetchValue('SELECT `id` FROM `nx_services` WHERE `id` = ? FOR UPDATE', [$service->id]);
             $addon = $this->addons->bookedForUser($serviceAddonId, $service->id, $userId);
             $addon = $addon !== null ? $this->addons->lockBooked($serviceAddonId) : null;
             if ($addon === null || $addon['cancel_at'] === null || (string) $addon['cancel_at'] <= $this->clock->nowString() || !in_array($addon['status'], AddonRepository::LIVE, true)) {
                 throw new ServiceChangeException('There is no pending cancellation for this add-on.');
             }
-            if ($this->invoiceRepository->openRenewalFor($service->id) !== null) {
+            $invoiced = (int) $this->db->fetchValue(
+                "SELECT COUNT(*) FROM `nx_invoices` i JOIN `nx_invoice_items` ii ON ii.`invoice_id` = i.`id`
+                  WHERE i.`service_id` = ? AND i.`type` = 'renewal' AND i.`status` <> 'cancelled' AND ii.`period_start` >= ?",
+                [$service->id, (string) $addon['cancel_at']],
+            );
+            if ($invoiced > 0 || $this->invoiceRepository->openRenewalFor($service->id) !== null) {
                 throw new ServiceChangeException('The next term has already been invoiced. Please book the add-on again after the renewal.');
             }
             $this->addons->update($serviceAddonId, ['cancel_at' => null, 'cancelled_at' => null]);
@@ -565,7 +579,9 @@ class AddonService
 
     /**
      * An amount per billing period × the share of [from, to] in the period
-     * ending at "to" (like package changes).
+     * ending at "to" (like package changes). Not capped at one period: a
+     * renewal paid early moves "to" up to a period plus the notice days
+     * ahead, and that whole time is charged.
      */
     public static function prorate(int $amount, string $cycle, DateTimeImmutable $from, DateTimeImmutable $to): int
     {
@@ -576,7 +592,7 @@ class AddonService
         $first = $to->setDate((int) $to->format('Y'), (int) $to->format('n') - $months, 1);
         $start = $first->setDate((int) $first->format('Y'), (int) $first->format('n'), min((int) $to->format('j'), (int) $first->format('t')));
         $length = $to->getTimestamp() - $start->getTimestamp();
-        $remaining = min($length, $to->getTimestamp() - $from->getTimestamp());
+        $remaining = $to->getTimestamp() - $from->getTimestamp();
         if ($length <= 0 || $remaining <= 0) {
             return 0;
         }
