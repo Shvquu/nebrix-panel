@@ -467,6 +467,31 @@ class IpPoolService
     }
 
     /**
+     * Which of the addresses belong to an IP pool of the panel, and the
+     * service each one is assigned to (null: free or reserved).
+     *
+     * @param list<string> $addresses canonical addresses (inet_ntop)
+     * @return array<string, int|null> address => service ID
+     */
+    public function owners(array $addresses): array
+    {
+        $addresses = array_values(array_filter($addresses, static fn (string $address): bool => @inet_pton($address) !== false));
+        if ($addresses === []) {
+            return [];
+        }
+        // Pool addresses are stored in canonical form (long2ip / inet_ntop).
+        $owners = [];
+        foreach ($this->db->fetchAll(
+            'SELECT `address`, `status`, `service_id` FROM `nx_ip_addresses` WHERE `address` IN (' . implode(', ', array_fill(0, count($addresses), '?')) . ')',
+            $addresses,
+        ) as $row) {
+            $owners[(string) $row['address']] = $row['status'] === 'assigned' && $row['service_id'] !== null ? (int) $row['service_id'] : null;
+        }
+
+        return $owners;
+    }
+
+    /**
      * Marks an unassigned address as reserved (not handed out) or free.
      *
      * @throws ValidationException

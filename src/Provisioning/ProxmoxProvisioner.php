@@ -16,6 +16,7 @@ use Nebrix\Integration\IntegrationManager;
 use Nebrix\Integration\Proxmox\ProxmoxClient;
 use Nebrix\Integration\Proxmox\NodeShell;
 use Nebrix\Network\IpPoolService;
+use Nebrix\Server\Snapshots\SnapshotLocks;
 use Nebrix\Server\SshKeys\SshKeyRepository;
 use Nebrix\Server\Templates\ServerTemplateRepository;
 use Nebrix\Service\Service;
@@ -54,6 +55,11 @@ use Psr\Log\LoggerInterface;
  * service owner are installed through cloud-init ("sshkeys", KVM) or
  * "ssh-public-keys" (LXC). Additional IPv4 addresses (add-ons) are attached
  * as further interfaces (net1 …) and re-attached after a reinstall.
+ *
+ * Snapshot rollbacks and backup restores bring back the guest configuration
+ * of their time; reconcileGuest() then re-applies the current package and the
+ * interfaces of the addresses assigned to the service before the guest runs
+ * again (an address released in the meantime may belong to another customer).
  */
 final class ProxmoxProvisioner implements Provisioner, ConsoleProvider, PackageChangeable, OrderPrecheck
 {
@@ -66,6 +72,7 @@ final class ProxmoxProvisioner implements Provisioner, ConsoleProvider, PackageC
         private readonly NodeShell $nodeShell,
         private readonly SshKeyRepository $sshKeys,
         private readonly ServerTemplateRepository $templates,
+        private readonly SnapshotLocks $snapshotLocks,
     ) {
     }
 
@@ -193,6 +200,13 @@ final class ProxmoxProvisioner implements Provisioner, ConsoleProvider, PackageC
                 $this->restoreGuest($client, $service, $remote, $node, $vmid, $type);
             }
 
+            if ($step === 'restore_reconcile') {
+                // The backup brought back the configuration of its time; the guest is still stopped.
+                $this->reconcileGuest($this->services->find($service->id) ?? $service);
+                $remote = $this->advance($service->id, $remote);
+                continue;
+            }
+
             if ($step === 'restore_start') {
                 $upid = $client->power($node, $type, $vmid, 'start');
                 $this->services->mergeRemote($service->id, ['upid' => $upid]);
@@ -266,7 +280,10 @@ final class ProxmoxProvisioner implements Provisioner, ConsoleProvider, PackageC
      * Restore step: waits for a running backup, verifies that the backup
      * still belongs to the service, stops the guest and restores the backup
      * over it (same VMID). Ends by throwing RetryLater with the restore task
-     * persisted as "upid"; the state machine then starts the guest.
+     * persisted as "upid"; the state machine then reconciles the restored
+     * configuration with the panel (step "restore_reconcile") and starts the
+     * guest. If the reconciliation fails, the guest stays stopped and the
+     * provisioning job fails for the staff.
      *
      * @param array<string, mixed> $remote
      */
@@ -314,7 +331,7 @@ final class ProxmoxProvisioner implements Provisioner, ConsoleProvider, PackageC
         $order = ($remote['type'] ?? '') === ProxmoxClient::TYPE_LXC
             ? ['create' => 'done']
             : ['create' => 'configure', 'configure' => 'start', 'start' => 'done'];
-        $order += ['restore' => 'restore_start', 'restore_start' => 'done'];
+        $order += ['restore' => 'restore_reconcile', 'restore_reconcile' => 'restore_start', 'restore_start' => 'done'];
 
         $remote['step'] = $order[(string) ($remote['step'] ?? 'create')] ?? 'done';
         unset($remote['upid']);
@@ -549,6 +566,12 @@ final class ProxmoxProvisioner implements Provisioner, ConsoleProvider, PackageC
 
     public function unsuspend(Service $service): void
     {
+        if ($this->rollbackPending($service)) {
+            // The guest stays stopped until the configuration of a rollback has been reconciled.
+            $this->logger->warning('Unsuspended server not started: a snapshot rollback waits for a staff check', ['service' => $service->id]);
+
+            return;
+        }
         $this->powerIfState($service, 'stopped', 'start');
     }
 
@@ -850,6 +873,10 @@ final class ProxmoxProvisioner implements Provisioner, ConsoleProvider, PackageC
         if (!in_array($action, ['start', 'shutdown', 'reboot', 'stop'], true)) {
             throw new IntegrationException('Unsupported action.');
         }
+        if (in_array($action, ['start', 'reboot'], true) && $this->rollbackPending($service)) {
+            // Until the configuration restored by a rollback has been reconciled with the panel.
+            throw new ServiceStateException('The server cannot be started while a snapshot rollback is being completed or checked by our support team.');
+        }
         $client->power($node, $type, $vmid, $action);
 
         return 'The action has been sent to the server.';
@@ -1059,34 +1086,245 @@ final class ProxmoxProvisioner implements Provisioner, ConsoleProvider, PackageC
             throw new IntegrationException('The disk cannot be made smaller.');
         }
 
+        $this->updateConfig($client, $node, $vmid, $type, $this->packageParameters($type, $current, $newConfig));
+        if ($currentSize === null || $newSize > $currentSize) {
+            $client->resizeDisk($node, $type, $vmid, $disk, $newSize);
+        }
+        // Existing snapshots contain the old package: they can no longer be restored.
+        $this->snapshotLocks->lockCurrent($service, $client, $node, $type, $vmid, 'package change');
+
+        // Containers apply CPU and memory at once; VMs only after a restart (unless hotplug is configured).
+        return $type === ProxmoxClient::TYPE_QEMU ? 'CPU and memory changes take effect after the next restart of the server.' : null;
+    }
+
+    /**
+     * Brings the guest configuration back in line with the panel after
+     * Proxmox restored an older one (snapshot rollback, backup restore):
+     *
+     * - CPU, memory, swap and the network rate of the current package (the
+     *   service configuration), with the same parameters as a package change;
+     *   the disk is grown to the package size if it is smaller;
+     * - the interfaces of the additional addresses assigned to the service
+     *   (nx_ip_addresses) are re-created where they are missing or carry
+     *   something else; further interfaces that carry an address of an IP
+     *   pool (an address released in the meantime, possibly assigned to
+     *   another customer by now) are removed. Interfaces without pool
+     *   addresses (added by staff in Proxmox) are left alone.
+     *
+     * All changes are sent in one configuration update. Throws when the
+     * configuration cannot be brought in line (e.g. the main interface
+     * carries a pool address of another service) – the caller keeps the
+     * guest stopped then.
+     *
+     * @return list<string> changed configuration keys (empty: nothing to do)
+     *
+     * @throws IntegrationException
+     */
+    public function reconcileGuest(Service $service): array
+    {
+        $client = $this->client($service);
+        [$node, $vmid, $type] = $this->ownedGuest($service, $client);
+        $current = $client->guestConfig($node, $type, $vmid);
+
+        // Values missing in the service configuration: the defaults the guest was created with.
+        $defaults = $type === ProxmoxClient::TYPE_LXC ? ['cores' => 1, 'memory_mb' => 1024, 'swap_mb' => 512] : ['cores' => 2, 'memory_mb' => 2048];
+        $params = $this->packageParameters($type, $current, $service->config + $defaults);
+        foreach (['cores', 'memory', 'swap'] as $key) {
+            if (isset($params[$key], $current[$key]) && (string) $current[$key] === (string) $params[$key]) {
+                unset($params[$key]); // already as in the package
+            }
+        }
+        [$set, $delete] = $this->networkChanges($service, $type, $current);
+        $params = $set + $params;
+        $changed = [...array_keys($params), ...$delete];
+        if ($delete !== []) {
+            $params['delete'] = implode(',', $delete);
+        }
+        if ($params !== []) {
+            $this->updateConfig($client, $node, $vmid, $type, $params);
+        }
+
+        $disk = $type === ProxmoxClient::TYPE_LXC ? 'rootfs' : 'scsi0';
+        $currentSize = self::diskSizeGb((string) ($current[$disk] ?? ''));
+        $size = (int) $service->config('disk_gb', 0);
+        if ($currentSize !== null && $size > $currentSize) {
+            $client->resizeDisk($node, $type, $vmid, $disk, $size);
+            $changed[] = $disk;
+        }
+        if ($changed !== []) {
+            $this->logger->info('Guest configuration reconciled with the panel', ['service' => $service->id, 'vmid' => $vmid, 'changed' => $changed]);
+        }
+
+        return $changed;
+    }
+
+    /**
+     * Network changes that make the guest's interfaces match the addresses
+     * assigned to the service.
+     *
+     * @param array<string, mixed> $current guest configuration
+     * @return array{0: array<string, string>, 1: list<string>} keys to set, keys to delete
+     *
+     * @throws IntegrationException
+     */
+    private function networkChanges(Service $service, string $type, array $current): array
+    {
+        $lxc = $type === ProxmoxClient::TYPE_LXC;
+        $bridge = (string) $service->config('bridge', 'vmbr0');
+        $rate = (int) $service->config('rate_mbps', 0);
+        $expected = [];
+        foreach ($this->ipPools->additionalAddresses($service->id) as $extra) {
+            $expected[$extra['guest_interface']] = $extra;
+        }
+
+        // Interface numbers present on the guest (KVM: NIC and/or cloud-init line).
+        $numbers = [];
+        foreach (array_keys($current) as $key) {
+            if (preg_match('/^(net|ipconfig)(\d+)$/', (string) $key, $match) === 1 && (!$lxc || $match[1] === 'net')) {
+                $numbers[(int) $match[2]] = true;
+            }
+        }
+        ksort($numbers);
+        $carried = [];
+        $all = [];
+        foreach (array_keys($numbers) as $n) {
+            $carried[$n] = self::interfaceAddresses((string) ($current[$lxc ? 'net' . $n : 'ipconfig' . $n] ?? ''));
+            $all = [...$all, ...$carried[$n]];
+        }
+        $owners = $this->ipPools->owners(array_values(array_unique($all)));
+
+        $set = [];
+        $delete = [];
+        foreach (array_keys($numbers) as $n) {
+            $interface = 'net' . $n;
+            $managed = array_values(array_filter($carried[$n], static fn (string $address): bool => array_key_exists($address, $owners)));
+            if ($n === 0) {
+                foreach ($managed as $address) {
+                    if ($owners[$address] !== $service->id) {
+                        throw new IntegrationException(sprintf('The main interface of the guest carries the address %s, which is not assigned to this server.', $address));
+                    }
+                }
+                continue;
+            }
+            if (isset($expected[$interface])) {
+                $extra = $expected[$interface];
+                $line = (string) ($current[$interface] ?? '');
+                if ($line === '' || $managed !== [$extra['address']]) {
+                    // Missing or carrying something else: the interface of the assigned address.
+                    if ($lxc) {
+                        $set[$interface] = self::lxcExtraInterface($extra, $bridge, $rate);
+                    } else {
+                        if ($line === '') {
+                            $set[$interface] = self::kvmExtraInterface($bridge, $rate);
+                        } elseif (self::withRate($line, $rate) !== $line) {
+                            $set[$interface] = self::withRate($line, $rate);
+                        }
+                        $set['ipconfig' . $n] = sprintf('ip=%s/%d', $extra['address'], $extra['prefix']);
+                    }
+                } elseif (self::withRate($line, $rate) !== $line) {
+                    $set[$interface] = self::withRate($line, $rate); // the rate of the current package
+                }
+                continue;
+            }
+            if ($managed !== []) {
+                // A pool address that is not (or no longer) assigned to this interface of the server.
+                if (isset($current[$interface])) {
+                    $delete[] = $interface;
+                }
+                if (!$lxc && isset($current['ipconfig' . $n])) {
+                    $delete[] = 'ipconfig' . $n;
+                }
+            }
+        }
+        foreach ($expected as $interface => $extra) {
+            $n = (int) substr($interface, 3);
+            if (!isset($numbers[$n])) {
+                $set[$interface] = $lxc ? self::lxcExtraInterface($extra, $bridge, $rate) : self::kvmExtraInterface($bridge, $rate);
+                if (!$lxc) {
+                    $set['ipconfig' . $n] = sprintf('ip=%s/%d', $extra['address'], $extra['prefix']);
+                }
+            }
+        }
+
+        return [$set, $delete];
+    }
+
+    /**
+     * Static addresses of an interface line ("ip=…/24", "ip6=…/64"), canonical.
+     *
+     * @return list<string>
+     */
+    public static function interfaceAddresses(string $line): array
+    {
+        preg_match_all('#(?:^|,)ip6?=([0-9A-Fa-f.:]+)(?:/\d+)?(?=,|$)#', $line, $matches);
+        $addresses = [];
+        foreach ($matches[1] as $candidate) {
+            $binary = @inet_pton($candidate);
+            if ($binary !== false) {
+                $addresses[] = (string) inet_ntop($binary);
+            }
+        }
+
+        return array_values(array_unique($addresses));
+    }
+
+    /**
+     * Configuration parameters of a package: cores, memory, swap (LXC) and the
+     * network rate, which is part of net0 (the rest of the line – MAC address,
+     * bridge, IP – stays unchanged).
+     *
+     * @param array<string, mixed> $current guest configuration
+     * @param array<string, mixed> $config package configuration
+     * @return array<string, scalar>
+     */
+    private function packageParameters(string $type, array $current, array $config): array
+    {
         $params = [
-            'cores' => (int) ($newConfig['cores'] ?? 1),
-            'memory' => (int) ($newConfig['memory_mb'] ?? 1024),
+            'cores' => (int) ($config['cores'] ?? 1),
+            'memory' => (int) ($config['memory_mb'] ?? 1024),
         ];
         if ($type === ProxmoxClient::TYPE_LXC) {
-            $params['swap'] = (int) ($newConfig['swap_mb'] ?? 0);
+            $params['swap'] = (int) ($config['swap_mb'] ?? 0);
         }
-        // The network rate is part of net0; the rest of the line (MAC address, bridge, IP) stays unchanged.
         $net = (string) ($current['net0'] ?? '');
         if ($net !== '') {
-            $rate = (int) ($newConfig['rate_mbps'] ?? 0);
-            $updated = (string) preg_replace('/,rate=[0-9.]+/', '', $net) . ($rate > 0 ? ',rate=' . $rate : '');
+            $updated = self::withRate($net, (int) ($config['rate_mbps'] ?? 0));
             if ($updated !== $net) {
                 $params['net0'] = $updated;
             }
         }
 
+        return $params;
+    }
+
+    /** An interface line with the given rate limit (0 = none). */
+    private static function withRate(string $line, int $rate): string
+    {
+        return (string) preg_replace('/,rate=[0-9.]+/', '', $line) . ($rate > 0 ? ',rate=' . $rate : '');
+    }
+
+    /**
+     * @param array<string, scalar> $params
+     */
+    private function updateConfig(ProxmoxClient $client, string $node, int $vmid, string $type, array $params): void
+    {
         if ($type === ProxmoxClient::TYPE_LXC) {
             $client->updateContainerConfig($node, $vmid, $params);
         } else {
             $client->updateVmConfig($node, $vmid, $params);
         }
-        if ($currentSize === null || $newSize > $currentSize) {
-            $client->resizeDisk($node, $type, $vmid, $disk, $newSize);
-        }
+    }
 
-        // Containers apply CPU and memory at once; VMs only after a restart (unless hotplug is configured).
-        return $type === ProxmoxClient::TYPE_QEMU ? 'CPU and memory changes take effect after the next restart of the server.' : null;
+    /**
+     * Whether a snapshot rollback of the service is open or waits for a check
+     * by the staff (the guest must not be started meanwhile).
+     */
+    public function rollbackPending(Service $service): bool
+    {
+        return (int) $this->db->fetchValue(
+            "SELECT COUNT(*) FROM `nx_server_snapshot_tasks` WHERE `service_id` = ? AND `action` = 'rollback' AND (`status` IN ('queued', 'running') OR `needs_review` = 1)",
+            [$service->id],
+        ) > 0;
     }
 
     /** Size of a Proxmox disk line ("local-lvm:vm-100-disk-0,size=40G") in GB. */

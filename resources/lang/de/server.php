@@ -248,4 +248,18 @@ return [
     'An additional IPv4 address is being added. It appears here when the job has run.' => 'Eine zusätzliche IPv4-Adresse wird hinzugefügt. Sie erscheint hier, sobald der Auftrag gelaufen ist.',
     'This address belongs to a booked add-on. Cancel the add-on instead.' => 'Diese Adresse gehört zu einer gebuchten Zusatzoption. Kündigen Sie stattdessen die Zusatzoption.',
     'The address is being removed from the server.' => 'Die Adresse wird vom Server entfernt.',
+
+    // Snapshot rollbacks: reconciliation with the panel (security review)
+    'This snapshot was taken before the package or the IP addresses of the server were changed and can no longer be restored. Create a new snapshot instead.' => 'Dieser Snapshot wurde vor einer Änderung des Pakets oder der IP-Adressen des Servers erstellt und kann nicht mehr wiederhergestellt werden. Erstellen Sie stattdessen einen neuen Snapshot.',
+    'Cannot be restored: taken before the last package or IP address change.' => 'Nicht wiederherstellbar: vor der letzten Paket- oder IP-Adressänderung erstellt.',
+    'The server is being checked by our support team after a snapshot rollback. It stays stopped until the check is finished.' => 'Der Server wird nach dem Zurücksetzen auf einen Snapshot von unserem Support geprüft. Er bleibt bis zum Abschluss der Prüfung gestoppt.',
+    'The server stays stopped until our support team has checked its configuration.' => 'Der Server bleibt gestoppt, bis unser Support seine Konfiguration geprüft hat.',
+    'The server cannot be started while a snapshot rollback is being completed or checked by our support team.' => 'Der Server kann nicht gestartet werden, solange ein Zurücksetzen auf einen Snapshot abgeschlossen oder von unserem Support geprüft wird.',
+    'Snapshot rollback needs a check' => 'Snapshot-Zurücksetzung muss geprüft werden',
+    'After the rollback to ":snapshot" the configuration of the server could not be brought in line with its package and IP addresses. The server stays stopped and cannot be started until the check succeeds.' => 'Nach dem Zurücksetzen auf „:snapshot“ konnte die Konfiguration des Servers nicht an sein Paket und seine IP-Adressen angepasst werden. Der Server bleibt gestoppt und kann erst nach erfolgreicher Prüfung gestartet werden.',
+    'Check the configuration of the server again and correct it (package, interfaces of the assigned addresses)?' => 'Die Konfiguration des Servers erneut prüfen und korrigieren (Paket, Schnittstellen der zugewiesenen Adressen)?',
+    'Check and correct the configuration' => 'Konfiguration prüfen und korrigieren',
+    'Interfaces that carry pool addresses not assigned to this server are removed. Fix a wrong main interface in Proxmox first. Start the server afterwards.' => 'Schnittstellen mit Pool-Adressen, die diesem Server nicht zugewiesen sind, werden entfernt. Korrigieren Sie eine falsche Hauptschnittstelle zuerst in Proxmox. Starten Sie den Server danach.',
+    'The configuration could not be corrected. The reason is shown under Server tools; fix it in Proxmox and check again.' => 'Die Konfiguration konnte nicht korrigiert werden. Der Grund wird unter Server-Werkzeuge angezeigt; beheben Sie ihn in Proxmox und prüfen Sie erneut.',
+    'The configuration of the server matches its package and IP addresses again. The server can be started.' => 'Die Konfiguration des Servers entspricht wieder seinem Paket und seinen IP-Adressen. Der Server kann gestartet werden.',
 ];

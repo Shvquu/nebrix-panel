@@ -9,6 +9,7 @@ use Nebrix\Integration\IntegrationException;
 use Nebrix\Network\IpPoolService;
 use Nebrix\Network\PoolExhaustedException;
 use Nebrix\Provisioning\ProxmoxProvisioner;
+use Nebrix\Server\Snapshots\SnapshotLocks;
 use Nebrix\Service\Addon\AddonProvisioner;
 use Nebrix\Service\Service;
 use Nebrix\Service\ServiceRepository;
@@ -30,8 +31,9 @@ use Psr\Log\LoggerInterface;
  * The interface is recorded with the address before the remote change, so a
  * retried job uses the same one; reinstalls re-create it. deprovision()
  * removes the interface (only when it still carries this address) and
- * returns the address to the pool. Every remote change checks the guest's
- * ownership marker first.
+ * returns the address to the pool; the guest's existing snapshots, which
+ * still contain the interface, are marked as not restorable. Every remote
+ * change checks the guest's ownership marker first.
  */
 final class ProxmoxIpv4Addon implements AddonProvisioner
 {
@@ -42,6 +44,7 @@ final class ProxmoxIpv4Addon implements AddonProvisioner
         private readonly IpPoolService $pools,
         private readonly ServiceRepository $services,
         private readonly LoggerInterface $logger,
+        private readonly SnapshotLocks $snapshotLocks,
     ) {
     }
 
@@ -145,8 +148,9 @@ final class ProxmoxIpv4Addon implements AddonProvisioner
             throw new IntegrationException('The address belongs to another service.');
         }
 
-        if ($this->proxmox->guestExists($service)) {
-            [$client, $node, $vmid, $type] = $this->proxmox->verifiedGuest($service);
+        $guest = $this->proxmox->guestExists($service) ? $this->proxmox->verifiedGuest($service) : null;
+        if ($guest !== null) {
+            [$client, $node, $vmid, $type] = $guest;
             $config = $client->guestConfig($node, $type, $vmid);
             $interface = $address['guest_interface'];
             $index = substr($interface, 3);
@@ -161,6 +165,10 @@ final class ProxmoxIpv4Addon implements AddonProvisioner
             } elseif (isset($config[$interface])) {
                 $this->logger->warning('Interface of an additional address carries another address; left unchanged', ['service' => $service->id, 'interface' => $interface]);
             }
+        }
+        if ($guest !== null) {
+            // The snapshots still contain the interface: a rollback must not bring it back.
+            $this->snapshotLocks->lockCurrent($service, $guest[0], $guest[1], $guest[3], $guest[2], 'address removed');
         }
         $this->pools->releaseAdditional($key);
         $this->logger->info('Additional IPv4 address released', ['service' => $service->id, 'address' => $address['address']]);

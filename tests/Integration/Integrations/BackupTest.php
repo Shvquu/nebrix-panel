@@ -22,7 +22,7 @@ use Nebrix\Tests\Support\FakeHttp;
  */
 final class BackupTest extends IntegrationTestCase
 {
-    /** @var array<int, array{name: string, status: string, description: string, type: string}> */
+    /** @var array<int, array{name: string, status: string, description: string, type: string, config?: array<string, string>}> */
     private array $guests = [];
 
     /** @var array<string, string> */
@@ -47,7 +47,14 @@ final class BackupTest extends IntegrationTestCase
 
         $this->http
             ->on('GET', '/api2/json/cluster/resources', fn (): Response => $json(array_map(static fn (int $vmid, array $g): array => ['vmid' => $vmid, 'name' => $g['name'], 'status' => $g['status'], 'node' => 'pve1', 'type' => $g['type']], array_keys($this->guests), $this->guests)))
-            ->on('GET', '/api2/json/nodes/pve1/(?<type>lxc|qemu)/(?<vmid>\d+)/config', fn ($r, array $m): Response => $json(['description' => $this->guests[(int) $m['vmid']]['description'] ?? '']))
+            ->on('GET', '/api2/json/nodes/pve1/(?<type>lxc|qemu)/(?<vmid>\d+)/config', fn ($r, array $m): Response => $json(['description' => $this->guests[(int) $m['vmid']]['description'] ?? ''] + ($this->guests[(int) $m['vmid']]['config'] ?? [])))
+            ->on('PUT', '/api2/json/nodes/pve1/lxc/(?<vmid>\d+)/config', function ($request, array $m) use ($json): Response {
+                foreach (FakeHttp::form($request) as $key => $value) {
+                    $this->guests[(int) $m['vmid']]['config'][$key] = (string) $value;
+                }
+
+                return $json(null);
+            })
             ->on('GET', '/api2/json/nodes/pve1/(?<type>lxc|qemu)/(?<vmid>\d+)/status/current', fn ($r, array $m): Response => $json(['status' => $this->guests[(int) $m['vmid']]['status'] ?? 'stopped']))
             ->on('POST', '/api2/json/nodes/pve1/(?<type>lxc|qemu)/(?<vmid>\d+)/status/(?<action>\w+)', function ($r, array $m) use ($json, $task): Response {
                 $this->guests[(int) $m['vmid']]['status'] = in_array($m['action'], ['stop', 'shutdown'], true) ? 'stopped' : 'running';
@@ -191,13 +198,15 @@ final class BackupTest extends IntegrationTestCase
     public function testProxmoxRestoreRunsThroughTheProvisioningQueue(): void
     {
         $integrationId = $this->proxmox();
-        $service = $this->container($integrationId);
+        $service = $this->container($integrationId, ['cores' => 2, 'memory_mb' => 2048, 'swap_mb' => 512, 'rate_mbps' => 50]);
         $vmid = 20000 + $service->id;
         $runner = $this->app->container()->get(ServiceActionRunner::class);
         $runner->run($service, 'backup_create', [], null, null);
         $this->finishTasks();
         $volid = $this->backups[0]['volid'];
         $credentials = $this->app->container()->get(ServiceRepository::class)->credentials($this->reload($service->id));
+        // The backup brings back the configuration of its time (a larger package, no rate limit).
+        $this->guests[$vmid]['config'] = ['cores' => '4', 'memory' => '8192', 'swap' => '512', 'net0' => 'name=eth0,bridge=vmbr0,hwaddr=BC:24:11:00:00:05,ip=dhcp'];
 
         $result = $runner->run($this->reload($service->id), 'backup_restore', ['backup' => $volid], null, null);
         self::assertStringContainsString('being restored', $result['message']);
@@ -222,6 +231,13 @@ final class BackupTest extends IntegrationTestCase
         self::assertSame(['vmid' => (string) $vmid, 'ostemplate' => $volid, 'restore' => '1', 'force' => '1', 'storage' => 'local-lvm'], $restore);
         $power = array_map(static fn ($r): string => $r->getUri()->getPath(), $this->http->requests('POST', '/api2/json/nodes/pve1/lxc/\d+/status/\w+'));
         self::assertSame(['/api2/json/nodes/pve1/lxc/' . $vmid . '/status/stop', '/api2/json/nodes/pve1/lxc/' . $vmid . '/status/start'], $power, 'Stopped before and started after the restore.');
+        // Before the start, the restored configuration is brought back to the current package.
+        $calls = array_map(static fn (array $entry): string => $entry['request']->getMethod() . ' ' . $entry['request']->getUri()->getPath(), $this->http->history);
+        $reconcile = array_search('PUT /api2/json/nodes/pve1/lxc/' . $vmid . '/config', $calls, true);
+        self::assertIsInt($reconcile);
+        self::assertLessThan(array_search('POST /api2/json/nodes/pve1/lxc/' . $vmid . '/status/start', $calls, true), $reconcile);
+        self::assertGreaterThan(array_search('POST /api2/json/nodes/pve1/lxc', $calls, true), $reconcile);
+        self::assertSame(['cores' => '2', 'memory' => '2048', 'net0' => 'name=eth0,bridge=vmbr0,hwaddr=BC:24:11:00:00:05,ip=dhcp,rate=50'], FakeHttp::form($this->http->requests('PUT', '/api2/json/nodes/pve1/lxc/' . $vmid . '/config')[0]));
         self::assertSame([], $this->http->requests('DELETE', '/api2/json/nodes/pve1/lxc/\d+'), 'The guest is restored in place, not deleted.');
         self::assertSame($credentials, $done->credentials, 'The stored access data is kept.');
 

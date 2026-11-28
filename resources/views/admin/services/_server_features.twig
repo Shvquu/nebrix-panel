@@ -1,6 +1,15 @@
-{# Graphs and additional IPv4 addresses on the admin service page. Parameters: service, features. #}
-{% if features.graphs or features.ipv4_pool or features.additional_ips|length > 0 %}
+{# Graphs, snapshot rollbacks to check and additional IPv4 addresses on the admin service page. Parameters: service, features. #}
+{% if features.graphs or features.ipv4_pool or features.additional_ips|length > 0 or features.rollback_review|default([])|length > 0 %}
 <div class="card"><div class="card-header"><h2>{{ 'Server tools'|t }}</h2>{% if features.graphs %}<a class="btn btn-sm btn-outline" href="/admin/services/{{ service.id }}/graphs">{{ 'Resource graphs'|t }}</a>{% endif %}</div>
+    {% for task in features.rollback_review|default([]) %}
+    <div class="card-body">
+        <div class="alert alert-danger"><strong>{{ 'Snapshot rollback needs a check'|t }}:</strong> {{ 'After the rollback to ":snapshot" the configuration of the server could not be brought in line with its package and IP addresses. The server stays stopped and cannot be started until the check succeeds.'|t({snapshot: task.snapshot}) }}<div class="small mono">{{ task.error }}</div></div>
+        {% if can('services.manage') %}
+        <form method="post" action="/admin/services/{{ service.id }}/snapshots/{{ task.id }}/recheck" class="inline" data-confirm="{{ 'Check the configuration of the server again and correct it (package, interfaces of the assigned addresses)?'|t }}">{{ csrf_field() }}<button class="btn btn-sm btn-primary" type="submit">{{ 'Check and correct the configuration'|t }}</button></form>
+        <p class="small muted">{{ 'Interfaces that carry pool addresses not assigned to this server are removed. Fix a wrong main interface in Proxmox first. Start the server afterwards.'|t }}</p>
+        {% endif %}
+    </div>
+    {% endfor %}
     {% if features.ipv4_pool or features.additional_ips|length > 0 %}
     <div class="card-body">
         <h3>{{ 'Additional IPv4 addresses'|t }}</h3>
