@@ -1,0 +1,4 @@
+<div class="alert alert-warning" id="newsletter-captcha-warning">
+    {{ 'The newsletter sign-up is switched on, but no CAPTCHA is configured. Bots can then use the form to send confirmation e-mails to the addresses of other people; only the rate limits stop them. Set up hCaptcha or Cloudflare Turnstile in Settings → General settings (Registration & sign-in).'|t }}
+    {% if can('settings.general') %}<a href="/admin/settings/general#settings-auth">{{ 'Set up the CAPTCHA'|t }}</a>{% endif %}
+</div>

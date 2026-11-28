@@ -137,6 +137,8 @@ Permission `settings.branding`; `config/settings/marketing.php`. Details: [MARKE
 | Posts per page (`blog.per_page`) / latest posts on the start page (`blog.home_posts`, 0 = none) | 10 / 3 |
 | Offer the newsletter (`newsletter.enabled`) | off |
 | Confirmation link valid for … hours (`newsletter.confirm_hours`) | 48 |
+| Confirmation e-mails per recipient domain and hour (`newsletter.confirm_mails_per_domain`) | 20 |
+| Confirmation e-mails per hour in total (`newsletter.confirm_mails_per_hour`) | 100 |
 | E-mails per batch (`newsletter.batch_size`) / seconds between two batches (`newsletter.batch_interval`) | 50 / 60 |
 | Invite customers to write a review (`reviews.enabled`) | off – only customers who consented |
 | Send the invitation … days after the first service became active (`reviews.delay_days`) | 14 |

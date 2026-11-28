@@ -10,6 +10,7 @@
     </div>
 </div>
 {% if not enabled %}<div class="alert alert-info">{{ 'The newsletter sign-up is switched off. Switch it on in Settings → Marketing.'|t }}</div>{% endif %}
+{% if captcha_missing %}{% include 'admin/marketing/newsletter/_captcha_warning.twig' %}{% endif %}
 <div class="grid grid-3">
     <div class="card"><div class="card-body"><div class="muted small">{{ 'Confirmed'|t }}</div><div class="stat-value">{{ counts.confirmed }}</div></div></div>
     <div class="card"><div class="card-body"><div class="muted small">{{ 'Waiting for confirmation'|t }}</div><div class="stat-value">{{ counts.pending }}</div></div></div>

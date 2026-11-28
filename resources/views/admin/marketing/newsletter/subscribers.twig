@@ -19,7 +19,7 @@
         {% for s in subscribers %}
             <tr>
                 <td>{{ s.email }}{% if s.user_id and can('customers.view') %} <a class="small" href="/admin/customers/{{ s.user_id }}">{{ 'customer'|t }}</a>{% endif %}</td>
-                <td><span class="badge {{ s.status == 'confirmed' ? 'badge-success' : (s.status == 'pending' ? 'badge-warning' : 'badge-neutral') }}">{{ states[s.status]|default(s.status)|t }}</span></td>
+                <td><span class="badge {{ s.status == 'confirmed' ? 'badge-success' : (s.status == 'pending' ? 'badge-warning' : 'badge-neutral') }}">{{ states[s.status]|default(s.status)|t }}</span>{% if s.status == 'unsubscribed' and s.pending_requested_at %}<div class="small muted">{{ 'New sign-up waiting for confirmation'|t }} · {{ s.pending_requested_at|dt }}</div>{% endif %}</td>
                 <td class="small">{{ (s.source == 'account' ? 'Customer account' : 'Website')|t }} · {{ s.locale|upper }}</td>
                 <td class="small nowrap">{{ s.requested_at|dt }}{% if s.requested_ip %}<div class="muted mono">{{ s.requested_ip }}</div>{% endif %}</td>
                 <td class="small nowrap">{{ s.confirmed_at|dt }}{% if s.confirmed_ip %}<div class="muted mono">{{ s.confirmed_ip }}</div>{% endif %}</td>

@@ -233,4 +233,35 @@ final class MarketingSeoTest extends FeatureTestCase
         self::assertSame('', $this->settings->string('seo.og_image'));
         self::assertSame(404, $this->get('/media/' . $name)->status());
     }
+
+    public function testUploadedPhotosArePublishedWithoutExifGpsOrOtherMetadata(): void
+    {
+        $fixtures = dirname(__DIR__) . '/Fixtures/Marketing/';
+        $photo = (string) file_get_contents($fixtures . 'photo-metadata.jpg');
+        self::assertStringContainsString('Erika Mustermann', $photo, 'The fixture carries Exif (with GPS), XMP, IPTC and a comment.');
+        $this->actingAs($this->createUser(Role::ADMIN));
+        $this->assertRedirect($this->postFile('/admin/seo/og-image', 'file', $photo), '/admin/settings/marketing');
+        $name = $this->settings->string('seo.og_image');
+        self::assertMatchesRegularExpression('/^[a-f0-9]{32}\.jpg$/', $name);
+
+        $this->cookies = [];
+        $image = $this->get('/media/' . $name);
+        self::assertSame(200, $image->status());
+        self::assertSame('image/jpeg', $image->header('Content-Type'));
+        $published = $image->body();
+        foreach (['Mustermann', 'secret', 'GPS', 'Photoshop', 'http://ns.adobe.com/xap', 'ExampleCam'] as $metadata) {
+            self::assertStringNotContainsString($metadata, $published);
+        }
+        $clean = (string) file_get_contents($fixtures . 'photo-clean.jpg');
+        self::assertStringEndsWith(substr($clean, 20), $published, 'The image data is unchanged.');
+        $size = getimagesizefromstring($published);
+        self::assertNotFalse($size);
+        self::assertSame([16, 12], [$size[0], $size[1]]);
+
+        // PNG text and Exif chunks are removed as well.
+        $this->actingAs($this->createUser(Role::ADMIN));
+        $this->postFile('/admin/seo/og-image', 'file', (string) file_get_contents($fixtures . 'graphic-metadata.png'));
+        $this->cookies = [];
+        self::assertSame(file_get_contents($fixtures . 'graphic-clean.png'), $this->get('/media/' . $this->settings->string('seo.og_image'))->body());
+    }
 }

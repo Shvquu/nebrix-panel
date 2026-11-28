@@ -11,6 +11,7 @@ use Nebrix\Http\Request;
 use Nebrix\Http\Response;
 use Nebrix\Marketing\Newsletter;
 use Nebrix\Marketing\NewsletterCampaigns;
+use Nebrix\Security\Captcha;
 use Nebrix\Security\RateLimiter;
 use Nebrix\Security\ValidationException;
 use Nebrix\Security\Validator;
@@ -32,6 +33,7 @@ final class NewsletterController extends Controller
         private readonly Newsletter $newsletter,
         private readonly NewsletterCampaigns $campaigns,
         private readonly RateLimiter $limiter,
+        private readonly Captcha $captcha,
     ) {
     }
 
@@ -41,11 +43,14 @@ final class NewsletterController extends Controller
         foreach ($campaigns as $key => $campaign) {
             $campaigns[$key]['mails'] = $campaign['status'] !== NewsletterCampaigns::DRAFT ? $this->campaigns->mailStats((int) $campaign['id']) : null;
         }
+        $enabled = $this->newsletter->enabled();
 
         return $this->render($request, 'admin/marketing/newsletter/index.twig', [
             'campaigns' => $campaigns,
             'counts' => $this->newsletter->counts(),
-            'enabled' => $this->newsletter->enabled(),
+            'enabled' => $enabled,
+            // Without a CAPTCHA only the rate limits stop bots from mailing confirmation links to strangers.
+            'captcha_missing' => $enabled && !$this->captcha->enabled(),
         ]);
     }
 

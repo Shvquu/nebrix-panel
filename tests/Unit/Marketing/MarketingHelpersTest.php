@@ -134,6 +134,50 @@ final class MarketingHelpersTest extends TestCase
         }
     }
 
+    public function testMediaStoreRemovesMetadataBeforeStoring(): void
+    {
+        $dir = sys_get_temp_dir() . '/nebrix-media-' . bin2hex(random_bytes(4));
+        $store = new MediaStore(new Config([]), $dir, false);
+        $fixtures = dirname(__DIR__, 2) . '/Fixtures/Marketing/';
+        $file = static function (string $content): array {
+            $path = (string) tempnam(sys_get_temp_dir(), 'upl');
+            file_put_contents($path, $content);
+
+            return ['tmp_name' => $path, 'error' => UPLOAD_ERR_OK, 'name' => 'photo.jpg', 'size' => strlen($content)];
+        };
+        try {
+            $upload = $file((string) file_get_contents($fixtures . 'photo-metadata.jpg'));
+            $name = $store->store($upload);
+            self::assertStringEndsWith('.jpg', $name);
+            self::assertFileDoesNotExist($upload['tmp_name'], 'The upload is consumed.');
+            $stored = (string) file_get_contents((string) $store->path($name));
+            self::assertStringNotContainsString('Mustermann', $stored);
+            self::assertStringNotContainsString('secret', $stored);
+            self::assertStringNotContainsString('GPS', $stored);
+            self::assertSame(strlen((string) file_get_contents($fixtures . 'photo-clean.jpg')) + 36, strlen($stored), 'The clean image plus the orientation.');
+            self::assertSame(0640, fileperms((string) $store->path($name)) & 0777);
+
+            $png = $store->store($file((string) file_get_contents($fixtures . 'graphic-metadata.png')));
+            self::assertSame(file_get_contents($fixtures . 'graphic-clean.png'), file_get_contents((string) $store->path($png)));
+
+            // getimagesize() only reads the header: a JPEG cut off in its image data is still rejected.
+            $truncated = substr((string) file_get_contents($fixtures . 'photo-clean.jpg'), 0, -40);
+            self::assertNotFalse(getimagesizefromstring($truncated));
+            try {
+                $store->store($file($truncated));
+                self::fail('Accepted a truncated JPEG.');
+            } catch (RuntimeException $exception) {
+                self::assertSame('The file is not a valid image (max. 4096×4096 pixels).', $exception->getMessage());
+            }
+            self::assertCount(2, glob($dir . '/*') ?: [], 'Nothing stored for the rejected file.');
+        } finally {
+            foreach (glob($dir . '/*') ?: [] as $leftover) {
+                unlink($leftover);
+            }
+            @rmdir($dir);
+        }
+    }
+
     public function testFallbackRoutesAreMatchedAfterAllOthers(): void
     {
         $router = new Router();

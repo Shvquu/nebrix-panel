@@ -30,6 +30,7 @@
 {% endif %}
 
 {% if page == 'marketing' %}{% include 'admin/marketing/_og_image.twig' %}{% endif %}
+{% if newsletter_captcha_missing|default(false) %}{% include 'admin/marketing/newsletter/_captcha_warning.twig' %}{% endif %}
 
 {% if page == 'payments' %}
 <div class="alert alert-info">

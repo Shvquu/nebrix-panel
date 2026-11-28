@@ -64,12 +64,14 @@ final class NewsletterController extends Controller
     {
         $this->assertSignupAvailable();
         $data = $this->validate($request, ['email' => 'required|email|max:254'], ['email' => 'e-mail address']);
+        // The CAPTCHA first: requests that did not solve it do not count, so nobody can lock out a
+        // shared network (office, mobile carrier) without solving CAPTCHAs.
+        $this->captcha->verify($request);
         if (!$this->limiter->attempt('newsletter-signup:' . RateLimiter::network($request->clientIp()), self::SIGNUPS_PER_NETWORK, 3600)) {
             $this->flash($request, 'error', 'Too many sign-ups from your network. Please try again later.');
 
             return $this->redirect('/newsletter');
         }
-        $this->captcha->verify($request);
         $this->newsletter->subscribe((string) $data['email'], $this->translator->locale(), $request->clientIp(), $this->consentText());
         // The same answer for every address: nobody learns whether an address is subscribed.
         $this->flash($request, 'success', 'Thank you! If the address can receive our newsletter, we have sent an e-mail with a confirmation link. Your subscription starts when you confirm it.');

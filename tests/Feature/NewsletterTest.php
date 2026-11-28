@@ -8,6 +8,9 @@ use DateTimeImmutable;
 use DateTimeZone;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Psr7\Response as Psr7Response;
+use Monolog\Handler\TestHandler;
+use Monolog\Logger;
+use Monolog\LogRecord;
 use Nebrix\Auth\Role;
 use Nebrix\Mail\Mailer;
 use Nebrix\Marketing\Newsletter;
@@ -18,13 +21,17 @@ use Nebrix\Settings\SettingsRepository;
 use Nebrix\Tests\FeatureTestCase;
 use Nebrix\Tests\Support\FakeHttp;
 use Nebrix\Tests\Support\MarketingTestHelpers;
+use Psr\Log\LoggerInterface;
 
 /**
  * Newsletter: double opt-in with hashed, expiring tokens and proof of
- * consent, identical answers for every address, rate limits and CAPTCHA,
- * unsubscribe links with RFC 8058 one-click headers, the customer account,
- * the subscriber administration and campaigns sent in throttled batches
- * through the job queue – never to unconfirmed addresses, never twice.
+ * consent, identical answers for every address, rate limits (per
+ * normalised address, recipient domain, in total and per network) and
+ * CAPTCHA, sign-up requests that leave the existing record untouched until
+ * they are confirmed, unsubscribe links with RFC 8058 one-click headers,
+ * the customer account, the subscriber administration and campaigns sent
+ * in throttled batches through the job queue – never to unconfirmed
+ * addresses, never twice.
  */
 final class NewsletterTest extends FeatureTestCase
 {
@@ -53,6 +60,27 @@ final class NewsletterTest extends FeatureTestCase
     private function mailCount(string $template): int
     {
         return (int) $this->db->fetchValue("SELECT COUNT(*) FROM nx_jobs WHERE type = ? AND JSON_UNQUOTE(JSON_EXTRACT(payload, '$.template')) = ?", [Mailer::JOB_TYPE, $template]);
+    }
+
+    /** Routes the application log to a test handler (before the newsletter service is built). */
+    private function captureLog(): TestHandler
+    {
+        $handler = new TestHandler();
+        $this->app->container()->set(LoggerInterface::class, static fn (): LoggerInterface => new Logger('test', [$handler]));
+
+        return $handler;
+    }
+
+    private static function warnings(TestHandler $log, string $text): int
+    {
+        return count(array_filter($log->getRecords(), static fn (LogRecord $record): bool => $record->level->getName() === 'WARNING' && str_contains($record->message, $text)));
+    }
+
+    private function confirmToken(): string
+    {
+        $link = $this->extractLink((string) $this->lastMail('newsletter_confirm')['html'], '/newsletter/confirm/');
+
+        return substr($link, strlen('/newsletter/confirm/'));
     }
 
     /**
@@ -137,6 +165,152 @@ final class NewsletterTest extends FeatureTestCase
         self::assertNotNull($this->db->fetchValue("SELECT id FROM nx_newsletter_subscribers WHERE email = 'kept@example.test'"));
     }
 
+    public function testSignUpRequestsLeaveTheRecordUntouchedUntilTheyAreConfirmed(): void
+    {
+        $id = $this->subscriber('gone@example.test', Newsletter::UNSUBSCRIBED, 'de');
+        $this->db->update('nx_newsletter_subscribers', ['consent_text' => 'Text agreed to on 1 December'], ['id' => $id]);
+        $before = $this->db->fetchOne('SELECT * FROM nx_newsletter_subscribers WHERE id = ?', [$id]);
+        $newsletter = $this->app->container()->get(Newsletter::class);
+        $campaigns = $this->app->container()->get(NewsletterCampaigns::class);
+
+        // Somebody requests the newsletter for the address that unsubscribed.
+        $this->clientIp = '192.0.2.77';
+        $this->post('/newsletter', ['email' => 'gone@example.test']);
+        $token = $this->confirmToken();
+        $row = $this->db->fetchOne('SELECT * FROM nx_newsletter_subscribers WHERE id = ?', [$id]);
+        foreach (['status', 'locale', 'source', 'consent_text', 'requested_at', 'requested_ip', 'confirmed_at', 'confirmed_ip', 'unsubscribed_at'] as $column) {
+            self::assertSame($before[$column], $row[$column], $column . ' stays as it was until the confirmation.');
+        }
+        self::assertSame(hash('sha256', $token), $row['confirm_token_hash']);
+        self::assertSame(['en', 'website', '2026-12-10 12:00:00', '192.0.2.0'], [$row['pending_locale'], $row['pending_source'], $row['pending_requested_at'], $row['pending_requested_ip']]);
+        self::assertStringContainsString('I would like to receive the newsletter', (string) $row['pending_consent_text']);
+        self::assertSame(0, $campaigns->audienceSize('all'), 'Still no recipient.');
+        self::assertSame([Newsletter::PENDING => 0, Newsletter::CONFIRMED => 0, Newsletter::UNSUBSCRIBED => 1], $newsletter->counts());
+
+        // Staff see the open request next to the record of the withdrawal.
+        $this->actingAs($this->staffWith(['newsletter.view']));
+        $list = $this->get('/admin/newsletter/subscribers')->body();
+        self::assertStringContainsString('New sign-up waiting for confirmation', $list);
+
+        // The owner confirms: the confirmed request becomes the proof, the earlier subscription stays in the audit log.
+        $this->cookies = [];
+        $this->clock()->freeze(new DateTimeImmutable('2026-12-10 13:00:00', new DateTimeZone('UTC')));
+        $this->clientIp = '2001:db8:abcd:12::99';
+        self::assertSame(200, $this->get('/newsletter/confirm/' . $token)->status());
+        self::assertSame(200, $this->post('/newsletter/confirm', ['token' => $token])->status());
+        $row = $this->db->fetchOne('SELECT * FROM nx_newsletter_subscribers WHERE id = ?', [$id]);
+        self::assertSame(Newsletter::CONFIRMED, $row['status']);
+        self::assertSame(['en', 'website', '2026-12-10 12:00:00', '192.0.2.0', '2026-12-10 13:00:00', '2001:db8:abcd::', null], [$row['locale'], $row['source'], $row['requested_at'], $row['requested_ip'], $row['confirmed_at'], $row['confirmed_ip'], $row['unsubscribed_at']]);
+        self::assertStringContainsString('I would like to receive the newsletter', (string) $row['consent_text']);
+        foreach (['confirm_token_hash', 'confirm_expires_at', 'pending_locale', 'pending_source', 'pending_consent_text', 'pending_requested_at', 'pending_requested_ip'] as $column) {
+            self::assertNull($row[$column], $column);
+        }
+        $details = json_decode((string) $this->db->fetchValue("SELECT details FROM nx_audit_log WHERE action = 'newsletter.confirmed' AND target_id = ?", [(string) $id]), true);
+        self::assertSame(['source' => 'website', 'previous_confirmed_at' => '2026-12-01 10:05:00', 'previous_unsubscribed_at' => '2026-12-05 10:00:00'], $details);
+        self::assertSame(1, $campaigns->audienceSize('all'));
+        self::assertSame(404, $this->post('/newsletter/confirm', ['token' => $token])->status(), 'Single use.');
+    }
+
+    public function testAPendingLinkStaysValidWhenTheAddressIsRequestedAgain(): void
+    {
+        $this->post('/newsletter', ['email' => 'ada@example.test']);
+        $token = $this->confirmToken();
+        $first = $this->db->fetchOne("SELECT * FROM nx_newsletter_subscribers WHERE email = 'ada@example.test'");
+
+        // Requested again (by anybody) while the link is valid: nothing changes, no further e-mail.
+        $this->clock()->freeze(new DateTimeImmutable('2026-12-11 12:00:00', new DateTimeZone('UTC')));
+        $this->clientIp = '192.0.2.99';
+        $this->post('/newsletter', ['email' => 'ada@example.test']);
+        self::assertSame(1, $this->mailCount('newsletter_confirm'));
+        self::assertSame($first, $this->db->fetchOne("SELECT * FROM nx_newsletter_subscribers WHERE email = 'ada@example.test'"));
+        self::assertSame(200, $this->post('/newsletter/confirm', ['token' => $token])->status(), 'The first link still works.');
+        self::assertSame('2026-12-10 12:00:00', $this->db->fetchValue("SELECT requested_at FROM nx_newsletter_subscribers WHERE email = 'ada@example.test'"));
+
+        // After the link expired a new request gets a new link; the first request stays the record until then.
+        $this->clock()->freeze(new DateTimeImmutable('2026-12-10 12:00:00', new DateTimeZone('UTC')));
+        $this->clientIp = '198.51.100.20';
+        $this->post('/newsletter', ['email' => 'bob@example.test']);
+        $old = $this->confirmToken();
+        $this->clock()->freeze(new DateTimeImmutable('2026-12-13 08:00:00', new DateTimeZone('UTC')));
+        $this->clientIp = '192.0.2.99';
+        $this->post('/newsletter', ['email' => 'bob@example.test']);
+        $new = $this->confirmToken();
+        self::assertNotSame($old, $new);
+        $row = $this->db->fetchOne("SELECT * FROM nx_newsletter_subscribers WHERE email = 'bob@example.test'");
+        self::assertSame(['2026-12-10 12:00:00', '198.51.100.0', '2026-12-13 08:00:00', '192.0.2.0'], [$row['requested_at'], $row['requested_ip'], $row['pending_requested_at'], $row['pending_requested_ip']]);
+        self::assertSame(404, $this->post('/newsletter/confirm', ['token' => $old])->status());
+        self::assertSame(200, $this->post('/newsletter/confirm', ['token' => $new])->status());
+        $row = $this->db->fetchOne("SELECT * FROM nx_newsletter_subscribers WHERE email = 'bob@example.test'");
+        self::assertSame(['2026-12-13 08:00:00', '192.0.2.0', Newsletter::CONFIRMED], [$row['requested_at'], $row['requested_ip'], $row['status']]);
+    }
+
+    public function testUnsubscribingEndsAnOpenNewSignUpRequest(): void
+    {
+        $id = $this->subscriber('reader@example.test');
+        $campaigns = $this->app->container()->get(NewsletterCampaigns::class);
+        $campaign = $campaigns->save(null, ['subject' => 'Hallo', 'body' => 'Text', 'audience' => 'all'], $this->createUser(Role::ADMIN)->id);
+        $campaigns->start($campaign, 1);
+        $campaigns->processBatch($campaign, 1);
+        $unsubscribe = $this->extractLink($this->decryptJob((int) $this->db->fetchValue("SELECT id FROM nx_jobs WHERE unique_key LIKE 'newsletter-mail:%'"))['html'], '/newsletter/unsubscribe/');
+        $this->post($unsubscribe, ['List-Unsubscribe' => 'One-Click'], false);
+        $withdrawn = $this->db->fetchValue('SELECT unsubscribed_at FROM nx_newsletter_subscribers WHERE id = ?', [$id]);
+        self::assertSame('2026-12-10 12:00:00', $withdrawn);
+
+        $this->clock()->freeze(new DateTimeImmutable('2026-12-10 14:00:00', new DateTimeZone('UTC')));
+        $this->post('/newsletter', ['email' => 'reader@example.test']);
+        $token = $this->confirmToken();
+        // The reader uses the unsubscribe link of the old newsletter again: the new request ends too.
+        self::assertSame('OK', $this->post($unsubscribe, ['List-Unsubscribe' => 'One-Click'], false)->body());
+        $row = $this->db->fetchOne('SELECT * FROM nx_newsletter_subscribers WHERE id = ?', [$id]);
+        self::assertSame([Newsletter::UNSUBSCRIBED, $withdrawn, null, null], [$row['status'], $row['unsubscribed_at'], $row['confirm_token_hash'], $row['pending_requested_at']]);
+        self::assertSame(404, $this->post('/newsletter/confirm', ['token' => $token])->status());
+        self::assertSame(1, (int) $this->db->fetchValue("SELECT COUNT(*) FROM nx_audit_log WHERE action = 'newsletter.unsubscribed'"), 'One withdrawal.');
+    }
+
+    public function testExpiredRequestsArePrunedButTheRecordOfAnEarlierSubscriptionIsKept(): void
+    {
+        $newsletter = $this->app->container()->get(Newsletter::class);
+        $this->post('/newsletter', ['email' => 'never@example.test']);
+        $gone = $this->subscriber('gone@example.test', Newsletter::UNSUBSCRIBED);
+        $this->clientIp = '192.0.2.5';
+        $this->post('/newsletter', ['email' => 'gone@example.test']);
+        $active = $this->subscriber('active@example.test');
+        // Rows an earlier version set back to "pending" on a new request (old confirmation and withdrawal kept).
+        $legacy = function (string $email, string $expires, string $token): int {
+            return $this->db->insert('nx_newsletter_subscribers', [
+                'email' => $email, 'locale' => 'en', 'status' => Newsletter::PENDING, 'source' => 'website', 'consent_text' => 'Request text',
+                'confirm_token_hash' => hash('sha256', $token), 'confirm_expires_at' => $expires, 'requested_at' => '2026-12-10 11:00:00', 'requested_ip' => '192.0.2.0',
+                'confirmed_at' => '2026-11-01 10:00:00', 'confirmed_ip' => '203.0.113.0', 'unsubscribed_at' => '2026-11-20 10:00:00',
+                'created_at' => '2026-11-01 10:00:00', 'updated_at' => '2026-12-10 11:00:00',
+            ]);
+        };
+        $expired = $legacy('legacy@example.test', '2026-12-12 11:00:00', str_repeat('cd', 32));
+        $valid = $legacy('legacy-valid@example.test', '2026-12-20 13:00:00', str_repeat('ab', 32));
+        $snapshot = static fn (array $row): array => array_intersect_key($row, array_flip(['status', 'locale', 'source', 'consent_text', 'requested_at', 'requested_ip', 'confirmed_at', 'confirmed_ip', 'unsubscribed_at']));
+        $goneBefore = $snapshot((array) $newsletter->find($gone));
+        $activeBefore = $newsletter->find($active);
+
+        $this->clock()->freeze(new DateTimeImmutable('2026-12-15 12:00:00', new DateTimeZone('UTC')));
+        self::assertSame(0, $newsletter->pruneUnconfirmed(), 'Kept a few days after the expiry.');
+
+        $this->clock()->freeze(new DateTimeImmutable('2026-12-20 12:00:01', new DateTimeZone('UTC')));
+        self::assertSame(3, $newsletter->pruneUnconfirmed(), 'One sign-up deleted, two requests removed.');
+        self::assertNull($this->db->fetchValue("SELECT id FROM nx_newsletter_subscribers WHERE email = 'never@example.test'"), 'Never confirmed: deleted.');
+        $row = (array) $newsletter->find($gone);
+        self::assertSame($goneBefore, $snapshot($row), 'The record of the earlier subscription is kept.');
+        self::assertSame([null, null, null], [$row['confirm_token_hash'], $row['confirm_expires_at'], $row['pending_requested_at']]);
+        $row = (array) $newsletter->find($expired);
+        self::assertSame([Newsletter::UNSUBSCRIBED, '2026-11-01 10:00:00', '2026-11-20 10:00:00', null], [$row['status'], $row['confirmed_at'], $row['unsubscribed_at'], $row['confirm_token_hash']]);
+        self::assertSame($activeBefore, $newsletter->find($active));
+        self::assertSame(Newsletter::PENDING, $newsletter->find($valid)['status'] ?? null, 'A valid link is left alone.');
+        self::assertSame(0, $newsletter->pruneUnconfirmed());
+
+        // Such a row can still be confirmed with its valid link (its request is in the main columns).
+        self::assertTrue($newsletter->confirm(str_repeat('ab', 32), '198.51.100.7'));
+        $row = (array) $newsletter->find($valid);
+        self::assertSame([Newsletter::CONFIRMED, '2026-12-10 11:00:00', 'Request text', '2026-12-20 12:00:01', null], [$row['status'], $row['requested_at'], $row['consent_text'], $row['confirmed_at'], $row['unsubscribed_at']]);
+    }
+
     public function testSignUpAnswersTheSameForEveryAddressAndIsLimited(): void
     {
         $this->subscriber('known@example.test');
@@ -152,12 +326,37 @@ final class NewsletterTest extends FeatureTestCase
         self::assertSame(1, $this->mailCount('newsletter_confirm'), 'Confirmed addresses get no e-mail.');
         self::assertSame(Newsletter::CONFIRMED, $this->db->fetchValue("SELECT status FROM nx_newsletter_subscribers WHERE email = 'known@example.test'"));
 
-        // At most three confirmation e-mails per address and day – same answer afterwards.
+        // While its link is valid an address gets no further e-mail.
+        $this->clientIp = '198.51.100.101';
+        $this->post('/newsletter', ['email' => 'unknown@example.test']);
+        self::assertSame(1, $this->mailCount('newsletter_confirm'));
+
+        // At most three confirmation e-mails per address and day (links of one hour that expired in between).
+        $this->settings->set('newsletter.confirm_hours', 1);
         foreach (range(1, 4) as $n) {
-            $this->clientIp = '198.51.100.' . (100 + $n);
-            $this->post('/newsletter', ['email' => 'unknown@example.test']);
+            if ($n > 1) {
+                $this->clock()->freeze($this->clock()->now()->modify('+61 minutes'));
+            }
+            $this->cookies = []; // a new visit (the session of the previous one timed out)
+            $this->clientIp = '198.51.100.' . (110 + $n);
+            $this->post('/newsletter', ['email' => 'often@example.test']);
         }
-        self::assertSame(3, $this->mailCount('newsletter_confirm'), 'The first sign-up of the address counts as well.');
+        self::assertSame(4, $this->mailCount('newsletter_confirm'), 'Three for often@, the fourth request gets none.');
+        self::assertStringContainsString($message, $this->get('/newsletter')->body(), 'Same answer when limited.');
+
+        // Sub-addresses and Gmail dot variants reach the same mailbox: they count as one address.
+        foreach (['victim+1@gmail.com', 'Vic.Tim+news@googlemail.com', 'v.i.c.t.i.m@gmail.com', 'victim+4@gmail.com', 'victim@gmail.com'] as $n => $variant) {
+            $this->clientIp = '198.51.100.' . (120 + $n);
+            $this->post('/newsletter', ['email' => $variant]);
+        }
+        self::assertSame(7, $this->mailCount('newsletter_confirm'), 'Three e-mails for all variants together.');
+        self::assertNull($this->db->fetchValue("SELECT id FROM nx_newsletter_subscribers WHERE email = 'victim+4@gmail.com'"));
+        self::assertNull($this->db->fetchValue("SELECT id FROM nx_newsletter_subscribers WHERE email = 'victim@gmail.com'"));
+        self::assertSame('vic.tim+news@googlemail.com', $this->db->fetchValue("SELECT email FROM nx_newsletter_subscribers WHERE email LIKE 'vic.tim%'"), 'The address itself is stored as entered.');
+        // The tag is dropped for every domain, dots only for Gmail.
+        self::assertSame('victim@gmail.com', Newsletter::rateLimitAddress('V.I.C.T.I.M+x@GoogleMail.com'));
+        self::assertSame('a.b@example.test', Newsletter::rateLimitAddress('a.b+tag+more@example.test'));
+        self::assertSame('+tag@example.test', Newsletter::rateLimitAddress('+tag@example.test'));
 
         // At most ten sign-ups per network and hour.
         $this->clientIp = '192.0.2.10';
@@ -195,8 +394,72 @@ final class NewsletterTest extends FeatureTestCase
         $this->post('/newsletter', ['email' => 'bot@example.test']);
         $this->post('/newsletter', ['email' => 'bot@example.test', 'cf-turnstile-response' => 'forged']);
         self::assertNull($this->db->fetchValue("SELECT id FROM nx_newsletter_subscribers WHERE email = 'bot@example.test'"));
+
+        // Requests without a solved CAPTCHA do not count against the network: nobody locks out a shared network.
+        foreach (range(1, 12) as $n) {
+            $this->post('/newsletter', ['email' => 'bot' . $n . '@example.test', 'cf-turnstile-response' => $n % 2 === 0 ? 'forged' : '']);
+        }
         $this->post('/newsletter', ['email' => 'human@example.test', 'cf-turnstile-response' => 'token-ok']);
+        self::assertStringNotContainsString('Too many sign-ups from your network', $this->get('/newsletter')->body());
         self::assertNotNull($this->db->fetchValue("SELECT id FROM nx_newsletter_subscribers WHERE email = 'human@example.test'"));
+        self::assertSame(0, (int) $this->db->fetchValue("SELECT COUNT(*) FROM nx_newsletter_subscribers WHERE email LIKE 'bot%'"));
+    }
+
+    public function testAdministrationWarnsWhenTheSignUpHasNoCaptcha(): void
+    {
+        $warning = 'no CAPTCHA is configured';
+        $this->actingAs($this->createUser(Role::ADMIN));
+        self::assertStringContainsString($warning, $this->get('/admin/newsletter')->body());
+        $settings = $this->get('/admin/settings/marketing')->body();
+        self::assertStringContainsString($warning, $settings);
+        self::assertStringContainsString('href="/admin/settings/general#settings-auth"', $settings);
+        $this->actingAs($this->staffWith(['newsletter.view']));
+        $page = $this->get('/admin/newsletter')->body();
+        self::assertStringContainsString($warning, $page);
+        self::assertStringNotContainsString('/admin/settings/general', $page, 'No link without the permission.');
+
+        $this->settings->set('auth.captcha_provider', 'hcaptcha');
+        $this->settings->set('auth.captcha_site_key', 'site-key');
+        $this->settings->set('auth.captcha_secret', 'secret');
+        self::assertStringNotContainsString($warning, $this->get('/admin/newsletter')->body());
+        $this->settings->set('auth.captcha_provider', 'none');
+        $this->settings->set('newsletter.enabled', false);
+        $this->actingAs($this->createUser(Role::ADMIN));
+        self::assertStringNotContainsString($warning, $this->get('/admin/newsletter')->body(), 'Only while the sign-up is on.');
+        self::assertStringNotContainsString($warning, $this->get('/admin/settings/marketing')->body());
+    }
+
+    public function testConfirmationMailsAreLimitedPerRecipientDomainAndInTotal(): void
+    {
+        $log = $this->captureLog();
+        $this->settings->set('newsletter.confirm_mails_per_domain', 3);
+        $this->settings->set('newsletter.confirm_mails_per_hour', 5);
+
+        // Many addresses of one domain (e.g. a catch-all mailbox): three per hour; reaching the limit is logged once.
+        foreach (range(1, 5) as $n) {
+            $this->clientIp = '192.0.2.' . $n;
+            $this->post('/newsletter', ['email' => 'box' . $n . '@victim.test']);
+        }
+        self::assertSame(3, $this->mailCount('newsletter_confirm'));
+        self::assertNull($this->db->fetchValue("SELECT id FROM nx_newsletter_subscribers WHERE email = 'box4@victim.test'"));
+        self::assertSame(1, self::warnings($log, 'confirmation e-mails to one domain reached'));
+        self::assertStringContainsString('Thank you! If the address can receive our newsletter', $this->get('/newsletter')->body(), 'Same answer.');
+
+        // Other domains are not affected – until the total per hour is reached (a warning, logged once).
+        foreach (['reader@other.test', 'reader@third.test', 'reader@fourth.test', 'reader@fifth.test'] as $n => $email) {
+            $this->clientIp = '203.0.113.' . (10 + $n);
+            $this->post('/newsletter', ['email' => $email]);
+        }
+        self::assertSame(5, $this->mailCount('newsletter_confirm'));
+        self::assertSame(1, self::warnings($log, 'Hourly limit of newsletter confirmation e-mails reached'));
+        self::assertNull($this->db->fetchValue("SELECT id FROM nx_newsletter_subscribers WHERE email = 'reader@fourth.test'"));
+
+        // The next hour: e-mails again – the stopped requests were not charged to their address.
+        $this->clock()->freeze($this->clock()->now()->modify('+61 minutes'));
+        $this->clientIp = '203.0.113.50';
+        $this->post('/newsletter', ['email' => 'reader@fourth.test']);
+        $this->post('/newsletter', ['email' => 'box4@victim.test']);
+        self::assertSame(7, $this->mailCount('newsletter_confirm'));
     }
 
     public function testCampaignsAreSentInThrottledBatchesOnlyToConfirmedAddressesAndNeverTwice(): void
