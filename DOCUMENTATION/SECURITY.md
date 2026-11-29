@@ -179,6 +179,21 @@ Report vulnerabilities privately to the repository owner. Do not open public iss
 ### Audit trail
 * `nx_audit_log` records security-relevant actions (staff logins, settings changes, role/permission changes, staff and customer management, credit adjustments, refunds, integration changes, service actions, credential views) with actor, target, IP and time. There is no code path to modify or delete entries.
 
+### Customer dashboard
+* Every new endpoint looks services up through `TeamService` (own or shared with
+  the needed permission; others 404) and invoices with `findForUser` (own only).
+* Mini graphs: `services.view`; labels: owner or `services.manage` (view-only
+  members 403); bulk service actions: `services.manage` + the owner's customer
+  group switch + the per-service action limit + the existing action runner;
+  bulk credit payment: own invoices only, regular credit gateway per invoice.
+* Rate limits: mini graphs 240/5 min, label changes 60/10 min, layout changes
+  60/10 min, service bulk requests 10/5 min per user; invoice bulk payment counts
+  against the existing `payment-start` limit.
+* Labels are normalized (control/format/bidi characters removed, lengths limited,
+  tag character whitelist, color palette whitelist) and escaped by Twig.
+* No inline scripts/styles: charts are server-rendered SVG attributes or SVG
+  paths built with DOM APIs; texts for JavaScript come from `data-*` attributes.
+
 ## Security review
 
 After implementation an independent review of the new code base was performed (read-only, all files). It reported no critical issues; one high, five medium and five low findings were verified and fixed with regression tests (see CHANGELOG.md, "Security"). Areas confirmed as correct included CSRF enforcement, parameterised SQL, output escaping/CSP, customer data scoping, redirect handling, webhook verification, payment binding, admin route permissions, upload handling and secret storage.
