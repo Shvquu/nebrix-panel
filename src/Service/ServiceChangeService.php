@@ -804,12 +804,7 @@ class ServiceChangeService
      */
     private function summary(array $configuration, string $locale, string $category): string
     {
-        $parts = [];
-        foreach (ProductConfigurator::summary($category, $configuration) as $part) {
-            $parts[] = $this->translator->translateTo($locale, $part['text'], $part['params']);
-        }
-
-        return implode(', ', $parts);
+        return ProductConfigurator::summaryText($this->translator, $locale, $category, $configuration);
     }
 
     /** The provisioner, if the service is managed automatically and supports package changes. */

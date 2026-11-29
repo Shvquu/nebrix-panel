@@ -432,19 +432,21 @@ final class WebsiteCatalog
 
     /**
      * Technical data of a product ("Configuration" on the cards): text to
-     * translate with its values.
+     * translate with its values; "count" selects the singular or plural
+     * form of texts with "|" (Translator::plural()).
      *
      * @param array<string, mixed> $config
-     * @return list<array{text: string, params: array<string, string>}>
+     * @return list<array{text: string, params: array<string, string>, count: int|null}>
      */
     private static function specs(string $category, array $config): array
     {
         $int = static fn (string $key): int => (int) ($config[$key] ?? 0);
         $gb = static fn (int $mb): string => $mb % 1024 === 0 ? (string) ($mb / 1024) : number_format($mb / 1024, 1, '.', '');
-        $spec = static fn (string $text, array $params = []): array => ['text' => $text, 'params' => array_map('strval', $params)];
+        $spec = static fn (string $text, array $params = [], ?int $count = null): array => ['text' => $text, 'params' => array_map('strval', $params), 'count' => $count];
+        $counted = static fn (string $text, int $n): array => $spec($text, ['n' => $n], $n);
         $specs = match ($category) {
             ProductCategory::VPS, ProductCategory::LXC => [
-                $spec(':n cores', ['n' => $int('cores')]),
+                $counted(':n core|:n cores', $int('cores')),
                 $spec(':n GB memory', ['n' => $gb($int('memory_mb'))]),
                 $spec(':n GB storage', ['n' => $int('disk_gb')]),
                 $int('rate_mbps') > 0 ? $spec(':n MB/s bandwidth', ['n' => $int('rate_mbps')]) : null,
@@ -452,12 +454,12 @@ final class WebsiteCatalog
             ProductCategory::MINECRAFT => [
                 $spec(':n GB memory', ['n' => $gb($int('memory_mb'))]),
                 $spec(':n GB storage', ['n' => $gb($int('disk_mb'))]),
-                $int('cpu_percent') > 0 ? ($int('cpu_percent') % 100 === 0 ? $spec(':n cores', ['n' => intdiv($int('cpu_percent'), 100)]) : $spec(':n % CPU', ['n' => $int('cpu_percent')])) : null,
-                $int('backups') > 0 ? $spec(':n backups', ['n' => $int('backups')]) : null,
-                $int('databases') > 0 ? $spec(':n databases', ['n' => $int('databases')]) : null,
-                $int('allocations') > 0 ? $spec(':n additional ports', ['n' => $int('allocations')]) : null,
+                $int('cpu_percent') > 0 ? ($int('cpu_percent') % 100 === 0 ? $counted(':n core|:n cores', intdiv($int('cpu_percent'), 100)) : $spec(':n % CPU', ['n' => $int('cpu_percent')])) : null,
+                $int('backups') > 0 ? $counted(':n backup|:n backups', $int('backups')) : null,
+                $int('databases') > 0 ? $counted(':n database|:n databases', $int('databases')) : null,
+                $int('allocations') > 0 ? $counted(':n additional port|:n additional ports', $int('allocations')) : null,
             ],
-            ProductCategory::TEAMSPEAK => [$spec(':n slots', ['n' => $int('slots')])],
+            ProductCategory::TEAMSPEAK => [$counted(':n slot|:n slots', $int('slots'))],
             ProductCategory::NEXTCLOUD => [$spec(':n GB storage', ['n' => $int('quota_gb')])],
             ProductCategory::DEDICATED => trim((string) ($config['hardware'] ?? '')) !== '' ? [$spec(':text', ['text' => trim((string) $config['hardware'])])] : [],
             default => [],

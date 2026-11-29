@@ -42,6 +42,10 @@ final class TwigExtension extends AbstractExtension
     {
         return [
             new TwigFilter('t', $this->translate(...)),
+            // ':n database|:n databases'|plural(count[, {other: …}]) – a null count translates the text as is.
+            new TwigFilter('plural', fn (string $message, int|float|string|null $count, array $replace = []): string => $count === null || $count === ''
+                ? $this->view->translator()->translate($message, $replace)
+                : $this->view->translator()->plural($message, is_string($count) ? (float) $count : $count, $replace)),
             new TwigFilter('money', $this->money(...)),
             new TwigFilter('percent', $this->percent(...)),
             new TwigFilter('dt', fn (?string $value): string => $this->formatDate($value, true)),

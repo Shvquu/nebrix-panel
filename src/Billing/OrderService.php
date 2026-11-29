@@ -690,11 +690,7 @@ class OrderService
                 $label = (string) ($options['hostname'] ?? $options['server_name'] ?? $options['domain'] ?? '');
                 $resources = '';
                 if ($line['configuration'] !== null) {
-                    $labels = [];
-                    foreach (ProductConfigurator::summary((string) $product['category'], $options) as $part) {
-                        $labels[] = $this->translator->translateTo($language, $part['text'], $part['params']);
-                    }
-                    $resources = ' · ' . implode(', ', $labels);
+                    $resources = ' · ' . ProductConfigurator::summaryText($this->translator, $language, (string) $product['category'], $options);
                 }
                 $promoBp = max($priced['promo_bp'], $priced['first_promo'] > 0 ? $priced['first_bp'] : 0);
                 $promoNote = $promoBp > 0 ? ' · ' . ($priced['sale'] !== null ? (string) $priced['sale']['name'] . ' ' : '') . $this->translator->translateTo($language, 'Promotion −:percent %', ['percent' => rtrim(rtrim(number_format($promoBp / 100, 2, '.', ''), '0'), '.')]) : '';

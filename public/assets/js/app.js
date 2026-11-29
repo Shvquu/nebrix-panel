@@ -100,6 +100,21 @@
     });
   });
 
+  // Range sliders: the filled part of the track follows the value (custom property set
+  // through the CSSOM, which the CSP allows; Firefox also uses ::-moz-range-progress).
+  document.querySelectorAll('input[type="range"]').forEach(function (range) {
+    var paint = function () {
+      var min = parseFloat(range.min) || 0;
+      var max = parseFloat(range.max);
+      var value = parseFloat(range.value);
+      if (isNaN(max)) { max = 100; }
+      if (isNaN(value)) { value = min; }
+      range.style.setProperty('--range-fill', (max > min ? (value - min) / (max - min) * 100 : 0) + '%');
+    };
+    range.addEventListener('input', paint);
+    paint();
+  });
+
   // Live value of a slider: <input type="range" data-output="#element-id" data-unit=" GB">
   document.querySelectorAll('input[type="range"][data-output]').forEach(function (range) {
     var target = document.querySelector(range.getAttribute('data-output'));

@@ -55,6 +55,21 @@
     });
   });
 
+  // Range sliders: the filled part of the track follows the value (WebKit has no progress
+  // pseudo-element; the custom property is set through the CSSOM, which the CSP allows).
+  var paintRange = function (range) {
+    var min = parseFloat(range.min) || 0;
+    var max = parseFloat(range.max);
+    var value = parseFloat(range.value);
+    if (isNaN(max)) { max = 100; }
+    if (isNaN(value)) { value = min; }
+    range.style.setProperty('--range-fill', (max > min ? (value - min) / (max - min) * 100 : 0) + '%');
+  };
+  document.querySelectorAll('input[type="range"]').forEach(function (range) {
+    range.addEventListener('input', function () { paintRange(range); });
+    paintRange(range);
+  });
+
   // Slider values
   document.querySelectorAll('input[type="range"][data-output]').forEach(function (range) {
     var target = document.querySelector(range.getAttribute('data-output'));
@@ -130,6 +145,7 @@
     var was = form.querySelector('[data-was]');
     var wasBox = form.querySelector('[data-was-box]');
     var cycle = form.querySelector('[data-cycle-select]');
+    var cycleAmount = form.querySelector('[data-cycle-amount]');
     var month = form.querySelector('[data-month]');
     var update = function () {
       var option = cycle ? cycle.options[cycle.selectedIndex] : null;
@@ -145,12 +161,26 @@
         extra += steps * (parseInt(range.getAttribute('data-step-price'), 10) || 0);
         var item = range.getAttribute('data-item') ? document.querySelector(range.getAttribute('data-item')) : null;
         if (item && item.getAttribute('data-template')) {
-          item.textContent = item.getAttribute('data-template').replace('{n}', range.value);
+          // Singular for exactly one (German and English), otherwise the plural form.
+          var template = range.value === '1' && item.getAttribute('data-template-one') ? item.getAttribute('data-template-one') : item.getAttribute('data-template');
+          item.textContent = template.replace('{n}', range.value);
         }
+        paintRange(range);
       });
       var list = scaleCycle(base + extra, num, den, cycleBp);
       var price = gross(list - firstDiscount(list, option ? num : ownMonths));
       output.textContent = money(price);
+      // Billing cycle: the options (or the single cycle) show the price of this configuration.
+      if (cycle) {
+        Array.prototype.forEach.call(cycle.options, function (choice) {
+          var label = choice.getAttribute('data-label');
+          if (!label) { return; }
+          var choiceNum = parseInt(choice.getAttribute('data-num'), 10) || 1;
+          var choiceList = scaleCycle(base + extra, choiceNum, parseInt(choice.getAttribute('data-den'), 10) || 1, parseInt(choice.getAttribute('data-bp'), 10) || 0);
+          choice.textContent = label + ' – ' + money(gross(choiceList - firstDiscount(choiceList, choiceNum)));
+        });
+      }
+      if (cycleAmount) { cycleAmount.textContent = money(price); }
       if (month && cycle) {
         month.textContent = num > 1 ? (cycle.getAttribute('data-month-template') || '{price}').replace('{price}', money(Math.floor((price * 2 + num) / (2 * num)))) : '';
       }

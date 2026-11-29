@@ -1,7 +1,9 @@
 {% import 'macros/icons.twig' as i %}
 {% set labels = {'cores': 'CPU cores', 'memory_gb': 'Memory', 'disk_gb': 'Storage', 'slots': 'Slots', 'cpu_cores': 'CPU cores', 'backups': 'Backups', 'databases': 'Databases', 'ports': 'Additional ports'} %}
 {% set units = {'cores': '', 'memory_gb': ' GB', 'disk_gb': ' GB', 'slots': '', 'cpu_cores': '', 'backups': '', 'databases': '', 'ports': ''} %}
-{% set items = {'cores': ':n cores', 'memory_gb': ':n GB memory', 'disk_gb': ':n GB storage', 'slots': ':n slots', 'cpu_cores': ':n cores', 'backups': ':n backups', 'databases': ':n databases', 'ports': ':n additional ports'} %}
+{# Texts with "|": singular|plural (Translator::plural); website.js picks the form for the chosen value. #}
+{% set items = {'cores': ':n core|:n cores', 'memory_gb': ':n GB memory', 'disk_gb': ':n GB storage', 'slots': ':n slot|:n slots', 'cpu_cores': ':n core|:n cores', 'backups': ':n backup|:n backups', 'databases': ':n database|:n databases', 'ports': ':n additional port|:n additional ports'} %}
+{% set cycle_names = {'monthly': 'Monthly', 'quarterly': 'Quarterly', 'semiannually': 'Every 6 months', 'annually': 'Annually', 'one_time': 'One-time'} %}
 <form class="site-config" method="get" action="/store/{{ p.slug }}" data-configurator data-base="{{ p.net }}" data-rate="{{ p.tax_rate_bp }}" data-promo="{{ p.promo ? p.promo.bp : 0 }}" data-promo-then="{{ p.promo ? p.promo.permanent_bp : 0 }}" data-cap-months="{{ p.first_period_cap_months }}" data-months="{{ p.cycle_months }}" data-reference="{{ p.promo ? p.promo.reference_net : p.net }}" data-currency="{{ p.currency }}" data-locale="{{ locale }}"{% if p.cycles|length > 1 %} data-cycle-scope{% endif %}>
     <div class="site-config-sliders">
         {% if p.description %}<p class="site-muted">{{ p.description }}</p>{% endif %}
@@ -25,7 +27,7 @@
         <div class="site-plan-head">
             {% if p.promo %}<div class="site-promo-label">{{ p.promo.name ? p.promo.name ~ ' · ' : '' }}{{ (p.promo.permanent ? 'For a short time, permanently' : 'For a short time, first billing period')|t }}</div>{% endif %}
             <div class="site-price{{ p.promo ? ' is-promo' : '' }}"><strong data-price>{{ p.price_gross|money(p.currency) }}</strong> <span data-cycle-unit>{{ include('website/_cycle.twig', {cycle: p.billing_cycle}) }}</span></div>
-            {% if p.cycles|length > 1 %}<div class="site-small site-muted" data-month></div>{% include 'website/_cycle_select.twig' with {p: p} %}{% endif %}
+            {% if p.cycles|length > 1 %}<div class="site-small site-muted" data-month></div>{% include 'website/_cycle_select.twig' with {p: p} %}{% else %}<div class="site-cycle site-cycle-single"><span class="site-small site-muted">{{ 'Billing cycle'|t }}</span><span class="site-cycle-text">{{ cycle_names[p.billing_cycle]|default(p.billing_cycle)|t }} – <span data-cycle-amount>{{ p.price_gross|money(p.currency) }}</span></span></div>{% endif %}
             {% if p.promo %}<div class="site-was" data-was-box>{{ 'instead of'|t }} <s data-was>{{ (p.promo.reference_gross ?? p.price_gross)|money(p.currency) }}</s> <span data-cycle-unit>{{ include('website/_cycle.twig', {cycle: p.billing_cycle}) }}</span></div>{% endif %}
             {% if p.promo and not p.promo.permanent %}<div class="site-small site-muted">{{ 'then'|t }} <span data-then>{{ p.promo.then_gross|money(p.currency) }}</span> <span data-cycle-unit>{{ include('website/_cycle.twig', {cycle: p.billing_cycle}) }}</span></div>{% endif %}
             {% if p.setup_gross > 0 %}<div class="site-small site-muted">+ {{ p.setup_gross|money(p.currency) }} {{ 'setup fee'|t }}</div>{% endif %}
@@ -39,7 +41,7 @@
         <div class="site-plan-body">
             <h4>{{ 'Configuration'|t }}</h4>
             <ul class="site-checks">
-                {% for name, range in p.configurator %}<li>{{ i.icon('check') }}<span id="cfg-{{ p.id }}-{{ name }}-item" data-template="{{ items[name]|t({n: '{n}'}) }}">{{ items[name]|t({n: range.min}) }}</span></li>{% endfor %}
+                {% for name, range in p.configurator %}<li>{{ i.icon('check') }}<span id="cfg-{{ p.id }}-{{ name }}-item" data-template="{{ items[name]|plural(2, {n: '{n}'}) }}" data-template-one="{{ items[name]|plural(1, {n: '{n}'}) }}">{{ items[name]|plural(range.min) }}</span></li>{% endfor %}
             </ul>
             {% for section in p.sections %}
                 {% if section.title %}<h4>{{ section.title }}</h4>{% endif %}

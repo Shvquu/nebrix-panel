@@ -286,28 +286,56 @@ final class ProductConfigurator
 
     /**
      * Short description of a choice (order item, upgrade invoice): texts to
-     * translate with their values, in display order.
+     * translate with their values, in display order. Texts with "|" have a
+     * singular and a plural form: translate them with Translator::plural()
+     * and "count" (summaryText() does both).
      *
      * @param array<string, mixed> $choice
-     * @return list<array{text: string, params: array<string, string>}>
+     * @return list<array{text: string, params: array<string, string>, count: int|null}>
      */
     public static function summary(string $category, array $choice): array
     {
-        $value = static fn (string $name): string => (string) (int) ($choice[$name] ?? 0);
+        $part = static function (string $text, string $name, bool $counted = true) use ($choice): array {
+            $n = (int) ($choice[$name] ?? 0);
+
+            return ['text' => $text, 'params' => ['n' => (string) $n], 'count' => $counted ? $n : null];
+        };
 
         return match ($category) {
-            ProductCategory::VPS, ProductCategory::LXC => [['text' => ':cores vCores, :memory GB RAM, :disk GB disk', 'params' => ['cores' => $value('cores'), 'memory' => $value('memory_gb'), 'disk' => $value('disk_gb')]]],
-            ProductCategory::TEAMSPEAK => [['text' => ':slots slots', 'params' => ['slots' => $value('slots')]]],
+            ProductCategory::VPS, ProductCategory::LXC => [
+                $part(':n vCore|:n vCores', 'cores'),
+                $part(':n GB RAM', 'memory_gb', false),
+                $part(':n GB disk', 'disk_gb', false),
+            ],
+            ProductCategory::TEAMSPEAK => [$part(':n slot|:n slots', 'slots')],
             ProductCategory::MINECRAFT => [
-                ['text' => ':n GB memory', 'params' => ['n' => $value('memory_gb')]],
-                ['text' => ':n cores', 'params' => ['n' => $value('cpu_cores')]],
-                ['text' => ':n GB storage', 'params' => ['n' => $value('disk_gb')]],
-                ['text' => ':n backups', 'params' => ['n' => $value('backups')]],
-                ['text' => ':n databases', 'params' => ['n' => $value('databases')]],
-                ['text' => ':n additional ports', 'params' => ['n' => $value('ports')]],
+                $part(':n GB memory', 'memory_gb', false),
+                $part(':n core|:n cores', 'cpu_cores'),
+                $part(':n GB storage', 'disk_gb', false),
+                $part(':n backup|:n backups', 'backups'),
+                $part(':n database|:n databases', 'databases'),
+                $part(':n additional port|:n additional ports', 'ports'),
             ],
             default => [],
         };
+    }
+
+    /**
+     * The summary of a choice as one text in a language ("8 GB memory,
+     * 2 cores, 1 database, …"), with the right singular or plural forms.
+     *
+     * @param array<string, mixed> $choice
+     */
+    public static function summaryText(\Nebrix\View\Translator $translator, string $locale, string $category, array $choice): string
+    {
+        $parts = [];
+        foreach (self::summary($category, $choice) as $part) {
+            $parts[] = $part['count'] !== null
+                ? $translator->pluralTo($locale, $part['text'], $part['count'], $part['params'])
+                : $translator->translateTo($locale, $part['text'], $part['params']);
+        }
+
+        return implode(', ', $parts);
     }
 
     /**

@@ -1,0 +1,101 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * German texts of the game catalog (games, game picker, game pages) and the
+ * singular/plural forms of resource texts. Keys with "|" hold the forms
+ * singular|plural (Translator::plural()); the translation has them in the
+ * same order.
+ */
+return [
+    // Singular | plural of resources (package cards, configurator, order items, upgrade invoices)
+    ':n core|:n cores' => ':n Kern|:n Kerne',
+    ':n vCore|:n vCores' => ':n vCore|:n vCores',
+    ':n backup|:n backups' => ':n Backup|:n Backups',
+    ':n database|:n databases' => ':n Datenbank|:n Datenbanken',
+    ':n additional port|:n additional ports' => ':n zusätzlicher Port|:n zusätzliche Ports',
+    ':n slot|:n slots' => ':n Slot|:n Slots',
+    ':n offer|:n offers' => ':n Angebot|:n Angebote',
+    'from :n core|from :n cores' => 'ab :n Kern|ab :n Kernen',
+    ':n GB RAM' => ':n GB RAM',
+    ':n GB disk' => ':n GB Speicher',
+    'Memory (GB)' => 'Arbeitsspeicher (GB)',
+
+    // Product category and form
+    'Game server' => 'Gameserver',
+    'Game servers' => 'Gameserver',
+    'Game' => 'Spiel',
+    'Games' => 'Spiele',
+    'Egg ID (empty = egg of the game)' => 'Egg-ID (leer = Egg des Spiels)',
+    'Required without a game. With a game, an egg entered here overrides the egg of the game.' => 'Ohne Spiel erforderlich. Mit Spiel ersetzt ein hier eingetragenes Egg das Egg des Spiels.',
+    'Docker image (empty = image of the game or egg default)' => 'Docker-Image (leer = Image des Spiels oder Standard des Eggs)',
+    'Values for egg variables, e.g. {"SERVER_JARFILE": "server.jar"}. They override the values of the game; missing variables use the egg defaults.' => 'Werte für Egg-Variablen, z. B. {"SERVER_JARFILE": "server.jar"}. Sie ersetzen die Werte des Spiels; fehlende Variablen erhalten die Standardwerte des Eggs.',
+    '– no game –' => '– kein Spiel –',
+    'The website and the store show the product on the page of this game. Its egg, Docker image and environment are used unless they are set below; the resources below must meet the minimum of the game.' => 'Website und Shop zeigen das Produkt auf der Seite dieses Spiels. Dessen Egg, Docker-Image und Umgebung werden verwendet, sofern sie unten nicht gesetzt sind; die Ressourcen unten müssen das Minimum des Spiels erfüllen.',
+    'No games yet.' => 'Noch keine Spiele.',
+    'Add a game' => 'Spiel anlegen',
+    'The selected game does not exist.' => 'Das gewählte Spiel existiert nicht.',
+    'Enter the egg ID or choose a game.' => 'Geben Sie die Egg-ID ein oder wählen Sie ein Spiel.',
+    'The game has no egg: enter the egg ID here or at the game.' => 'Das Spiel hat kein Egg: Tragen Sie die Egg-ID hier oder beim Spiel ein.',
+    'The memory is below the minimum of the game.' => 'Der Arbeitsspeicher liegt unter dem Minimum des Spiels.',
+    'The disk is below the minimum of the game.' => 'Der Speicherplatz liegt unter dem Minimum des Spiels.',
+    'The CPU limit is below the minimum of the game.' => 'Das CPU-Limit liegt unter dem Minimum des Spiels.',
+
+    // Administration: games
+    'New game' => 'Neues Spiel',
+    'Customers choose a game before they order a game server. Assign game server products to a game in the product form.' => 'Kunden wählen ein Spiel, bevor sie einen Gameserver bestellen. Gameserver-Produkte ordnen Sie im Produktformular einem Spiel zu.',
+    'No games yet. Without games, the game server page shows all game server products as before.' => 'Noch keine Spiele. Ohne Spiele zeigt die Gameserver-Seite alle Gameserver-Produkte wie bisher.',
+    'Services' => 'Dienste',
+    'These products are below the minimum resources of the game:' => 'Diese Produkte liegen unter den Mindestressourcen des Spiels:',
+    'Lowercase letters, numbers and dashes – the game page is reachable at /products/gameserver/<address>.' => 'Kleinbuchstaben, Ziffern und Bindestriche – die Seite des Spiels ist unter /products/gameserver/<Adresse> erreichbar.',
+    'Short description' => 'Kurzbeschreibung',
+    'Shown on the game card and below the name of the game.' => 'Wird auf der Spielkarte und unter dem Namen des Spiels angezeigt.',
+    'Description (Markdown)' => 'Beschreibung (Markdown)',
+    'Shown on the page of the game. Markdown: ## heading, **bold**, *italic*, - lists, [link text](https://…). HTML is shown as text.' => 'Wird auf der Seite des Spiels angezeigt. Markdown: ## Überschrift, **fett**, *kursiv*, - Listen, [Linktext](https://…). HTML wird als Text angezeigt.',
+    'Active (shown on the website and in the store)' => 'Aktiv (auf der Website und im Shop sichtbar)',
+    'Image' => 'Bild',
+    'Cover image (optional)' => 'Titelbild (optional)',
+    'PNG or JPEG, max. 2 MB and 4096×4096 pixels, ideally 16:9 (e.g. 640×360). Use only images you may publish – no logos of game publishers without permission.' => 'PNG oder JPEG, max. 2 MB und 4096×4096 Pixel, am besten 16:9 (z. B. 640×360). Verwenden Sie nur Bilder, die Sie veröffentlichen dürfen – keine Logos von Spieleherstellern ohne Erlaubnis.',
+    'Remove the image' => 'Bild entfernen',
+    'Resources for the configurator' => 'Ressourcen für den Konfigurator',
+    'Minimum memory (GB)' => 'Mindest-Arbeitsspeicher (GB)',
+    'Minimum disk (GB)' => 'Mindest-Speicherplatz (GB)',
+    'Minimum CPU cores' => 'Mindestanzahl CPU-Kerne',
+    'Products of the game must include at least this much; the configurator starts there.' => 'Produkte des Spiels müssen mindestens so viel enthalten; der Konfigurator beginnt dort.',
+    'Pterodactyl' => 'Pterodactyl',
+    'Used for every product of the game that does not set its own value (Products → Provisioning). Products without a game keep their own egg.' => 'Gilt für jedes Produkt des Spiels, das keinen eigenen Wert setzt (Produkte → Bereitstellung). Produkte ohne Spiel behalten ihr eigenes Egg.',
+    'Nest ID (Pterodactyl 1.x only)' => 'Nest-ID (nur Pterodactyl 1.x)',
+    'Pterodactyl 2.x has no nests – leave empty there.' => 'Pterodactyl 2.x hat keine Nests – dort leer lassen.',
+    'Egg ID' => 'Egg-ID',
+    'The integration page lists the eggs of the panel.' => 'Die Seite der Integration listet die Eggs des Panels auf.',
+    'Docker image (empty = egg default)' => 'Docker-Image (leer = Standard des Eggs)',
+    'Environment (JSON object)' => 'Umgebung (JSON-Objekt)',
+    'Default values of egg variables, e.g. {"VERSION": "latest"}. Values of the product override them; missing variables use the egg defaults.' => 'Standardwerte für Egg-Variablen, z. B. {"VERSION": "latest"}. Werte des Produkts ersetzen sie; fehlende Variablen erhalten die Standardwerte des Eggs.',
+    'Notes for the start' => 'Hinweise zum Start',
+    'Shown to customers on their game server, e.g. "The first start downloads the game files and takes a few minutes."' => 'Wird Kunden bei ihrem Gameserver angezeigt, z. B. „Der erste Start lädt die Spieldateien herunter und dauert einige Minuten.“',
+    'Products of this game' => 'Produkte dieses Spiels',
+    'No products yet. Choose the game in the form of a game server product.' => 'Noch keine Produkte. Wählen Sie das Spiel im Formular eines Gameserver-Produkts.',
+    'Delete this game?' => 'Dieses Spiel löschen?',
+    'Delete game' => 'Spiel löschen',
+    'Products or services use this game, so it cannot be deleted. Deactivate it to hide it.' => 'Produkte oder Dienste verwenden dieses Spiel, daher kann es nicht gelöscht werden. Deaktivieren Sie es, um es auszublenden.',
+    'Game saved.' => 'Spiel gespeichert.',
+    'Game deleted.' => 'Spiel gelöscht.',
+    'Some products of this game are below its minimum resources. They are listed on this page.' => 'Einige Produkte dieses Spiels liegen unter seinen Mindestressourcen. Sie sind auf dieser Seite aufgeführt.',
+    'Products or services use this game. Deactivate it instead.' => 'Produkte oder Dienste verwenden dieses Spiel. Deaktivieren Sie es stattdessen.',
+    'Another game already uses this address.' => 'Ein anderes Spiel verwendet diese Adresse bereits.',
+    'Enter a JSON object, e.g. {"VERSION": "latest"}.' => 'Geben Sie ein JSON-Objekt ein, z. B. {"VERSION": "latest"}.',
+
+    // Website and store
+    'Choose your game' => 'Wählen Sie Ihr Spiel',
+    'Every game has its own packages and configurator. Choose a game to see its offers.' => 'Jedes Spiel hat eigene Pakete und einen eigenen Konfigurator. Wählen Sie ein Spiel, um seine Angebote zu sehen.',
+    'More game servers' => 'Weitere Gameserver',
+    'All games' => 'Alle Spiele',
+    ':game server' => ':game-Server',
+    'Configure your :game server' => 'Stellen Sie Ihren :game-Server zusammen',
+    'Minimum resources' => 'Mindestressourcen',
+    'from :n GB memory' => 'ab :n GB Arbeitsspeicher',
+    'from :n GB storage' => 'ab :n GB Speicher',
+    'Choose your game – every game has its own packages and configurator.' => 'Wählen Sie Ihr Spiel – jedes Spiel hat eigene Pakete und einen eigenen Konfigurator.',
+    'There are no packages for this game at the moment. Please check back later.' => 'Für dieses Spiel sind derzeit keine Pakete verfügbar. Bitte schauen Sie später wieder vorbei.',
+];
