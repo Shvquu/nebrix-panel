@@ -11,6 +11,7 @@
 {% block head_extra %}
     <script src="{{ asset('js/shell/palette.js') }}" defer></script>
     <script src="{{ asset('js/shell/navigation.js') }}" defer></script>
+    <script src="{{ asset('js/shell/notifications.js') }}" defer></script>
 {% endblock %}
 
 {% block body %}
@@ -95,8 +96,9 @@
             {% endif %}
             <div class="topbar-actions">
                 {% if not can('customers.view') %}<button class="p-icon-btn" type="button" data-palette-open aria-label="{{ 'Search (Ctrl+K)'|t }}" title="{{ 'Search (Ctrl+K)'|t }}">{{ i.icon('search') }}</button>{% endif %}
-                <a class="p-icon-btn" href="/status" target="_blank" rel="noopener" aria-label="{{ 'Status page'|t }}" title="{{ 'Status page'|t }}">{{ i.icon('pulse') }}</a>
-                <a class="p-icon-btn" href="/dashboard" aria-label="{{ 'Customer area'|t }}" title="{{ 'Customer area'|t }}">{{ i.icon('home') }}</a>
+                <a class="p-icon-btn" data-topbar-optional href="/status" target="_blank" rel="noopener" aria-label="{{ 'Status page'|t }}" title="{{ 'Status page'|t }}">{{ i.icon('pulse') }}</a>
+                <a class="p-icon-btn" data-topbar-optional href="/dashboard" aria-label="{{ 'Customer area'|t }}" title="{{ 'Customer area'|t }}">{{ i.icon('home') }}</a>
+                {% if auth_user %}{% include 'partials/shell/bell.twig' with {base: '/admin/notifications', audience: 'staff'} only %}{% endif %}
                 <button class="p-icon-btn" type="button" data-theme-toggle aria-label="{{ 'Toggle dark mode'|t }}">{{ i.icon('theme') }}</button>
                 {% if auth_user %}
                 <a class="p-avatar-link" href="/account/security" title="{{ auth_user.displayName }}"><span class="p-avatar">{{ auth_user.displayName|first|upper }}</span><span class="p-avatar-name">{{ auth_user.displayName }}<span class="p-avatar-role">{{ auth_user.roleName }}</span></span></a>

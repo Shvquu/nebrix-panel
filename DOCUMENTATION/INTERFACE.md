@@ -65,3 +65,40 @@ Flash messages of the customer and admin areas are rendered by the server as toa
 Without JavaScript the toasts are still shown; success and info messages hide themselves after 8 seconds (CSS), errors stay. The sign-in pages keep the classic message box above the form.
 
 Other scripts can show a toast with `window.NebrixToast.show(type, text)` (`success`, `info`, `warning`, `error`; the text is set with `textContent`).
+
+## Notification center (bell)
+
+Both top bars have a bell with the number of unread entries (badge, "99+" above 99). Clicking it opens a dropdown with the eight latest entries (skeleton placeholders while they load); **Mark all as read** and **Show all notifications** lead on. Escape or a click outside closes it and returns the focus to the bell. Opening an entry marks it as read (`POST` with the CSRF token, `keepalive`) and follows its link. When the user returns to the tab, the badge is refreshed (at most once a minute). Without JavaScript the bell is a link to the list page.
+
+The list pages `/notifications` (customer area) and `/admin/notifications` (administration) show all entries with pagination (30 per page); opening an entry is a form button (`POST …/{id}/open` marks it as read and redirects to its link), each unread entry has **Mark as read**. The menu entry **Notifications** of the customer area now opens the notification center; its page links to the e-mail settings (`/account/notifications`), which are also a command in the palette.
+
+### What creates entries
+
+| Area | Event | Source |
+|---|---|---|
+| Customer | Invoice created, payment received, service ready, service suspended, ticket reply, ticket closed, maintenance announced, incident, order under review | the e-mail of the event: `NotificationRouter::route()` calls `InAppNotifications::fromMail()` for every queued e-mail of these templates |
+| Customer | Team invitation accepted (to the account owner) | scheduler task `notifications.in_app` |
+| Staff | Ticket assigned to me | the `ticket_assigned` e-mail (staff accounts only) |
+| Staff | New ticket (`tickets.view`), order held for the fraud review (`orders.view`), add-on waiting for manual setup (`services.view`) | scheduler task `notifications.in_app`, to every active staff member with `admin.access` and the permission (super administrators always) |
+
+The in-app entry is created **even if the customer switched the e-mail off** in the notification settings – the settings decide about e-mails and Discord messages only. Maintenance and incident entries are created when staff send the status e-mails to the affected customers (option on the status page), not for every status update.
+
+Each recipient gets an event once: the e-mail's idempotency key, or a natural key (invoice number, order number, service link), or the record ID of the collected event is stored as a SHA-256 dedupe key (`UNIQUE (user_id, dedupe_key)`). The collector reads new tickets by ID and the other events by time (with a five-minute overlap) since its last run, using cursors in `nx_notification_cursors`; its first run only records the starting point, so no backlog is created. A failure to create an entry is logged and never breaks the action that caused it.
+
+### Storage, language, retention
+
+`nx_user_notifications` stores per recipient: `audience` (`customer` = customer area, `staff` = administration), `type`, `title_key` (the English source text, e.g. `New invoice :number`) and `params` (JSON placeholders), `link` (same-origin path only – links of e-mails to other hosts are dropped), `read_at`, `created_at`. The text is translated when it is shown, in the reader's current language; the German texts are in `resources/lang/de/shell.php`.
+
+The scheduler task `notifications.in_app_prune` (daily) deletes entries older than **Settings → System → Interface → Keep in-app notifications for (days)** (`shell.notification_days`, default 90, 7–730).
+
+### Endpoints
+
+| Method | Path (customer / admin) | Purpose |
+|---|---|---|
+| GET | `/notifications`, `/admin/notifications` | list page |
+| GET | `/notifications/feed`, `/admin/notifications/feed` | JSON `{unread, items: [{id, title, icon, href, read, time}]}` (plain text) |
+| POST | `…/{id}/read` | mark as read (JSON with `Accept: application/json`, otherwise redirect) |
+| POST | `…/{id}/open` | mark as read and redirect to the link |
+| POST | `…/read-all` | mark all as read |
+
+Customer routes need a signed-in, verified user; admin routes `admin.access`. Every query is scoped to the signed-in user **and** the area (`WHERE id = ? AND user_id = ? AND audience = ?`): IDs of other users or of the other area give 404. POST requests need the CSRF token (form field or `X-CSRF-Token` header).

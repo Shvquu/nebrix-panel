@@ -6,6 +6,7 @@
 {% block head_extra %}
     <script src="{{ asset('js/shell/palette.js') }}" defer></script>
     <script src="{{ asset('js/shell/navigation.js') }}" defer></script>
+    <script src="{{ asset('js/shell/notifications.js') }}" defer></script>
 {% endblock %}
 
 {% block body %}
@@ -26,7 +27,7 @@
             <a href="/account/profile" class="{{ active('/account/profile') }}"><span class="p-nav-icon">{{ i.icon('user') }}</span>{{ 'Settings'|t }}</a>
             <a href="/account/security" class="{{ active('/account/security') }}"><span class="p-nav-icon">{{ i.icon('shield') }}</span>{{ 'Security'|t }}</a>
             <a href="/account/team" class="{{ active('/account/team') }}"><span class="p-nav-icon">{{ i.icon('user') }}</span>{{ 'Team'|t }}</a>
-            <a href="/account/notifications" class="{{ active('/account/notifications') }}"><span class="p-nav-icon">{{ i.icon('bell') }}</span>{{ 'Notifications'|t }}</a>
+            <a href="/notifications" class="{{ active('/notifications') ?: active('/account/notifications') }}"><span class="p-nav-icon">{{ i.icon('bell') }}</span>{{ 'Notifications'|t }}</a>
             <a href="/account/ssh-keys" class="{{ active('/account/ssh-keys') }}"><span class="p-nav-icon">{{ i.icon('key') }}</span>{{ 'SSH keys'|t }}</a>
             {% if setting('newsletter.enabled') or setting('reviews.enabled') %}<a href="/account/communication" class="{{ active('/account/communication') }}"><span class="p-nav-icon">{{ i.icon('mail') }}</span>{{ 'E-mail preferences'|t }}</a>{% endif %}
             <a href="/invoices#top-up" class=""><span class="p-nav-icon">{{ i.icon('wallet') }}</span>{{ 'Top up credit'|t }}</a>
@@ -66,6 +67,7 @@
             </form>
             <div class="topbar-actions">
                 {% if auth_user %}<a class="p-icon-btn" href="/cart" aria-label="{{ 'Cart'|t }}" title="{{ 'Cart'|t }}">{{ i.icon('cart') }}</a>{% endif %}
+                {% if auth_user %}{% include 'partials/shell/bell.twig' with {base: '/notifications', audience: 'customer'} only %}{% endif %}
                 <button class="p-icon-btn" type="button" data-theme-toggle aria-label="{{ 'Toggle dark mode'|t }}">{{ i.icon('theme') }}</button>
                 {% if auth_user %}
                 <a class="p-avatar-link" href="/account/profile" title="{{ auth_user.displayName }}"><span class="p-avatar">{{ auth_user.displayName|first|upper }}</span><span class="p-avatar-name">{{ auth_user.displayName }}</span></a>
@@ -88,6 +90,7 @@
     {label: 'Pay open invoices'|t, href: '/invoices', keywords: 'pay invoice bill'|t, icon: 'invoice'},
     {label: 'Order a new service'|t, href: '/store', keywords: 'order buy shop product'|t, icon: 'cart'},
     {label: 'Change password'|t, href: '/account/security', keywords: 'password security two-factor'|t, icon: 'key'},
+    {label: 'E-mail notification settings'|t, href: '/account/notifications', keywords: 'notifications e-mail discord settings'|t, icon: 'mail'},
     {label: 'Toggle dark mode'|t, run: 'theme', keywords: 'theme dark light'|t, icon: 'theme'}
 ]) %}
 {% include 'partials/shell/palette.twig' with {

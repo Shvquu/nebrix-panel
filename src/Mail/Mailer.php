@@ -52,7 +52,7 @@ class Mailer
     public function queue(string $toEmail, ?string $toName, string $template, array $variables = [], ?string $locale = null, array $attachments = [], ?int $invoiceDocuments = null, array $headers = [], array $html = [], ?string $uniqueKey = null): void
     {
         // Customers can switch off some notifications (Account → Notifications); mandatory e-mails are always sent.
-        if ($this->notifications !== null && !$this->notifications->route($toEmail, $template, $variables)) {
+        if ($this->notifications !== null && !$this->notifications->route($toEmail, $template, $variables, $uniqueKey)) {
             $this->logger->info('E-mail not sent (switched off by the recipient)', ['template' => $template]);
 
             return;

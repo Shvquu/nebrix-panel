@@ -70,6 +70,7 @@ class Scheduler
         private readonly \Nebrix\Service\Addon\AddonService $addons,
         private readonly \Nebrix\Billing\Cart\CartService $carts,
         private readonly \Nebrix\Finance\FinanceTasks $finance,
+        private readonly \Nebrix\Shell\ShellTasks $shell,
     ) {
     }
 
@@ -133,6 +134,8 @@ class Scheduler
             }],
             'carts.prune' => [1440, fn (): string => sprintf('%d abandoned cart(s) removed', $this->carts->prune())],
             ...$this->finance->tasks(),
+            // In-app notifications (bell): events without e-mail, retention.
+            ...$this->shell->tasks(),
             'maintenance.cleanup' => [1440, $this->cleanup(...)],
         ];
     }

@@ -38,15 +38,20 @@ class NotificationRouter
         private readonly SettingsRepository $settings,
         private readonly JobQueue $jobs,
         private readonly Translator $translator,
+        private readonly ?\Nebrix\Shell\InAppNotifications $inApp = null,
     ) {
     }
 
     /**
      * @param array<string, scalar|null> $variables the e-mail's template variables
+     * @param string|null $uniqueKey the e-mail's idempotency key (one in-app entry per key)
      * @return bool whether the e-mail should be sent
      */
-    public function route(string $toEmail, string $template, array $variables): bool
+    public function route(string $toEmail, string $template, array $variables, ?string $uniqueKey = null): bool
     {
+        // The bell in the customer/admin area gets the event even when the e-mail is switched off.
+        $this->inApp?->fromMail($toEmail, $template, $variables, $uniqueKey);
+
         $event = NotificationPreferences::eventForTemplate($template);
         if ($event === null) {
             return true;
