@@ -22,19 +22,19 @@
 <div class="a-stats">
     <a class="p-card p-stat" href="{{ can('customers.view') ? '/admin/customers' : '#' }}">
         <span class="p-stat-icon">{{ ic.icon('users') }}</span>
-        <div class="p-stat-body"><div class="p-stat-label">{{ 'Customers'|t }}</div><div class="p-stat-value">{{ stats.customers_total }}</div><div class="p-stat-hint">{{ stats.customers_active }} {{ 'active'|t }} · {{ stats.customers_suspended }} {{ 'suspended'|t }} · {{ stats.customers_pending }} {{ 'pending'|t }}</div></div>
+        <div class="p-stat-body"><div class="p-stat-label">{{ 'Customers'|t }}</div><div class="p-stat-value" data-count-to="{{ stats.customers_total }}">{{ stats.customers_total }}</div><div class="p-stat-hint">{{ stats.customers_active }} {{ 'active'|t }} · {{ stats.customers_suspended }} {{ 'suspended'|t }} · {{ stats.customers_pending }} {{ 'pending'|t }}</div></div>
     </a>
     <a class="p-card p-stat" href="{{ can('orders.view') ? '/admin/orders' : '#' }}">
         <span class="p-stat-icon">{{ ic.icon('cart') }}</span>
-        <div class="p-stat-body"><div class="p-stat-label">{{ 'Orders'|t }}</div><div class="p-stat-value">{{ stats.orders_total }}</div><div class="p-stat-hint">{{ stats.orders_pending }} {{ 'awaiting payment'|t }}</div></div>
+        <div class="p-stat-body"><div class="p-stat-label">{{ 'Orders'|t }}</div><div class="p-stat-value" data-count-to="{{ stats.orders_total }}">{{ stats.orders_total }}</div><div class="p-stat-hint">{{ stats.orders_pending }} {{ 'awaiting payment'|t }}</div></div>
     </a>
     <a class="p-card p-stat" href="{{ can('invoices.view') ? '/admin/invoices' : '#' }}">
         <span class="p-stat-icon">{{ ic.icon('trend') }}</span>
-        <div class="p-stat-body"><div class="p-stat-label">{{ 'Revenue this month'|t }}</div><div class="p-stat-value">{{ stats.revenue_month|money(stats.currency) }}</div><div class="p-stat-hint">{{ 'Total'|t }}: {{ stats.revenue_total|money(stats.currency) }} · {{ stats.invoices_unpaid }} {{ 'unpaid invoices'|t }}</div></div>
+        <div class="p-stat-body"><div class="p-stat-label">{{ 'Revenue this month'|t }}</div><div class="p-stat-value" data-count-to="{{ stats.revenue_month / 100 }}" data-count-decimals="2">{{ stats.revenue_month|money(stats.currency) }}</div><div class="p-stat-hint">{{ 'Total'|t }}: {{ stats.revenue_total|money(stats.currency) }} · {{ stats.invoices_unpaid }} {{ 'unpaid invoices'|t }}</div></div>
     </a>
     <a class="p-card p-stat" href="{{ can('services.view') ? '/admin/services' : '#' }}">
         <span class="p-stat-icon">{{ ic.icon('services') }}</span>
-        <div class="p-stat-body"><div class="p-stat-label">{{ 'Active services'|t }}</div><div class="p-stat-value">{{ stats.services_active }}</div><div class="p-stat-hint">{{ stats.products_active }} {{ 'active products'|t }} · {{ stats.tickets_open }} {{ 'open tickets'|t }}</div></div>
+        <div class="p-stat-body"><div class="p-stat-label">{{ 'Active services'|t }}</div><div class="p-stat-value" data-count-to="{{ stats.services_active }}">{{ stats.services_active }}</div><div class="p-stat-hint">{{ stats.products_active }} {{ 'active products'|t }} · {{ stats.tickets_open }} {{ 'open tickets'|t }}</div></div>
     </a>
 </div>
 

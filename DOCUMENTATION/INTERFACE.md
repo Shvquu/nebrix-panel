@@ -108,3 +108,16 @@ Customer routes need a signed-in, verified user; admin routes `admin.access`. Ev
 On screens up to 768 px the customer area shows a bar at the bottom with **Dashboard**, **Services**, **Invoices**, **Support** (tickets; the help center when tickets are switched off, else the status page) and **Menu** (`partials/shell/bottom_nav.twig`). Each target is at least 64 px high and a fifth of the width; the bar sits above the safe area of devices with a home indicator (`env(safe-area-inset-bottom)`, the viewport meta tag has `viewport-fit=cover`). The current area is marked with `aria-current="page"`.
 
 **Menu** opens the existing side menu as a sheet from the bottom (`public/assets/js/shell/mobile.js`): the sheet is a modal dialog while open (the page behind is `inert`, the focus moves to the current menu entry and stays inside), Escape, the backdrop or **Menu** close it and return the focus. Without JavaScript **Menu** is an anchor to the side menu, which CSS shows with `:target` (the browser's back button closes it again). On these screens the top bar drops the menu button and the dark-mode toggle (dark mode stays in the command palette); the page content gets extra space at the bottom and toasts appear above the bar. The administration keeps its top bar and side menu; there, the status page and customer area icons are hidden below 600 px.
+
+## Micro-animations and reduced motion
+
+All motion uses `transform`, `opacity`, colours or shadows – never properties that move other content – and is switched off with `prefers-reduced-motion: reduce` (CSS media queries in `shell.css`, a `matchMedia` check in `motion.js`).
+
+| Element | Behaviour |
+|---|---|
+| Buttons, icon buttons, chips, tabs | colour/shadow transitions on hover; pressed state `scale(.96)` |
+| Cards that are links (`a.card`, `a.p-card`, `a.p-stat`) | lift by 2 px with a stronger shadow on hover, settle on press |
+| KPI values with `data-count-to` | count up from 0 when they come into view (750 ms, ease-out). The server renders the final value; the script only animates the number inside it (prefix/suffix such as "€" stay, `data-count-decimals` for decimals), keeps the width (`tabular-nums`, fixed minimum width) and gives screen readers the final value only. Values with child elements, unknown formats or 0 are left as they are. Used on the admin dashboard; other pages (e.g. the customer dashboard) can add `data-count-to="{{ value }}"` to their KPI elements. |
+| Status badges | the `status_class` filter adds `badge-live` for `active`, `running` and `online`: a dot in front of the text that pulses softly (static with reduced motion) |
+| `<details>` | opens and closes smoothly in browsers that support `::details-content` (others open instantly) |
+| Focus | buttons, icon buttons, chips, tabs and menu entries have a visible 2 px focus outline for keyboard users |

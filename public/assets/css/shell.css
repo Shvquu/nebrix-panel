@@ -193,3 +193,37 @@ button.nx-notice-title:hover { color: var(--brand-primary); text-decoration: und
   .portal:not(.admin-portal) .p-sidebar, .portal:not(.admin-portal) .p-sidebar.is-open { transition: none; }
   .nx-sheet-backdrop { animation: none; }
 }
+
+/* --------------------------------------------------------- micro-animations */
+/* Transforms and colours only (no layout shift); everything stops with reduced motion. */
+.btn:focus-visible, .p-icon-btn:focus-visible, .p-chip:focus-visible, .p-tab:focus-visible, .p-nav a:focus-visible, .nx-bell-item:focus-visible, .cp-item:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+[data-count-to] { font-variant-numeric: tabular-nums; }
+
+/* Status badges of running/active things get a small dot (pulsing when motion is allowed). */
+.badge-live::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: .35rem; border-radius: 50%; background: currentColor; vertical-align: .08em; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn, .p-icon-btn, .p-chip, .p-tab, .p-mini-btn, .nx-bottom-link .icon { transition: transform .12s ease, filter .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, color .15s ease; }
+  .btn:active:not([disabled]), .p-icon-btn:active, .p-chip:active, .p-tab:active, .p-mini-btn:active { transform: scale(.96); }
+  .nx-bottom-link:active .icon { transform: scale(.9); }
+
+  a.card, a.p-card, a.p-stat, .p-card[href] { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+  a.card:hover, a.p-card:hover, a.p-stat:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(15, 23, 42, .12); text-decoration: none; }
+  a.card:active, a.p-card:active, a.p-stat:active, .p-service:active { transform: translateY(0) scale(.99); }
+  .table tbody tr { transition: background-color .15s ease; }
+
+  .badge-live::before { animation: nx-pulse 2.2s ease-out infinite; }
+
+  /* Smooth details/accordions (browsers with ::details-content; others open instantly). */
+  details { interpolate-size: allow-keywords; }
+  details::details-content { height: 0; overflow: clip; transition: height .22s ease, content-visibility .22s allow-discrete; }
+  details[open]::details-content { height: auto; }
+  summary::marker { transition: color .15s ease; }
+}
+@keyframes nx-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 55%, transparent); }
+  70%, 100% { box-shadow: 0 0 0 6px color-mix(in srgb, currentColor 0%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .p-service, .p-service:hover { transition: none; transform: none; }
+}
