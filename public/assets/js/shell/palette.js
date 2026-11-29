@@ -73,23 +73,30 @@
     } catch (e) { return []; }
   }
 
+  // Staff palette: only menu pages and commands are remembered, never search results
+  // (they carry customer names, e-mails and other personal data).
+  var staffArea = endpoint.indexOf('/admin/') === 0;
+
   function remember(item) {
     if (!item.href || item.pick || item.run) { return; }
+    if (staffArea && !actions.concat(pages).some(function (i) { return i.href === item.href; })) { return; }
     try {
       var list = recent().filter(function (i) { return i.href !== item.href; });
-      list.unshift({ title: item.title, subtitle: item.subtitle || '', href: item.href, icon: item.icon || 'arrow-right' });
+      list.unshift({ title: item.title, subtitle: '', href: item.href, icon: item.icon || 'arrow-right' });
       window.localStorage.setItem(storageKey, JSON.stringify(list.slice(0, 6)));
     } catch (e) { /* storage unavailable: recent items are optional */ }
   }
 
-  // Recent items are per browser; they are removed when the user signs out.
+  // Recent items are per browser; they are removed when the user signs out, when the
+  // session is gone (401/403 from the search) and on the sign-in page (see app.js).
+  function forgetAll() {
+    try {
+      Object.keys(window.localStorage).forEach(function (key) { if (key.indexOf('nx.palette.') === 0) { window.localStorage.removeItem(key); } });
+    } catch (e) { /* ignore */ }
+  }
   document.addEventListener('submit', function (event) {
     var form = event.target;
-    if (form instanceof HTMLFormElement && /\/logout$/.test(form.getAttribute('action') || '')) {
-      try {
-        Object.keys(window.localStorage).forEach(function (key) { if (key.indexOf('nx.palette.') === 0) { window.localStorage.removeItem(key); } });
-      } catch (e) { /* ignore */ }
-    }
+    if (form instanceof HTMLFormElement && /\/logout$/.test(form.getAttribute('action') || '')) { forgetAll(); }
   });
 
   // ----------------------------------------------------------------- matching
@@ -276,6 +283,7 @@
         return response.json().then(function (data) { return { status: response.status, data: data }; });
       })
       .then(function (res) {
+        if (res.status === 401 || res.status === 403) { forgetAll(); }
         if (res.status === 429) { return current(key, function (slot) { slot.textContent = ''; slot.appendChild(message(t('limited'))); }); }
         if (res.status !== 200 || !res.data || !Array.isArray(res.data.groups)) { throw new Error('search failed'); }
         cache.set(key, res.data.groups);

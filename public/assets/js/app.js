@@ -129,3 +129,11 @@
     window.setTimeout(function () { alert.classList.add('hidden'); }, 6000);
   });
 })();
+
+// Sign-in page: remove the command palette history of earlier sessions (shared computers).
+(function () {
+  if (!document.querySelector('form[action="/login"]')) { return; }
+  try {
+    Object.keys(window.localStorage).forEach(function (key) { if (key.indexOf('nx.palette.') === 0) { window.localStorage.removeItem(key); } });
+  } catch (e) { /* storage unavailable */ }
+})();

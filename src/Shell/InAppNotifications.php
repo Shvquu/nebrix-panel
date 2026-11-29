@@ -77,6 +77,17 @@ class InAppNotifications
     /** Links of the e-mails, in order of preference. */
     private const LINK_VARIABLES = ['invoice_url', 'service_url', 'ticket_url', 'status_url'];
 
+    /**
+     * Staff entries stay visible only while the reader holds the permission the
+     * entry was created for (a removed permission hides older entries too).
+     */
+    public const STAFF_TYPE_PERMISSIONS = [
+        'staff_ticket' => \Nebrix\Authorization\Permission::TICKETS_VIEW,
+        'staff_ticket_assigned' => \Nebrix\Authorization\Permission::TICKETS_VIEW,
+        'staff_fraud_review' => \Nebrix\Authorization\Permission::ORDERS_VIEW,
+        'staff_addon_setup' => \Nebrix\Authorization\Permission::SERVICES_VIEW,
+    ];
+
     public function __construct(
         private readonly Connection $db,
         private readonly Clock $clock,
@@ -183,9 +194,11 @@ class InAppNotifications
 
     public function unreadCount(int $userId, string $audience): int
     {
+        [$where, $params] = $this->visibleTypes($userId, $audience);
+
         return (int) $this->db->fetchValue(
-            'SELECT COUNT(*) FROM `nx_user_notifications` WHERE `user_id` = ? AND `audience` = ? AND `read_at` IS NULL',
-            [$userId, $audience],
+            'SELECT COUNT(*) FROM `nx_user_notifications` WHERE `user_id` = ? AND `audience` = ? AND `read_at` IS NULL' . $where,
+            [$userId, $audience, ...$params],
         );
     }
 
@@ -206,9 +219,11 @@ class InAppNotifications
      */
     public function latest(int $userId, string $audience, int $limit = 8): array
     {
+        [$where, $params] = $this->visibleTypes($userId, $audience);
+
         return array_map($this->present(...), $this->db->fetchAll(
-            'SELECT * FROM `nx_user_notifications` WHERE `user_id` = ? AND `audience` = ? ORDER BY `id` DESC LIMIT ' . max(1, min(50, $limit)),
-            [$userId, $audience],
+            'SELECT * FROM `nx_user_notifications` WHERE `user_id` = ? AND `audience` = ?' . $where . ' ORDER BY `id` DESC LIMIT ' . max(1, min(50, $limit)),
+            [$userId, $audience, ...$params],
         ));
     }
 
@@ -217,12 +232,14 @@ class InAppNotifications
      */
     public function paginate(int $userId, string $audience, int $page, int $perPage = 30): array
     {
+        [$where, $params] = $this->visibleTypes($userId, $audience);
+
         return [
             'items' => array_map($this->present(...), $this->db->fetchAll(
-                'SELECT * FROM `nx_user_notifications` WHERE `user_id` = ? AND `audience` = ? ORDER BY `id` DESC LIMIT ? OFFSET ?',
-                [$userId, $audience, $perPage, max(0, ($page - 1) * $perPage)],
+                'SELECT * FROM `nx_user_notifications` WHERE `user_id` = ? AND `audience` = ?' . $where . ' ORDER BY `id` DESC LIMIT ? OFFSET ?',
+                [$userId, $audience, ...$params, $perPage, max(0, ($page - 1) * $perPage)],
             )),
-            'total' => (int) $this->db->fetchValue('SELECT COUNT(*) FROM `nx_user_notifications` WHERE `user_id` = ? AND `audience` = ?', [$userId, $audience]),
+            'total' => (int) $this->db->fetchValue('SELECT COUNT(*) FROM `nx_user_notifications` WHERE `user_id` = ? AND `audience` = ?' . $where, [$userId, $audience, ...$params]),
         ];
     }
 
@@ -233,7 +250,8 @@ class InAppNotifications
      */
     public function find(int $userId, string $audience, int $id): ?array
     {
-        $row = $this->db->fetchOne('SELECT * FROM `nx_user_notifications` WHERE `id` = ? AND `user_id` = ? AND `audience` = ?', [$id, $userId, $audience]);
+        [$where, $params] = $this->visibleTypes($userId, $audience);
+        $row = $this->db->fetchOne('SELECT * FROM `nx_user_notifications` WHERE `id` = ? AND `user_id` = ? AND `audience` = ?' . $where, [$id, $userId, $audience, ...$params]);
 
         return $row === null ? null : $this->present($row);
     }
@@ -258,6 +276,28 @@ class InAppNotifications
             'UPDATE `nx_user_notifications` SET `read_at` = ? WHERE `user_id` = ? AND `audience` = ? AND `read_at` IS NULL',
             [$this->clock->nowString(), $userId, $audience],
         )->rowCount();
+    }
+
+    /**
+     * SQL condition limiting staff entries to the types the reader may see now.
+     *
+     * @return array{0: string, 1: list<string>}
+     */
+    private function visibleTypes(int $userId, string $audience): array
+    {
+        if ($audience !== self::STAFF) {
+            return ['', []];
+        }
+        $role = $this->db->fetchOne('SELECT r.`id`, r.`slug` FROM `nx_users` u JOIN `nx_roles` r ON r.`id` = u.`role_id` WHERE u.`id` = ?', [$userId]);
+        $granted = $role === null ? [] : ($role['slug'] === 'super_admin'
+            ? array_values(self::STAFF_TYPE_PERMISSIONS)
+            : array_column($this->db->fetchAll('SELECT `permission` FROM `nx_role_permissions` WHERE `role_id` = ?', [(int) $role['id']]), 'permission'));
+        $hidden = array_keys(array_filter(self::STAFF_TYPE_PERMISSIONS, static fn (string $permission): bool => !in_array($permission, $granted, true)));
+        if ($hidden === []) {
+            return ['', []];
+        }
+
+        return [' AND `type` NOT IN (' . implode(',', array_fill(0, count($hidden), '?')) . ')', $hidden];
     }
 
     /** Scheduler: removes notifications older than the retention period; returns how many. */
