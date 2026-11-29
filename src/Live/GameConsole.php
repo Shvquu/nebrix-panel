@@ -199,6 +199,8 @@ class GameConsole
             clock: fn (): int => $this->clock->now()->getTimestamp(),
             recheckSeconds: self::RECHECK_SECONDS,
             maxLifetime: self::MAX_LIFETIME_SECONDS,
+            // Admin-only Wings events (installation log, error details) for staff only.
+            detailed: $mode === self::MODE_STAFF,
         );
     }
 

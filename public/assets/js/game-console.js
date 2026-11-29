@@ -131,7 +131,8 @@ if (root) {
           append(args[0] || '', 'daemon');
           break;
         case 'daemon error':
-          append(args[0] || '', 'error');
+          // Customers get no details (only staff sessions carry them).
+          append(args[0] || text('DaemonError'), 'error');
           break;
         case 'status':
           showServerState(args[0]);

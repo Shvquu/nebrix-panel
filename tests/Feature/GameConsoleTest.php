@@ -341,6 +341,31 @@ final class GameConsoleTest extends FeatureTestCase
         self::assertFalse($this->relay()->tick()['close']);
     }
 
+    /**
+     * Regression (security review): with the root-admin client key Wings
+     * sends admin-only events ("install output", detailed "daemon error"),
+     * which reached customers.
+     */
+    public function testAdminOnlyWingsEventsReachStaffSessionsOnly(): void
+    {
+        $install = ['event' => 'install output', 'args' => ['+ curl -H "Authorization: Bearer internal" https://repo.internal/install.sh']];
+        $error = ['event' => 'daemon error', 'args' => ['failed to pull image: unauthorized: /var/lib/pterodactyl/volumes/0f8c0a3e: permission denied']];
+
+        $this->actingAs($this->owner);
+        $customer = $this->relay();
+        self::assertSame([], $this->frames($this->upstream($customer, $install['event'], $install['args'])['client'], false), 'No installation log for customers.');
+        self::assertSame([['event' => 'daemon error', 'args' => []]], $this->frames($this->upstream($customer, $error['event'], $error['args'])['client'], false), 'The page shows a generic message.');
+        self::assertSame([['event' => 'install completed', 'args' => []]], $this->frames($this->upstream($customer, 'install completed')['client'], false));
+        self::assertSame([['event' => 'console output', 'args' => ['Done']]], $this->frames($this->upstream($customer, 'console output', ['Done'])['client'], false));
+        $page = $this->get('/services/' . $this->game . '/game-console')->body();
+        self::assertStringContainsString('data-text-daemon-error="The game server reported an error. If this persists, please contact our support."', $page);
+
+        $this->actingAs($this->createUser(Role::SUPPORT));
+        $staff = $this->relay('/admin/services/' . $this->game . '/game-console/session');
+        self::assertSame([$install], $this->frames($this->upstream($staff, $install['event'], $install['args'])['client'], false), 'Staff see the installation log …');
+        self::assertSame([$error], $this->frames($this->upstream($staff, $error['event'], $error['args'])['client'], false), '… and the error details.');
+    }
+
     /** Opens a session through the panel and builds the proxy's filter for it. */
     private function relay(?string $sessionUrl = null): PterodactylConsoleFilter
     {

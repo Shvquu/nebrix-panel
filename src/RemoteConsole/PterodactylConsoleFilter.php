@@ -20,7 +20,10 @@ use Closure;
  *   refused). Other messages are dropped.
  * - Wings → browser: only console/install output, status, stats and daemon
  *   messages pass, re-encoded as {"event", "args"} with string arguments.
- *   Status changes are reported to $onStatus.
+ *   Status changes are reported to $onStatus. With the root-admin client
+ *   key Wings also sends admin-only events: "install output" and the
+ *   details of "daemon error" reach staff sessions only ($detailed);
+ *   customers get no installation log and "daemon error" without details.
  * - Permissions are re-checked through $authorize while the relay runs:
  *   before every command and power signal, before every token refresh and
  *   at least every $recheckSeconds (also without traffic, see tick()).
@@ -61,6 +64,7 @@ final class PterodactylConsoleFilter implements RelayFilter
      * @param (Closure(): ?bool)|null $authorize current rights: null = no access any more, false = log only, true = commands (null = not re-checked)
      * @param (Closure(): int)|null $clock current Unix time (default: time())
      * @param int $maxLifetime seconds until the session ends (0 = unlimited)
+     * @param bool $detailed staff session: also "install output" and the details of "daemon error"
      */
     public function __construct(
         private string $token,
@@ -72,6 +76,7 @@ final class PterodactylConsoleFilter implements RelayFilter
         private readonly ?Closure $clock = null,
         private readonly int $recheckSeconds = 120,
         private readonly int $maxLifetime = 0,
+        private readonly bool $detailed = false,
     ) {
         $this->started = $this->now();
         $this->checkedAt = $this->started;
@@ -307,11 +312,20 @@ final class PterodactylConsoleFilter implements RelayFilter
             return ['', '', false];
         }
 
+        if ($event === 'install output' && !$this->detailed) {
+            // Admin-only (root-admin client key): installation logs may contain internals.
+            return ['', '', false];
+        }
+
         $args = [];
         foreach (is_array($message['args'] ?? null) ? array_values($message['args']) : [] as $arg) {
             if (is_scalar($arg)) {
                 $args[] = (string) $arg;
             }
+        }
+        if ($event === 'daemon error' && !$this->detailed) {
+            // Details (paths, Docker and node errors) are for staff; the page shows a generic message.
+            $args = [];
         }
         if ($event === 'status' && isset($args[0])) {
             ($this->onStatus)($args[0]);

@@ -21,3 +21,8 @@ server console and the Web Vitals beacon. Details in
 * Console sessions are bound to the user and the granted mode (customer/staff, log only/commands; `options.mode` in the encrypted session target). The console proxy re-checks the rights (`GameConsole::rights()`) before every command and power signal, before every Wings token refresh and at least every 2 minutes, also without traffic (`RelayFilter::tick()`, called by `WebSocketProxy` on every loop pass). Fails closed.
 * No migration, no setting. The 2-hour limit is `GameConsole::MAX_LIFETIME_SECONDS`; `CONSOLE_MAX_LIFETIME` (4 h) still applies to all consoles.
 * Tested against the fake Pterodactyl API and the fake Wings socket only.
+
+## Game server console: admin-only Wings events (LOW)
+
+* **User-visible:** customer consoles no longer show the installation log (`install output`) and show a generic message instead of the details of `daemon error` ("The game server reported an error. If this persists, please contact our support."). Staff consoles (admin service page) keep both.
+* Wings sends these events because the client API key belongs to a root administrator. No migration, no setting. Tested against the fake Wings socket only.
