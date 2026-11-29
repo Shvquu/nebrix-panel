@@ -33,7 +33,7 @@ The product category keeps its key `minecraft` (existing products, services, sal
 
 | Setting | Product without its own egg (or with the game's egg ID) | Product with its own, different egg |
 |---|---|---|
-| Egg (and nest for Pterodactyl 1.x) | the game's egg and nest (a nest set on the product wins) | the product's egg and nest |
+| Egg (and nest for Pterodactyl 1.x) | the game's egg and nest (a product naming the game's egg ID keeps its own nest if it sets one) | the product's egg and nest |
 | Docker image | product → game → egg default | product → egg default (never the game's image) |
 | Environment | egg defaults, overridden by the game's values, overridden by the product's values | egg defaults, overridden by the product's values (never the game's values) |
 
