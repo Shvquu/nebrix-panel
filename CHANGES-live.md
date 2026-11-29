@@ -74,3 +74,10 @@ Documentation: `DOCUMENTATION/LIVE_AND_GAMES.md`.
 * Game console: the command rate limit lives in the console proxy process (per process, reset on restart); token renewal is a synchronous API call inside the proxy loop; Wings attributes commands to the admin account of the client API key.
 * Status queries: A2S split answers and Minecraft Bedrock/legacy (pre-1.7) pings are not supported; games whose query port is not "game port + offset" cannot be queried.
 * Mod installer: required dependencies are not installed automatically; updates mean installing again (the record is replaced); Wings' handling of missing `plugins/`/`mods/` directories and of binary uploads through `files/write` was not verified on a real node.
+
+## Notes for merging
+
+* INTEGRATIONS.md → Pterodactyl: the client API key now also enables the server console (via `console:proxy`, panel host must reach Wings, no Wings `allowed_origins` change needed) and the mod installer; the console proxy serves VNC and game consoles.
+* GAMES.md → game fields: *Play now* (status query, query port offset) and *Mods & plugins* (installer, server software, Minecraft version).
+* Other areas can show live status by adding `data-live-service="<id>" data-live-field="status|power|tasks"` to their markup (e.g. service list cards); `live.js` is loaded on all signed-in pages and only starts when such elements exist.
+* Test results at the end of this round: full suite green on PHP 8.3 and 8.4 (750 tests, 9 skipped as before), PHPStan clean.
