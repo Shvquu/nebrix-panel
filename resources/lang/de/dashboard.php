@@ -98,6 +98,21 @@ return [
     'News' => 'Neuigkeiten',
     'Your dashboard has been saved.' => 'Ihr Dashboard wurde gespeichert.',
     'The default dashboard has been restored.' => 'Das Standard-Dashboard wurde wiederhergestellt.',
+
+    // ------------------------------------------------------- onboarding
+    'Getting started' => 'Erste Schritte',
+    'Hide checklist' => 'Checkliste ausblenden',
+    ':done of :total steps completed' => ':done von :total Schritten erledigt',
+    'Your service is ready' => 'Ihr Dienst ist bereit',
+    'We set up your service right after the payment. You will receive an e-mail when it is ready.' => 'Wir richten Ihren Dienst direkt nach der Zahlung ein. Sie erhalten eine E-Mail, sobald er bereit ist.',
+    'Add an SSH key' => 'SSH-Schlüssel hinzufügen',
+    'Sign in to your servers with a key instead of a password.' => 'Melden Sie sich mit einem Schlüssel statt mit einem Passwort an Ihren Servern an.',
+    'Protects your account with a code from an authenticator app.' => 'Schützt Ihr Konto mit einem Code aus einer Authenticator-App.',
+    'Save a payment method' => 'Zahlungsmethode hinterlegen',
+    'Renewals are paid automatically, so your services keep running.' => 'Verlängerungen werden automatisch bezahlt, damit Ihre Dienste weiterlaufen.',
+    'Choose your notifications' => 'Benachrichtigungen festlegen',
+    'Decide which messages you receive by e-mail or on Discord.' => 'Legen Sie fest, welche Nachrichten Sie per E-Mail oder auf Discord erhalten.',
+    'The checklist has been hidden.' => 'Die Checkliste wurde ausgeblendet.',
     'Show mini graphs (CPU and memory of the last hour) on service cards' => 'Mini-Graphen (CPU und Arbeitsspeicher der letzten Stunde) auf den Dienstkarten anzeigen',
     'Servers use the cached resource graph data of Proxmox. Game servers: the panel reads the live values from Pterodactyl at most every 3 minutes per server while customers view their services.' => 'Server verwenden die zwischengespeicherten Ressourcengraphen aus Proxmox. Gameserver: Das Panel liest die Live-Werte aus Pterodactyl höchstens alle 3 Minuten je Server, während Kunden ihre Dienste ansehen.',
 ];

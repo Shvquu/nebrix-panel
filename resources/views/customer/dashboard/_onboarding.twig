@@ -1,0 +1,23 @@
+{# Dashboard widget "Getting started": onboarding checklist after the first order (completion detected automatically). #}
+{% import 'macros/icons.twig' as i %}
+<div class="p-card dash-panel dash-onboarding">
+    <header class="dash-widget-head">
+        <h2 id="widget-onboarding-title">{{ i.icon('rocket') }} {{ 'Getting started'|t }}</h2>
+        <form method="post" action="/dashboard/onboarding/dismiss" class="inline">{{ csrf_field() }}<button type="submit" class="btn btn-sm btn-link">{{ 'Hide checklist'|t }}</button></form>
+    </header>
+    <div class="dash-progress-row">
+        <progress class="dash-progress" max="{{ onboarding.total }}" value="{{ onboarding.done }}" aria-labelledby="onboarding-progress"></progress>
+        <span class="small muted" id="onboarding-progress">{{ ':done of :total steps completed'|t({done: onboarding.done, total: onboarding.total}) }}</span>
+    </div>
+    <ol class="dash-steps">
+        {% for step in onboarding.steps %}
+        <li class="dash-step{{ step.done ? ' is-done' : '' }}">
+            <span class="dash-step-mark" aria-hidden="true">{% if step.done %}{{ i.icon('check') }}{% else %}{{ loop.index }}{% endif %}</span>
+            <div class="dash-step-body">
+                <a href="{{ step.url }}">{{ step.label|t }}</a>{% if step.done %} <span class="sr-only">({{ 'done'|t }})</span>{% endif %}
+                <div class="small muted">{{ step.help|t }}</div>
+            </div>
+        </li>
+        {% endfor %}
+    </ol>
+</div>

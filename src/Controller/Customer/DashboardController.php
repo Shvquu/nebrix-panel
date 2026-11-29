@@ -17,8 +17,9 @@ use Nebrix\Settings\SettingsRepository;
 
 /**
  * Customer portal start page: profile card and the widgets the customer
- * chose (services, open invoices, credit, key figures, tickets, news and
- * status, Discord), in the customer's order (DashboardLayout).
+ * chose (onboarding checklist, services, open invoices, credit, key
+ * figures, tickets, news and status, Discord), in the customer's order
+ * (DashboardLayout).
  */
 final class DashboardController extends Controller
 {
@@ -33,6 +34,7 @@ final class DashboardController extends Controller
         private readonly \Nebrix\Status\StatusService $status,
         private readonly DashboardWidgets $widgets,
         private readonly DashboardLayout $layout,
+        private readonly \Nebrix\Dashboard\Onboarding $onboarding,
     ) {
     }
 
@@ -81,6 +83,15 @@ final class DashboardController extends Controller
         }
         $this->layout->save($user->id, $order, $visible);
         $this->flash($request, 'success', 'Your dashboard has been saved.');
+
+        return $this->redirect('/dashboard');
+    }
+
+    /** Hides the onboarding checklist for good. */
+    public function dismissOnboarding(Request $request): Response
+    {
+        $this->onboarding->dismiss($this->user($request)->id);
+        $this->flash($request, 'success', 'The checklist has been hidden.');
 
         return $this->redirect('/dashboard');
     }

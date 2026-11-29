@@ -18,5 +18,6 @@ return static function (Router $r): void {
         // Order and visibility of the dashboard widgets (per user).
         $r->post('/dashboard/layout', [DashboardController::class, 'saveLayout']);
         $r->post('/dashboard/layout/reset', [DashboardController::class, 'resetLayout']);
+        $r->post('/dashboard/onboarding/dismiss', [DashboardController::class, 'dismissOnboarding']);
     });
 };

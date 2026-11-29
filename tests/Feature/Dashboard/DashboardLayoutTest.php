@@ -113,12 +113,12 @@ final class DashboardLayoutTest extends FeatureTestCase
         $layout = $this->app->container()->get(DashboardLayout::class);
 
         $ids = array_column($layout->forUser($user->id, array_keys(DashboardLayout::WIDGETS)), 'id');
-        self::assertSame(['news', 'community', 'services', 'invoices', 'credit', 'figures', 'tickets'], $ids, 'Missing widgets after the previous one of the default order.');
+        self::assertSame(['onboarding', 'news', 'community', 'services', 'invoices', 'credit', 'figures', 'tickets'], $ids, 'Missing widgets after the previous one of the default order.');
         self::assertSame(['b', 'a', 'c'], DashboardLayout::move(['a', 'b', 'c'], 'b', 'up'));
         self::assertSame(['a', 'b', 'c'], DashboardLayout::move(['a', 'b', 'c'], 'c', 'down'));
 
         $this->db->update('nx_dashboard_preferences', ['layout' => 'not json'], ['user_id' => $user->id]);
-        self::assertCount(7, $layout->forUser($user->id, array_keys(DashboardLayout::WIDGETS)), 'Broken data: default layout.');
+        self::assertCount(8, $layout->forUser($user->id, array_keys(DashboardLayout::WIDGETS)), 'Broken data: default layout.');
     }
 
     public function testProtection(): void

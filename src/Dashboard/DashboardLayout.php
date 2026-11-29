@@ -19,6 +19,7 @@ class DashboardLayout
 {
     /** Widget ID => label and width ("wide" spans both columns), in the default order. */
     public const WIDGETS = [
+        'onboarding' => ['label' => 'Getting started', 'size' => 'wide'],
         'services' => ['label' => 'Services overview', 'size' => 'wide'],
         'invoices' => ['label' => 'Open invoices', 'size' => 'half'],
         'credit' => ['label' => 'Credit balance', 'size' => 'half'],
@@ -77,9 +78,10 @@ class DashboardLayout
         );
     }
 
+    /** Back to the default layout (a dismissed onboarding checklist stays dismissed). */
     public function reset(int $userId): void
     {
-        $this->db->delete('nx_dashboard_preferences', ['user_id' => $userId]);
+        $this->db->run('UPDATE `nx_dashboard_preferences` SET `layout` = NULL, `updated_at` = ? WHERE `user_id` = ?', [$this->clock->nowString(), $userId]);
     }
 
     /**

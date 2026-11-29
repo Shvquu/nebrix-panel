@@ -184,3 +184,21 @@
   .dash-widgets { grid-template-columns: minmax(0, 1fr); }
   .dash-figures { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Onboarding checklist */
+.dash-onboarding { position: relative; overflow: hidden; }
+.dash-onboarding::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--p-grad, var(--brand-primary)); }
+.dash-progress-row { display: flex; align-items: center; gap: .8rem; margin-bottom: .9rem; flex-wrap: wrap; }
+.dash-progress { appearance: none; -webkit-appearance: none; flex: 1; min-width: 160px; max-width: 420px; height: 8px; border: 0; border-radius: 999px; background: var(--neutral-bg); overflow: hidden; }
+.dash-progress::-webkit-progress-bar { background: var(--neutral-bg); border-radius: 999px; }
+.dash-progress::-webkit-progress-value { background: var(--p-grad, var(--brand-primary)); border-radius: 999px; }
+.dash-progress::-moz-progress-bar { background: var(--brand-primary); border-radius: 999px; }
+.dash-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .6rem; }
+.dash-step { display: flex; gap: .7rem; align-items: flex-start; padding: .7rem .8rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.dash-step-mark { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; font-weight: 700; font-size: .85rem; background: var(--surface); border: 2px solid var(--border); color: var(--text-muted); }
+.dash-step-mark .icon { width: 16px; height: 16px; }
+.dash-step.is-done .dash-step-mark { background: var(--success-bg); border-color: var(--success); color: var(--success); }
+.dash-step.is-done .dash-step-body > a { color: var(--text-muted); text-decoration: line-through; }
+.dash-step-body { min-width: 0; }
+.dash-step-body > a { font-weight: 600; }
+.dash-step-body > a:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; border-radius: 4px; }

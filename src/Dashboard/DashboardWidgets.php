@@ -39,6 +39,7 @@ class DashboardWidgets
         private readonly BlogPosts $blog,
         private readonly SettingsRepository $settings,
         private readonly Connection $db,
+        private readonly Onboarding $onboarding,
     ) {
     }
 
@@ -52,6 +53,7 @@ class DashboardWidgets
         $available = [];
         foreach (array_keys(DashboardLayout::WIDGETS) as $id) {
             $offered = match ($id) {
+                'onboarding' => $this->onboarding->forUser($user) !== null,
                 'tickets' => $this->settings->bool('system.tickets_enabled'),
                 'community' => $this->discord->isEnabled() || $this->discord->inviteUrl() !== '' || $this->discord->link($user->id) !== null,
                 default => true,
@@ -86,6 +88,10 @@ class DashboardWidgets
                 static fn (Service $s): bool => !in_array($s->status, [Service::STATUS_TERMINATED, Service::STATUS_CANCELLED], true),
             ));
         };
+
+        if (in_array('onboarding', $visible, true)) {
+            $data['onboarding'] = $this->onboarding->forUser($user);
+        }
 
         if (in_array('services', $visible, true)) {
             // Services by portal group; order buttons for the categories that can be ordered.

@@ -19,6 +19,9 @@ Details: `DOCUMENTATION/DASHBOARD.md`.
   figures, tickets, news and system status, Discord) can be shown/hidden and
   reordered (drag and drop or up/down buttons, also without JavaScript); stored
   per user.
+* **Onboarding checklist** after the first order (service ready, SSH key for
+  servers, 2FA, saved payment method if offered, notification settings) with
+  progress bar, automatic completion and "Hide checklist".
 
 ## Migrations, tables, columns
 
@@ -26,6 +29,7 @@ Details: `DOCUMENTATION/DASHBOARD.md`.
   ON DELETE CASCADE, nickname, color, tags JSON, updated_by → `nx_users` SET NULL, timestamps)
 * `2026_11_30_000111_create_dashboard_preferences`: `nx_dashboard_preferences` (user_id PK →
   `nx_users` ON DELETE CASCADE, layout JSON, timestamps)
+* `2026_11_30_000112_add_onboarding_dismissal`: `nx_dashboard_preferences.onboarding_dismissed_at`
 * Game servers: new keys `address`, `address_at` in `nx_services.remote`;
   cache keys `dash-sparkline:<id>`, `dash-samples:<id>` in `nx_cache`
 
@@ -43,6 +47,7 @@ Details: `DOCUMENTATION/DASHBOARD.md`.
 * `GET /services/{id}/sparkline.json` (`config/routes/dashboard.php`; `auth`, `verified`)
 * `POST /services/{id}/labels`
 * `POST /dashboard/layout`, `POST /dashboard/layout/reset`
+* `POST /dashboard/onboarding/dismiss`
 * `GET /dashboard?customize=1` opens the layout panel
 * `GET /services` renders the new cards (query `q`, `tag`)
 

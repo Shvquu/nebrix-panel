@@ -123,6 +123,7 @@ customer's order (`Nebrix\Dashboard\DashboardLayout`, data in
 
 | Widget | Content | Offered when |
 |---|---|---|
+| `onboarding` – Getting started | onboarding checklist (below) | after the first order, until complete or dismissed |
 | `services` – Services overview | service cards by product group (tabs), order buttons for empty groups | always |
 | `invoices` – Open invoices | up to 5 unpaid invoices with "Pay now" | always |
 | `credit` – Credit balance | balance, whether renewals are paid from credit, the last 3 credit changes, top-up link | always |
@@ -147,3 +148,26 @@ customer's order (`Nebrix\Dashboard\DashboardLayout`, data in
 * Only the visible widgets load their data; every query is scoped to the signed-in
   user (team members see their own dashboard).
 * Rate limit: 60 layout changes per user and 10 minutes.
+
+## Onboarding checklist
+
+After the first order (an order or an own service exists) the dashboard shows
+"Getting started" (`Nebrix\Dashboard\Onboarding`) with a progress bar (`<progress>`)
+and these steps, each linking to the page where it is done. Completion is detected
+from the account on every page view:
+
+| Step | Shown | Done when |
+|---|---|---|
+| Your service is ready → `/services` | always | an own service is active |
+| Add an SSH key → `/account/ssh-keys` | the customer has a VPS/LXC server | an SSH key is stored |
+| Enable two-factor authentication → `/account/two-factor/setup` | always | 2FA is on |
+| Save a payment method → `/account/payment-methods` | saved payment methods are offered (Stripe enabled + `payments.stripe.saved_methods`) | an active saved method exists |
+| Choose your notifications → `/account/notifications` | always | the notification settings were saved once |
+
+* When every step is done the checklist disappears.
+* "Hide checklist" (`POST /dashboard/onboarding/dismiss`) hides it for good
+  (`nx_dashboard_preferences.onboarding_dismissed_at`); restoring the default
+  layout keeps it dismissed. Like every widget it can also be hidden or moved in the
+  customize panel.
+* Team members only see a checklist for their own account (after their own first
+  order).
