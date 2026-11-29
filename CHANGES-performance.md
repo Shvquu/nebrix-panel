@@ -4,6 +4,7 @@
 
 * Website pages (start page, product pages, game pages, domains, sitemap, landing pages, blog layout) are served from a validated catalog cache: 92 → 3 SQL statements and about 4× less server time per page. Prices, stock, promotions, sales and games are never stale (fingerprint per request, expiry at every promotion/sale boundary).
 * Responsive images: uploaded marketing images and game covers get AVIF/WebP variants (480/960/1600 px) on upload and by the scheduler; the website, the blog and the shop show them with `<picture>`/`srcset`, explicit width/height and lazy loading below the fold. Variants are served immutable for a year under content-hashed names.
+* Compression and caching: the Docker image compresses text responses with Brotli (gzip as fallback), caches versioned assets and branding uploads for a year as immutable, answers repeat views of public website pages by guests, sitemap, feed, brand stylesheet and public images with 304 (ETag). Signed-in users' pages stay `no-store`. CSRF tokens are masked per response (BREACH). Public images are cached for a year (random names).
 * Customer shop: 55 → 8 statements (running sales read once per page). Admin dashboard: 26 → 20 statements, revenue from a covering index. Admin service list: the total no longer joins every service.
 
 ## Migrations, tables, columns
@@ -28,6 +29,7 @@
 * `src/Database/Connection.php`: `listen()` for query counting (no effect unless a listener is set).
 * `src/Website/WebsiteCatalog.php`, `src/Repository/ProductRepository.php` (`priceHistories()`, `lowestInHistory()`), `src/Billing/Sales/SaleService.php` (`nextChange()`), `src/Billing/OrderService.php` (`previewing()`), `src/Controller/Customer/StoreController.php`, `src/Controller/Api/StoreController.php`, `src/Admin/DashboardStats.php`, `src/Repository/UserRepository.php` (`recentCustomers()`), `src/Service/ServiceRepository.php` (count of `paginate()`).
 
+* Caching/compression: `src/Http/HttpKernel.php` (one line: `PublicCache::apply()`), `src/Security/Csrf.php` (`masked()`, masked tokens accepted), `src/View/View.php` (`csrfToken()` masked), `src/Controller/Marketing/SeoController.php` and `src/Controller/GameImageController.php` (public images: `max-age=31536000, immutable`), `resources/views/layouts/base.twig` and `layouts/website.twig` (one include line each: `partials/performance_head.twig`), `.docker/Dockerfile` (`a2enmod brotli deflate filter`, `a2enconf performance`, Debian's deflate.conf emptied), new `.docker/apache/performance.conf`. Tests adjusted: `tests/Feature/AuthenticationTest.php` (masked token has 128 hex characters), `tests/Feature/BlogTest.php` (immutable image caching).
 * Images: `src/Marketing/MediaStore.php` (variants on upload, deleted with the image), `src/Game/GameImageStore.php` (logger), `src/View/View.php` (`withExtension()`), templates `website/_game_picker.twig`, `website/game.twig`, `website/_post_card.twig`, `website/blog/show.twig`, `customer/store/index.twig`, `admin/games/index.twig` (attributes only), `public/assets/css/games.css` (one rule), `src/Scheduler/Scheduler.php` (task), `.docker/Dockerfile` (GD with WebP/AVIF/JPEG/FreeType).
 * Tests of other areas adjusted to the `variants/` subdirectory of the image stores: `tests/Unit/Marketing/MarketingHelpersTest.php`, `tests/Support/MarketingTestHelpers.php`, `tests/Feature/GameCatalogTest.php`, `tests/Feature/MarketingSeoTest.php` (registers the new Twig extension in its own View).
 
@@ -36,6 +38,8 @@
 * The Redis driver of the cache (`RedisCacheStore`) is not covered by tests (no Redis in the test environment); the APCu driver is not tested (APCu is not installed for the CLI). The database driver is used by the tests.
 
 * Variant generation runs in the tests where GD can write AVIF/WebP (PHP 8.3 locally: WebP; the production image: AVIF + WebP, checked once by running ImageVariantsTest in a build of the new image); the PHP 8.4 test image has no GD, there the size-only fallback is tested and the serving test is skipped.
+
+* The Apache configuration (Brotli preferred over gzip, immutable assets, 304 through compression) was checked manually in a container of the PHP 8.4 Apache image with the new configuration and GD build against the demo database; it is not part of the automated suite (a test checks that every asset URL matches the immutable rule of `performance.conf`).
 
 ## Limitations
 

@@ -1,0 +1,3 @@
+{# Performance additions of every layout (DOCUMENTATION/PERFORMANCE.md): preload of critical self-hosted fonts (public/assets/fonts/critical/*.woff2 – none are shipped). #}
+{% for font in preload_fonts() %}<link rel="preload" href="{{ font }}" as="font" type="font/woff2" crossorigin>
+{% endfor %}

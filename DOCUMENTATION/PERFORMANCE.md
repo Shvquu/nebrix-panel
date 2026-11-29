@@ -77,3 +77,71 @@ Uploaded marketing images (blog covers, preview image for social networks) and g
 Demo game covers (six 640×360 PNGs): 83 KB as PNG, 14 KB as WebP in 480 px (what a desktop browser loads for the 270 px wide cards; AVIF is smaller still). A 1600×900 photo: JPEG 73 KB → AVIF 33 KB / WebP 25 KB at 1600 px, 5–6 KB at 480 px.
 
 The production image (`.docker/Dockerfile`) builds GD with JPEG, WebP, AVIF (libavif) and FreeType and fails the build if `imagewebp()`/`imageavif()` are missing; the build-only `-dev` packages are removed again (+33 MB for the runtime libraries).
+
+## Compression and browser caching
+
+### What the Docker image does (`.docker/apache/performance.conf`)
+
+| Response | Compression | Cache-Control | Validators |
+|---|---|---|---|
+| Versioned assets `/assets/…?v=<hash>` (every `asset()` URL; the hash changes with the file) | Brotli (quality 5), gzip for clients without Brotli | `public, max-age=31536000, immutable` | Last-Modified (Apache) |
+| Assets without version (modules imported by noVNC) | same | `public, max-age=3600` | Last-Modified |
+| Logo/favicon `/uploads/branding/(logo\|favicon)-<random>.…` | – | `public, max-age=31536000, immutable` | Last-Modified |
+| Public website pages for **guests** (start page, products, game pages, about, landing pages, blog, status page) | Brotli/gzip | `private, no-cache`, `Vary: Cookie` | `ETag` → `304 Not Modified` with an empty body |
+| Sitemap, robots.txt, blog feed, brand stylesheet, status JSON | Brotli/gzip | as before (`public, max-age=…`) | `ETag` → 304 |
+| Public images and their variants (random or content-hashed names) | – | `public, max-age=31536000, immutable` (was one day) | `ETag` → 304 |
+| Everything else, and **every page of a signed-in user** | Brotli/gzip | `no-store, private` (unchanged) | none |
+
+* `Nebrix\Http\PublicCache` (applied by the kernel) decides from an explicit list of controller actions; a guest page that sets a cookie (e.g. a form that starts a session) is not marked cacheable. The ETag is the xxh128 hash of the body, so a changed price, flash message or sale banner always gives a new tag. `Nebrix\Http\HttpCache` also accepts the `-gzip`/`-br` suffixes Apache adds to ETags of compressed responses and weak tags (`W/`).
+* Debian's default `deflate.conf` is emptied in the image: it would gzip HTML/CSS/JS before Brotli gets a chance. Images and fonts are never compressed again.
+* **BREACH**: compressed pages that reflect input and contain a secret can leak the secret. Pages now carry the CSRF token only XOR-masked with a fresh random pad per response (`Csrf::masked()`, 128 hex characters); `Csrf::validate()` accepts masked and plain tokens (API clients, tests).
+* Render-blocking resources: every script is `defer`, `async` or a module (checked by `HttpCachingTest`); the stylesheets are versioned and cached immutable, so repeat views load them from the cache.
+* Fonts: Nebrix ships **no web fonts** – the stacks (`"Inter", "Segoe UI", system-ui, …` and `"Nunito", …`) use fonts installed on the device, so there is no font download, no invisible text and nothing to preload. When an installation adds self-hosted fonts, put the WOFF2 files that are needed above the fold into `public/assets/fonts/critical/` (the layouts then preload them with `<link rel="preload" as="font" type="font/woff2" crossorigin>`, versioned), declare them with `@font-face { font-display: swap; … }` and keep the system fonts as fallback. The Docker configuration serves `.woff2` as `font/woff2` with the immutable rule.
+
+Transferred bytes through the Docker Apache configuration (demo data, guests):
+
+| Resource | Uncompressed | gzip (Debian default before: HTML, CSS, JS only) | Brotli (now) |
+|---|---|---|---|
+| `/` | 46,140 | 8,482 | 7,716 |
+| `/products/vserver` | 72,951 | 6,008 | 5,145 |
+| `/products/gameserver` | 22,275 | 4,155 | 3,906 |
+| `/products/gameserver/minecraft` | 43,492 | 5,968 | 5,541 |
+| `/products/domains` | 28,754 | 4,502 | 4,153 |
+| `website.css` | 34,459 | 7,188 | 6,895 |
+| `website.js` | 17,016 | 4,665 | 4,419 |
+| `app.css` | 39,019 | 7,876 | 7,609 |
+| Repeat view of a product page (guest) | | | 304, 0 bytes body; assets from the cache without a request |
+
+Before, versioned assets had no `Cache-Control` at all (browsers guessed a lifetime and revalidated), and every page view of a guest transferred the full page.
+
+### nginx equivalents
+
+When nginx serves `public/` and passes PHP to PHP-FPM:
+
+```nginx
+# Compression (ngx_brotli is a separate module; gzip is built in)
+brotli on;                 # if the brotli module is installed
+brotli_comp_level 5;
+brotli_types text/plain text/css text/xml text/javascript application/javascript application/json application/xml application/atom+xml application/rss+xml application/manifest+json image/svg+xml;
+gzip on;
+gzip_comp_level 6;
+gzip_vary on;
+gzip_proxied any;
+gzip_types text/plain text/css text/xml text/javascript application/javascript application/json application/xml application/atom+xml application/rss+xml application/manifest+json image/svg+xml;
+
+# Versioned assets: one year, immutable; others one hour (map in the http block)
+map $arg_v $nebrix_asset_cache {
+    "~^[0-9a-f]{8}$" "public, max-age=31536000, immutable";
+    default          "public, max-age=3600";
+}
+location /assets/ {
+    add_header Cache-Control $nebrix_asset_cache always;
+    try_files $uri =404;
+}
+location ~ ^/uploads/branding/(logo|favicon)-[a-f0-9]{16}\.(png|jpg|webp|ico)$ {
+    add_header Cache-Control "public, max-age=31536000, immutable" always;
+}
+types { font/woff2 woff2; }
+```
+
+nginx passes the `ETag` set by PHP through unchanged when it compresses (it turns strong tags into weak ones, `W/"…"`, which Nebrix accepts). Do not add `etag off` for PHP locations, and never add caching headers to `location ~ \.php$` – the application decides per response.

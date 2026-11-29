@@ -156,7 +156,7 @@ final class SeoController extends Controller
             'Content-Security-Policy' => "default-src 'none'; sandbox",
             // Social networks and chat apps may show the preview image from other origins.
             'Cross-Origin-Resource-Policy' => $public ? 'cross-origin' : 'same-origin',
-            'Cache-Control' => $public ? 'public, max-age=86400' : 'private, no-store',
+            'Cache-Control' => $public ? 'public, max-age=31536000, immutable' : 'private, no-store', // random name per upload: the content never changes
         ]);
     }
 }

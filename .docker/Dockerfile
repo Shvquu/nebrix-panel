@@ -33,12 +33,17 @@ RUN set -eux; \
     rm -rf /var/lib/apt/lists/*; \
     php -r 'foreach (["imagewebp", "imageavif", "imagejpeg"] as $f) { if (!function_exists($f)) { fwrite(STDERR, "GD without $f\n"); exit(1); } }'
 
-RUN a2enmod rewrite headers \
+RUN a2enmod rewrite headers brotli deflate filter \
     && mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 
 COPY .docker/php/nebrix.ini "$PHP_INI_DIR/conf.d/zz-nebrix.ini"
 COPY .docker/apache/nebrix.conf /etc/apache2/sites-available/000-default.conf
 COPY .docker/apache/security.conf /etc/apache2/conf-available/security.conf
+# Brotli/gzip and long-lived caching of versioned assets (DOCUMENTATION/PERFORMANCE.md).
+# Debian's default deflate.conf is emptied: it would gzip before Brotli gets a chance.
+COPY .docker/apache/performance.conf /etc/apache2/conf-available/performance.conf
+RUN : > /etc/apache2/mods-available/deflate.conf \
+    && a2enconf performance
 
 WORKDIR /var/www/nebrix
 COPY --from=vendor --chown=root:root /app /var/www/nebrix

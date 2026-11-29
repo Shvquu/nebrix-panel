@@ -32,7 +32,7 @@ final class AuthenticationTest extends FeatureTestCase
         $response = $this->get('/login');
 
         self::assertSame(200, $response->status());
-        self::assertMatchesRegularExpression('/name="_token" value="[a-f0-9]{64}"/', $response->body());
+        self::assertMatchesRegularExpression('/name="_token" value="[a-f0-9]{128}"/', $response->body(), 'Masked token (BREACH).');
         self::assertStringContainsString("frame-ancestors 'none'", (string) $response->header('Content-Security-Policy'));
         self::assertSame('DENY', $response->header('X-Frame-Options'));
         self::assertSame('nosniff', $response->header('X-Content-Type-Options'));

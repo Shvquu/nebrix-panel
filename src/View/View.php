@@ -185,6 +185,7 @@ class View
             return '';
         }
 
-        return Csrf::token($request->session());
+        // Masked per call: the secret never repeats in (compressed) pages (BREACH).
+        return Csrf::masked($request->session());
     }
 }

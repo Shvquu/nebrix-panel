@@ -37,7 +37,32 @@ final class PerformanceExtension extends AbstractExtension
     {
         return [
             new TwigFunction('picture', $this->picture(...), ['is_safe' => ['html']]),
+            new TwigFunction('preload_fonts', $this->preloadFonts(...)),
         ];
+    }
+
+    /**
+     * Versioned URLs of the critical self-hosted fonts to preload
+     * (public/assets/fonts/critical/*.woff2). Nebrix ships no web fonts –
+     * its font stacks use the fonts of the device – so this is empty unless
+     * an installation adds some.
+     *
+     * @return list<string>
+     */
+    public function preloadFonts(): array
+    {
+        static $fonts = null;
+        if ($fonts === null) {
+            $fonts = [];
+            $directory = $this->container->get(\Nebrix\Core\Config::class)->string('paths.public') . '/assets/fonts/critical';
+            foreach (is_dir($directory) ? (glob($directory . '/*.woff2') ?: []) : [] as $file) {
+                if (preg_match('/^[A-Za-z0-9._-]+\.woff2$/', basename($file)) === 1) {
+                    $fonts[] = '/assets/fonts/critical/' . basename($file) . '?v=' . substr(md5((string) filemtime($file)), 0, 8);
+                }
+            }
+        }
+
+        return $fonts;
     }
 
     /**

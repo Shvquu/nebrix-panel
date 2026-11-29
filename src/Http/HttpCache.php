@@ -21,7 +21,7 @@ final class HttpCache
     /** A strong ETag for a body (or any other version string). */
     public static function etag(string $version): string
     {
-        return '"' . substr(hash('sha256', $version), 0, 32) . '"';
+        return '"' . hash('xxh128', $version) . '"';
     }
 
     public static function conditional(Request $request, Response $response, string $etag, ?int $lastModified = null): Response
@@ -54,8 +54,9 @@ final class HttpCache
         if ($ifNoneMatch !== null && trim($ifNoneMatch) !== '') {
             foreach (explode(',', $ifNoneMatch) as $candidate) {
                 $candidate = trim($candidate);
-                // Weak comparison: W/"x" matches "x".
-                if ($candidate === '*' || (str_starts_with($candidate, 'W/') ? substr($candidate, 2) : $candidate) === $etag) {
+                // Weak comparison: W/"x" matches "x"; Apache's compression adds "-gzip"/"-br" to the tag it sends.
+                $candidate = (string) preg_replace('/-(?:gzip|br|deflate)"$/', '"', str_starts_with($candidate, 'W/') ? substr($candidate, 2) : $candidate);
+                if ($candidate === '*' || $candidate === $etag) {
                     return true;
                 }
             }
