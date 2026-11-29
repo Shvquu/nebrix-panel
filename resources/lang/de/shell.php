@@ -92,4 +92,7 @@ return [
     'Add-on “:addon” is waiting for manual setup' => 'Zusatzoption „:addon“ wartet auf die manuelle Einrichtung',
     'E-mail notification settings' => 'E-Mail-Benachrichtigungen einstellen',
     'notifications e-mail discord settings' => 'benachrichtigungen e-mail discord einstellungen',
+
+    // Bottom navigation (small screens)
+    'Quick navigation' => 'Schnellnavigation',
 ];

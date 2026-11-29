@@ -102,3 +102,9 @@ The scheduler task `notifications.in_app_prune` (daily) deletes entries older th
 | POST | `…/read-all` | mark all as read |
 
 Customer routes need a signed-in, verified user; admin routes `admin.access`. Every query is scoped to the signed-in user **and** the area (`WHERE id = ? AND user_id = ? AND audience = ?`): IDs of other users or of the other area give 404. POST requests need the CSRF token (form field or `X-CSRF-Token` header).
+
+## Mobile bottom navigation (customer area)
+
+On screens up to 768 px the customer area shows a bar at the bottom with **Dashboard**, **Services**, **Invoices**, **Support** (tickets; the help center when tickets are switched off, else the status page) and **Menu** (`partials/shell/bottom_nav.twig`). Each target is at least 64 px high and a fifth of the width; the bar sits above the safe area of devices with a home indicator (`env(safe-area-inset-bottom)`, the viewport meta tag has `viewport-fit=cover`). The current area is marked with `aria-current="page"`.
+
+**Menu** opens the existing side menu as a sheet from the bottom (`public/assets/js/shell/mobile.js`): the sheet is a modal dialog while open (the page behind is `inert`, the focus moves to the current menu entry and stays inside), Escape, the backdrop or **Menu** close it and return the focus. Without JavaScript **Menu** is an anchor to the side menu, which CSS shows with `:target` (the browser's back button closes it again). On these screens the top bar drops the menu button and the dark-mode toggle (dark mode stays in the command palette); the page content gets extra space at the bottom and toasts appear above the bar. The administration keeps its top bar and side menu; there, the status page and customer area icons are hidden below 600 px.

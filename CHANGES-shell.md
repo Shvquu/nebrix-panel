@@ -9,6 +9,7 @@ Details: [DOCUMENTATION/INTERFACE.md](DOCUMENTATION/INTERFACE.md).
 * **App-like navigation**: pages are prefetched when a link is hovered, focused or touched (speculation rules, Chromium-based browsers; allow-list of safe pages, never downloads/exports/actions/sign-out/service pages), cross-document view transitions (content cross-fades, menu and top bar stay; off with reduced motion), flash messages as toasts (fixed corner, auto-hide except errors, pause on hover/focus, aria-live announcements; without JavaScript still shown, success hides via CSS). Sign-in pages keep the classic message box.
 
 * **Notification center (bell)** in the customer and admin top bars: unread badge, dropdown with the latest entries, list pages `/notifications` and `/admin/notifications`, mark read / all read. Customers: invoice created, payment received, service ready/suspended, ticket reply/closed, maintenance/incident (when staff send the status e-mails), order under review, team invitation accepted. Staff: new ticket, order held for fraud review, add-on waiting for manual setup, ticket assigned. In-app entries are created even when the e-mail is switched off. The customer menu entry "Notifications" now opens the notification center (its page and the palette link to the e-mail settings).
+* **Mobile bottom navigation** in the customer area (≤ 768 px): Dashboard, Services, Invoices, Support, Menu with large touch targets and safe-area insets; "Menu" opens the side menu as a bottom sheet (modal, focus handling; `:target` fallback without JavaScript). The top bar hides the menu button and the dark-mode toggle there.
 
 ## Migrations, tables, columns
 
@@ -42,7 +43,7 @@ Details: [DOCUMENTATION/INTERFACE.md](DOCUMENTATION/INTERFACE.md).
 
 ## Shared files touched
 
-* `resources/views/layouts/base.twig` (`shell.css`, block `head_extra`), `layouts/customer.twig`, `layouts/admin.twig` (palette trigger, palette partial, scripts, toasts instead of `partials/flash.twig`, `data-shell`/`data-prefetch` on `.app`).
+* `resources/views/layouts/base.twig` (`shell.css`, block `head_extra`, `viewport-fit=cover` in the viewport meta tag), `layouts/customer.twig`, `layouts/admin.twig` (palette trigger, palette partial, scripts, toasts instead of `partials/flash.twig`, `data-shell`/`data-prefetch` on `.app`).
 * `src/Http/SecurityHeaders.php` (CSP keyword, see above), `src/Controller/Admin/SettingsController.php` (group `shell` => "Interface" on the system page).
 * `src/Notification/NotificationRouter.php` (optional `InAppNotifications` dependency; `route()` gets the optional `$uniqueKey` and calls `fromMail()`), `src/Mail/Mailer.php` (passes its idempotency key to `route()`), `src/Scheduler/Scheduler.php` (`ShellTasks` dependency and `...$this->shell->tasks()`), `config/container.php` (View factory registers `ShellTwigExtension` for the unread badge).
 * `layouts/customer.twig`: the menu entry "Notifications" points to `/notifications`; `layouts/admin.twig`: status page and customer area icons are hidden in the top bar below 600 px (still in menu and palette).

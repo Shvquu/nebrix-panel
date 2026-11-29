@@ -7,6 +7,7 @@
     <script src="{{ asset('js/shell/palette.js') }}" defer></script>
     <script src="{{ asset('js/shell/navigation.js') }}" defer></script>
     <script src="{{ asset('js/shell/notifications.js') }}" defer></script>
+    <script src="{{ asset('js/shell/mobile.js') }}" defer></script>
 {% endblock %}
 
 {% block body %}
@@ -80,6 +81,7 @@
             {% block content %}{% endblock %}
         </main>
     </div>
+    {% if auth_user %}{% include 'partials/shell/bottom_nav.twig' %}{% endif %}
 </div>
 {% if auth_user %}
 {% set palette_actions = [] %}
