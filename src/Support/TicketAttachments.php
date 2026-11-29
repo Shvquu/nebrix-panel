@@ -272,7 +272,7 @@ class TicketAttachments
      */
     private function detect(string $file): string
     {
-        $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($file);
+        $mime = MimeDetector::file($file);
         if (!is_string($mime) || !isset(self::TYPES[$mime])) {
             throw new RuntimeException('Only images (PNG, JPEG, GIF, WebP), PDF documents and plain text files are allowed.');
         }

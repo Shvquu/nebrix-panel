@@ -115,7 +115,7 @@ class MediaStore
         if ($size === false || $size === 0 || $size > self::MAX_BYTES) {
             throw new RuntimeException('The image must be smaller than 2 MB.');
         }
-        $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($tmp);
+        $mime = \Nebrix\Support\MimeDetector::file($tmp);
         if (!is_string($mime) || !isset(self::TYPES[$mime])) {
             throw new RuntimeException('Only PNG or JPEG images are allowed.');
         }

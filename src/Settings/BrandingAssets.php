@@ -60,7 +60,7 @@ class BrandingAssets
             throw new RuntimeException('The file must be smaller than 1 MB.');
         }
 
-        $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($tmp);
+        $mime = \Nebrix\Support\MimeDetector::file($tmp);
         if (!is_string($mime) || !isset(self::TYPES[$mime])) {
             throw new RuntimeException('Only PNG, JPEG, WebP or ICO images are allowed.');
         }

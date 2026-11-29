@@ -204,7 +204,7 @@ final class BankImportController extends Controller
         if ($size === false || $size === 0 || $size > $this->bank->maxBytes()) {
             throw ValidationException::withMessages(['file' => 'The file is empty or larger than the allowed size.']);
         }
-        $mime = (string) (new \finfo(FILEINFO_MIME_TYPE))->file($tmp);
+        $mime = (string) \Nebrix\Support\MimeDetector::file($tmp);
         if (!str_starts_with($mime, 'text/') && !in_array($mime, ['application/xml', 'application/csv'], true)) {
             throw ValidationException::withMessages(['file' => 'Only XML (CAMT.053) and CSV files are accepted.']);
         }
