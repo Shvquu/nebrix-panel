@@ -20,6 +20,8 @@ class ServiceActionRunner
         private readonly ProvisionerRegistry $provisioners,
         private readonly ServiceManager $manager,
         private readonly AuditLogger $audit,
+        private readonly ?\Nebrix\Live\PowerState $power = null,
+        private readonly ?\Nebrix\Live\TrackedTasks $tracked = null,
     ) {
     }
 
@@ -68,6 +70,10 @@ class ServiceActionRunner
 
         $message = $this->provisioners->for($service->category)->perform($service, $key, $values);
         $this->audit->log($actorId, 'service.action', 'service', $service->id, $audit, $ip);
+        // Live status: "starting"/"stopping" until the next observed state (power actions only).
+        $this->power?->recordAction($service->id, $key);
+        // Live status: backups and restores without a local state machine are followed by the scheduler.
+        $this->tracked?->start($service, $key, $actorId);
 
         return ['message' => $message, 'redirect' => null];
     }

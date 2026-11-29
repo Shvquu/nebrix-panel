@@ -1,0 +1,14 @@
+{# Open tasks of a service with their progress, updated live by live.js. Parameters: service, state (live state payload or null), reload (reload the page when the status leaves a setup state or a task ends). #}
+{% set tasks = state.tasks|default([]) %}
+<div class="live-tasks{{ tasks is empty ? ' hidden' : '' }}" data-live-service="{{ service.id }}" data-live-field="tasks"{% if reload|default(false) %} data-live-reload="{{ service.status }}"{% endif %} role="status" aria-live="polite">
+    {% for task in tasks %}
+        {% set active = task.state in ['queued', 'running', 'finishing'] %}
+        <div class="live-task" data-kind="{{ task.kind }}" data-state="{{ task.state }}">
+            <div class="live-task-head">
+                <span class="live-task-label">{{ task.label }}{{ active ? ' …' : '' }}</span>
+                {% if task.phase or task.percent is not null %}<span class="live-task-meta">{{ task.phase }}{% if task.phase and task.percent is not null %} · {% endif %}{% if task.percent is not null %}{{ task.percent }} %{% endif %}</span>{% endif %}
+            </div>
+            {% if active %}{% if task.percent is not null %}<progress class="live-progress" max="100" value="{{ task.percent }}" aria-label="{{ task.label }}">{{ task.percent }} %</progress>{% else %}<progress class="live-progress" max="100" aria-label="{{ task.label }}"></progress>{% endif %}{% endif %}
+        </div>
+    {% endfor %}
+</div>

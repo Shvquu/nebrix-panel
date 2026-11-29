@@ -86,6 +86,7 @@ php bin/nebrix migrate
 | `2026_11_30_000100_add_search_indexes` | indexes for the command palette search (users' names/company, service names, IP addresses, ticket subjects) and the virtual column `nx_services.search_host` |
 | `2026_11_30_000101_create_user_notifications` | in-app notifications (`nx_user_notifications`: user, audience, type, text key + parameters, link, dedupe key, read time) and collector cursors (`nx_notification_cursors`) |
 | `2026_11_30_000110` … `000112` (dashboard) | service nicknames, colors and tags (`nx_service_labels`), dashboard widget layout and dismissed onboarding per user (`nx_dashboard_preferences`) |
+| `2026_11_30_000120` … `000123` (live) | stream slots (`nx_live_streams`), last known power state (`nx_service_live_state`), followed backup/restore tasks (`nx_service_tasks`), status query and mod settings on `nx_games` (`query_protocol`, `query_port_offset`, `mods_enabled`, `mod_loader`, `mod_game_version`), mods installed through the panel (`nx_service_mods`) |
 
 ## Tables
 

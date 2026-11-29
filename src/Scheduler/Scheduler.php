@@ -71,6 +71,7 @@ class Scheduler
         private readonly \Nebrix\Billing\Cart\CartService $carts,
         private readonly \Nebrix\Finance\FinanceTasks $finance,
         private readonly \Nebrix\Shell\ShellTasks $shell,
+        private readonly \Nebrix\Live\LiveTasks $live,
     ) {
     }
 
@@ -136,6 +137,7 @@ class Scheduler
             ...$this->finance->tasks(),
             // In-app notifications (bell): events without e-mail, retention.
             ...$this->shell->tasks(),
+            ...$this->live->tasks(),
             'maintenance.cleanup' => [1440, $this->cleanup(...)],
         ];
     }

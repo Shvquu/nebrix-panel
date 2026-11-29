@@ -9,6 +9,7 @@ use Nebrix\Console\Input;
 use Nebrix\Console\Output;
 use Nebrix\Core\Config;
 use Nebrix\Database\Connection;
+use Nebrix\Live\GameConsole;
 use Nebrix\RemoteConsole\ConsoleSessions;
 use Nebrix\RemoteConsole\WebSocketProxy;
 use Psr\Log\LoggerInterface;
@@ -16,8 +17,9 @@ use Psr\Log\LoggerInterface;
 /**
  * bin/nebrix console:proxy [--listen=127.0.0.1:8081]
  *
- * WebSocket relay for server consoles. Run it behind the TLS-terminating
- * reverse proxy, which forwards CONSOLE_WS_URL (default /console/ws) to it.
+ * WebSocket relay for server consoles (VNC unchanged, game server consoles
+ * through their message filter). Run it behind the TLS-terminating reverse
+ * proxy, which forwards CONSOLE_WS_URL (default /console/ws) to it.
  */
 final class ConsoleProxyCommand implements Command
 {
@@ -28,6 +30,7 @@ final class ConsoleProxyCommand implements Command
         private readonly Connection $db,
         private readonly Config $config,
         private readonly LoggerInterface $logger,
+        private readonly GameConsole $gameConsole,
     ) {
     }
 
@@ -64,6 +67,9 @@ final class ConsoleProxyCommand implements Command
             array_values(array_filter($this->config->array('app.trusted_proxies'), 'is_string')),
             max(0, $this->config->int('console.max_per_ip', 10)),
             max(0, $this->config->int('console.max_per_user', 3)),
+            32,
+            // Game server consoles (Pterodactyl/Wings): authentication, permissions and message filter.
+            fn (array $target): ?\Nebrix\RemoteConsole\RelayFilter => $this->gameConsole->filter($target),
         );
 
         $address = $proxy->listen((string) ($input->option('listen') ?? $this->config->string('console.listen', '127.0.0.1:8081')));

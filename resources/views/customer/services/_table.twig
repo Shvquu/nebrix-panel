@@ -10,7 +10,7 @@
             <td>{% if card.color %}<span class="dash-dot dash-color-{{ card.color }}" aria-hidden="true"></span>{% endif %}<a href="/services/{{ s.id }}"><strong>{{ card.name }}</strong></a>{% if card.nickname %} <span class="small muted">{{ card.product_name }}</span>{% endif %}{% for tag in card.tags %} <a class="dash-tag" href="/services?tag={{ tag|url_encode }}">{{ tag }}</a>{% endfor %}{% if shared %} <span class="small muted">{{ include('partials/service_type.twig', {category: s.category, game: card.game_name}) }}</span>{% endif %}</td>
             {% if shared %}<td>{{ card.shared.owner }}</td>{% else %}<td>{{ include('partials/service_type.twig', {category: s.category, game: card.game_name}) }}</td>{% endif %}
             <td>{% set first = card.addresses|first %}{% if first %}<span class="dash-inline-copy"><code>{{ first.value }}</code>{{ m.copy(first.value, first.label|t) }}</span>{% elseif card.domain %}<span class="dash-inline-copy"><code>{{ card.domain.name }}</code>{{ m.copy(card.domain.name, 'Domain'|t) }}</span>{% else %}<span class="muted">–</span>{% endif %}</td>
-            <td><span class="badge {{ s.status|status_class }}">{{ s.status|t }}</span></td>
+            <td><span class="badge {{ s.status|status_class }}" data-live-service="{{ s.id }}" data-live-field="status">{{ s.status|t }}</span></td>
             <td>{{ s.nextDueAt|d }}</td>
             <td class="text-right">{% if s.recurringAmount > 0 %}{{ s.recurringAmount|money(s.currency) }} <span class="small muted">{{ 'net'|t }}</span>{% else %}–{% endif %}</td>
             <td class="actions"><a class="btn btn-sm btn-outline" href="/services/{{ s.id }}">{{ shared ? 'Open'|t : 'Manage'|t }}</a></td>

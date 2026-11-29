@@ -1,8 +1,9 @@
 {% extends 'layouts/customer.twig' %}
 {% block title %}{{ service.name }}{% endblock %}
 {% block content %}
-<div class="page-header"><div><h1>{{ service.name }} <span class="badge {{ service.status|status_class }}">{{ service.status|t }}</span></h1><p class="muted">{{ include('partials/service_type.twig', {category: service.category, game: service.attributes.game_name ?? null}) }} · <a href="/services">&larr; {{ 'My services'|t }}</a></p></div></div>
+<div class="page-header"><div><h1>{{ service.name }} <span class="badge {{ service.status|status_class }}" data-live-service="{{ service.id }}" data-live-field="status">{{ service.status|t }}</span>{% include 'live/_power.twig' with {service_id: service.id, state: live_state|default(null)} only %}</h1><p class="muted">{{ include('partials/service_type.twig', {category: service.category, game: service.attributes.game_name ?? null}) }} · <a href="/services">&larr; {{ 'My services'|t }}</a></p></div></div>
 
+{% include 'live/_tasks.twig' with {service: service, state: live_state|default(null), reload: true} only %}
 {% if service.status == 'pending' or service.status == 'provisioning' %}<div class="alert alert-info">{{ 'Your service is being set up. This page updates when it is ready.'|t }}</div>{% endif %}
 {% if game_notes|default(null) and service.status in ['pending', 'provisioning', 'active'] %}<div class="alert alert-info"><strong>{{ service.attributes.game_name ?? 'Game server'|t }}:</strong> <span class="game-notes">{{ game_notes }}</span></div>{% endif %}
 {% if service.status == 'failed' %}<div class="alert alert-warning">{{ 'The setup is delayed. Our team has been notified and will complete it as soon as possible.'|t }}</div>{% endif %}
@@ -13,6 +14,7 @@
 {% if package_change.open %}<div class="alert alert-info">{{ 'A package change to :package is in progress.'|t({package: package_change.open.to_name}) }} <a href="/services/{{ service.id }}/package">{{ 'Details'|t }}</a></div>{% endif %}
 {% if renewal and service.status == 'active' %}<div class="alert alert-warning">{{ 'A renewal invoice is open.'|t }} <a href="/invoices/{{ renewal.id }}">{{ 'Pay now'|t }} ({{ renewal.total|money(renewal.currency) }})</a></div>{% endif %}
 
+{% include 'customer/services/_game_server.twig' with {service: service, panel: game_server|default(null)} only %}
 <div class="grid grid-2">
     <div class="card">
         <div class="card-header"><h2>{{ 'Overview'|t }}</h2>{% if live.state is defined %}<span class="badge {{ live.state|status_class }}">{{ live.state|t }}</span>{% endif %}</div>

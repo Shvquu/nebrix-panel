@@ -37,6 +37,16 @@ final class StartSession implements Middleware
         $cookieName = $this->cookieName($request);
         $id = $request->cookie($cookieName);
         $session = ($id !== null ? $this->store->load($id) : null) ?? $this->store->create();
+
+        // Event streams (live status) only read the session: they neither
+        // consume flash messages nor write or keep the session alive, so a
+        // background reconnect cannot race with page requests.
+        if ($request->method() === 'GET' && str_contains(strtolower($request->header('Accept') ?? ''), 'text/event-stream')) {
+            $request->setSession($session);
+
+            return $next($request);
+        }
+
         $session->ageFlash();
         $request->setSession($session);
 

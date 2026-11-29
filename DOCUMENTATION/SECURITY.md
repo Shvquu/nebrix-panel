@@ -199,6 +199,12 @@ Report vulnerabilities privately to the repository owner. Do not open public iss
 * Command palette searches are authorization-scoped (customers: own objects and team-shared services/invoices; staff: only groups their permissions allow), rate-limited (60/min) and return plain text rendered with `textContent`.
 * Notifications are scoped to the user and area; marking as read is a POST with CSRF.
 
+### Live status and game servers
+* The event stream (`/live/stream`) only reports the user's own services and those shared with the view permission, reads the database only (no remote calls), holds no session lock while streaming and is limited per user and tab.
+* The game console relays through the console proxy with single-use, short-lived panel tokens; Wings tokens and the client API key never reach the browser; every message is filtered; commands and power signals need the manage permission, are rate-limited and audit-logged.
+* Status queries (Minecraft ping, Steam A2S) only go to the service's own allocation and pass the existing URL guard; timeouts 1.5 s, results cached 30 s.
+* The mod installer uses the fixed Modrinth API host, verifies SHA-512 hashes, only removes files the panel installed and needs the manage permission.
+
 ## Security review
 
 After implementation an independent review of the new code base was performed (read-only, all files). It reported no critical issues; one high, five medium and five low findings were verified and fixed with regression tests (see CHANGELOG.md, "Security"). Areas confirmed as correct included CSRF enforcement, parameterised SQL, output escaping/CSP, customer data scoping, redirect handling, webhook verification, payment binding, admin route permissions, upload handling and secret storage.

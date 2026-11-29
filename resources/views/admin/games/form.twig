@@ -56,6 +56,7 @@
             {{ f.textarea('startup_notes', 'Notes for the start', g.startup_notes|default(''), {rows: 3, maxlength: 2000, help: 'Shown to customers on their game server, e.g. "The first start downloads the game files and takes a few minutes."'}) }}
         </div>
     </div>
+    {% include 'live/_game_form.twig' with {g: g} %}
     {% if can('products.manage') %}<div class="form-actions"><button class="btn btn-primary" type="submit">{{ 'Save'|t }}</button></div>{% endif %}
 </form>
 {% if g %}

@@ -15,6 +15,7 @@
     {% if brand.favicon %}<link rel="icon" href="{{ brand.favicon }}">{% endif %}
     <script src="{{ asset('js/app.js') }}" defer></script>
     {% block head_extra %}{% endblock %}
+    {% include 'live/_head.twig' %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
 {% block body %}{% endblock %}

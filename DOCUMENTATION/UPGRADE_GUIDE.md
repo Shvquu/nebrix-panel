@@ -218,3 +218,9 @@ After `php bin/nebrix migrate`:
 ## PHP versions
 
 Nebrix 2.0 supports PHP 8.3 and 8.4 (the Docker image uses 8.4). `composer.json` pins the platform to PHP 8.3 so the lock file installs on both versions.
+
+## Updating to live status, game console and mod installer
+
+* Run the migrations (`2026_11_30_000120`–`000123`).
+* Optional: add a **client API key of an admin account** to the Pterodactyl integration to enable the live game console and the mod installer; the console proxy (`console:proxy`) must run and reach Wings.
+* PHP-FPM: each open live-status stream holds a worker for up to 25 seconds; size `pm.max_children` accordingly or switch the stream off (Settings → System → Live status) to use polling.

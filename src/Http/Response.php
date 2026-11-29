@@ -12,6 +12,9 @@ final class Response
     /** @var list<array{name: string, value: string, options: array<string, mixed>}> */
     private array $cookies = [];
 
+    /** @var (\Closure(\Closure(string): bool): void)|null producer of a streamed body (server-sent events) */
+    private ?\Closure $stream = null;
+
     /**
      * @param array<string, string> $headers
      */
@@ -50,6 +53,29 @@ final class Response
     public static function redirect(string $location, int $status = 302): self
     {
         return new self('', $status, ['Location' => $location]);
+    }
+
+    /**
+     * A response whose body is produced while it is sent (server-sent
+     * events). The producer receives a writer that sends and flushes a chunk
+     * and returns false once the client has gone. It runs after the
+     * middleware pipeline, i.e. after the session has been saved.
+     *
+     * @param \Closure(\Closure(string): bool): void $producer
+     * @param array<string, string> $headers
+     */
+    public static function stream(\Closure $producer, array $headers = []): self
+    {
+        $response = new self('', 200, $headers);
+        $response->stream = $producer;
+
+        return $response;
+    }
+
+    /** @return (\Closure(\Closure(string): bool): void)|null */
+    public function streamProducer(): ?\Closure
+    {
+        return $this->stream;
     }
 
     public function status(): int
@@ -141,6 +167,22 @@ final class Response
                 $options = $cookie['options'];
                 setcookie($cookie['name'], $cookie['value'], $options);
             }
+        }
+
+        if ($this->stream !== null) {
+            // No output buffering or compression between the producer and the client.
+            while (ob_get_level() > 0) {
+                ob_end_flush();
+            }
+            flush();
+            ($this->stream)(static function (string $chunk): bool {
+                echo $chunk;
+                flush();
+
+                return connection_aborted() === 0;
+            });
+
+            return;
         }
 
         echo $this->body;

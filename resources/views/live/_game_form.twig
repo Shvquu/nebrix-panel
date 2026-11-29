@@ -1,0 +1,20 @@
+{# Game form (Admin → Games): settings of the live area. Parameter: g (game row or null). #}
+{% import 'macros/forms.twig' as f %}
+<div class="card mt-2">
+    <div class="card-header"><h2>{{ 'Play now'|t }}</h2></div>
+    <div class="card-body">
+        <p class="small muted">{{ 'Customers see the address of their server on its page. With a status query the panel also shows players and version – it asks only the address of the server itself, at most every 30 seconds, with a timeout of 1.5 seconds.'|t }}</p>
+        <div class="form-grid">
+            {{ f.select('query_protocol', 'Status query', {'': 'No status query', 'minecraft': 'Minecraft (Server List Ping)', 'source': 'Steam / Source (A2S_INFO)'}, g.query_protocol|default(''), {help: 'Minecraft Java Edition: Server List Ping. Rust, ARK, Valheim, Counter-Strike and other Steam games: A2S_INFO over UDP.'}) }}
+            {{ f.input('query_port_offset', 'Query port offset', g.query_port_offset|default(0), 'number', {min: -1000, max: 1000, help: 'Query port = game port + offset, e.g. 1 for Valheim, 0 for Minecraft. Games with a separate query port need their own allocation.'}) }}
+        </div>
+    </div>
+    <div class="card-header"><h2>{{ 'Mods & plugins (Minecraft)'|t }}</h2></div>
+    <div class="card-body">
+        {{ f.checkbox('mods_enabled', 'Offer the one-click installer for mods and plugins (Modrinth)', g ? g.mods_enabled|default(false) : false, {help: 'Customers who may manage their server search Modrinth and install the newest release for its software and version into plugins/ or mods/. Needs the client API key of the Pterodactyl integration.'}) }}
+        <div class="form-grid">
+            {{ f.select('mod_loader', 'Server software', {'paper': 'Paper (plugins)', 'purpur': 'Purpur (plugins)', 'spigot': 'Spigot (plugins)', 'bukkit': 'Bukkit (plugins)', 'folia': 'Folia (plugins)', 'fabric': 'Fabric (mods)', 'quilt': 'Quilt (mods)', 'forge': 'Forge (mods)', 'neoforge': 'NeoForge (mods)'}, g.mod_loader|default(''), {placeholder: 'Choose …'}) }}
+            {{ f.input('mod_game_version', 'Minecraft version', g.mod_game_version|default(''), 'text', {maxlength: 20, placeholder: '1.21.1', help: 'Empty: read from the server variable MINECRAFT_VERSION (or MC_VERSION, VERSION) – "latest" searches without a version filter.'}) }}
+        </div>
+    </div>
+</div>

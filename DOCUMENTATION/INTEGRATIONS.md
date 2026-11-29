@@ -303,6 +303,8 @@ Nest ID (**1.x only** – 2.x has no nests; leave it empty there), egg ID (uncha
 * Customer actions (with client API key): start, restart, stop, kill; live resource usage.
 * **Backups** (with client API key and a backup limit > 0 on the product): create, restore (all current files are deleted first – `truncate`), download (short-lived signed URL of the node) and delete finished backups of the customer's own server. The limit is the product's "Backups" value, which Pterodactyl also enforces (`feature_limits.backups`). Deleting a server in Pterodactyl deletes its backups.
 
+**Client API key (optional): live console and mod installer.** With a client API key of an admin account (integration setting, encrypted), customers get a live game-server console (log for the view permission, commands and power signals for the manage permission) and – for Minecraft games with mods enabled – a Modrinth mod/plugin installer. The panel fetches the Wings socket and token server-side and relays the connection through the console proxy (`console:proxy`, the same process as the noVNC console), so the browser never sees Pterodactyl credentials and Wings' `allowed_origins` needs no change; the panel host must be able to reach Wings. Wings logs console commands under the admin account of the key. Tested against fakes only (fake Pterodactyl HTTP, fake Wings socket); not yet run against a real node.
+
 ## Nextcloud (cloud storage)
 
 ### Connection settings

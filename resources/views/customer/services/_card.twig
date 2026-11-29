@@ -15,7 +15,7 @@
                 <h3><a href="/services/{{ s.id }}">{{ card.name }}</a></h3>
                 <div class="small muted">{% if card.nickname %}{{ card.product_name }} · {% endif %}{{ include('partials/service_type.twig', {category: s.category, game: card.game_name}) }}{% if card.os_name %} · {{ card.os_name }}{% endif %} · #{{ s.id }}</div>
             </div>
-            <span class="badge {{ s.status|status_class }}">{{ s.status|t }}</span>
+            <span class="badge {{ s.status|status_class }}" data-live-service="{{ s.id }}" data-live-field="status">{{ s.status|t }}</span>
             {% if card.can_label %}
             {% set label_text = card.nickname or card.color or card.tags is not empty ? 'Edit label'|t : 'Add label'|t %}
             <button type="button" class="dash-label-btn" data-label-edit data-action="/services/{{ s.id }}/labels" data-service="{{ card.product_name }} #{{ s.id }}" data-nickname="{{ card.nickname }}" data-color="{{ card.color }}" data-tags="{{ card.tags|join(', ') }}" aria-label="{{ label_text }}: {{ card.name }}" title="{{ label_text }}" hidden>{{ i.icon('tag') }}</button>

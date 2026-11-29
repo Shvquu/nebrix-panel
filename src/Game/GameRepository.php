@@ -20,6 +20,8 @@ class GameRepository
     private const WRITABLE = [
         'slug', 'name', 'short_description', 'description', 'image', 'sort_order', 'is_active', 'nest_id', 'egg_id',
         'docker_image', 'environment', 'min_memory_mb', 'min_disk_mb', 'min_cpu_percent', 'startup_notes',
+        // Live area: status query of the "Play now" section.
+        'query_protocol', 'query_port_offset', 'mods_enabled', 'mod_loader', 'mod_game_version',
     ];
 
     public function __construct(

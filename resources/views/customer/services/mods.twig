@@ -1,0 +1,68 @@
+{% extends 'layouts/customer.twig' %}
+{% block title %}{{ 'Mods & plugins'|t }}{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>{{ 'Mods & plugins'|t }} – {{ service.name }}</h1><p class="muted"><a href="/services/{{ service.id }}">&larr; {{ 'Back to the service'|t }}</a></p></div></div>
+
+<div class="card">
+    <div class="card-header">
+        <h2>{{ 'Search on Modrinth'|t }}</h2>
+        <span class="small muted">{{ loader_label|t }}{% if settings.game_version %} · Minecraft {{ settings.game_version }}{% endif %} · {{ settings.directory }}/</span>
+    </div>
+    <div class="card-body">
+        <form method="get" action="/services/{{ service.id }}/mods" class="mods-search" role="search">
+            <label class="sr-only" for="mods-query">{{ 'Search term'|t }}</label>
+            <input id="mods-query" type="search" name="q" value="{{ query }}" maxlength="100" placeholder="{{ 'e.g. EssentialsX, LuckPerms, WorldEdit'|t }}">
+            <button class="btn btn-primary" type="submit">{{ 'Search'|t }}</button>
+            <a class="btn btn-outline" href="/services/{{ service.id }}/mods?browse=1">{{ 'Most popular'|t }}</a>
+        </form>
+        {% if not settings.game_version %}<p class="small muted mt-1">{{ 'The Minecraft version of the server is unknown; results are not filtered by version.'|t }}</p>{% endif %}
+        {% if search_error %}<div class="alert alert-warning mt-1">{{ search_error|t }}</div>{% endif %}
+
+        {% if results is not null %}
+            {% if results.hits is empty %}
+                <p class="muted mt-2">{{ 'No matching projects for this server.'|t }}</p>
+            {% else %}
+                <ul class="mods-results">
+                {% for hit in results.hits %}
+                    <li class="mods-result">
+                        <div class="mods-result-main">
+                            <a class="mods-result-title" href="https://modrinth.com/project/{{ hit.slug|url_encode }}" rel="nofollow noopener noreferrer" target="_blank">{{ hit.title }}</a>
+                            {% if hit.author %}<span class="small muted">{{ 'by :author'|t({author: hit.author}) }}</span>{% endif %}
+                            <p class="small">{{ hit.description }}</p>
+                            <span class="small muted">{{ ':n downloads'|t({n: hit.downloads|number_format(0, ',', '.')}) }}</span>
+                        </div>
+                        <form method="post" action="/services/{{ service.id }}/mods/install" data-confirm="{{ 'Install :title on the server?'|t({title: hit.title}) }}">
+                            {{ csrf_field() }}<input type="hidden" name="project" value="{{ hit.project_id }}">
+                            <button class="btn btn-sm btn-primary" type="submit">{{ 'Install'|t }}</button>
+                        </form>
+                    </li>
+                {% endfor %}
+                </ul>
+                {% if results.total > page * 20 %}<p class="mt-1"><a href="/services/{{ service.id }}/mods?{{ {q: query, browse: query ? null : 1, page: page + 1}|url_encode }}">{{ 'More results'|t }} &rarr;</a></p>{% endif %}
+            {% endif %}
+        {% endif %}
+        <p class="small muted mt-2">{{ 'Projects and files come from Modrinth (modrinth.com). The newest release for the software and version of your server is installed. Check the licence and the description of a project before you use it.'|t }}</p>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header"><h2>{{ 'Installed through the panel'|t }}</h2></div>
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th>{{ 'Name'|t }}</th><th>{{ 'Version'|t }}</th><th>{{ 'File'|t }}</th><th>{{ 'Checksum'|t }}</th><th></th></tr></thead>
+        <tbody>
+        {% for mod in installed %}
+            <tr>
+                <td>{{ mod.title }}</td>
+                <td class="mono small">{{ mod.version_number }}</td>
+                <td class="mono small">{{ mod.directory }}/{{ mod.filename }}</td>
+                <td>{% if mod.verified %}<span class="badge badge-success badge-sentence">{{ 'SHA-512 verified'|t }}</span>{% else %}<span class="badge badge-neutral badge-sentence">{{ 'Downloaded by the node'|t }}</span>{% endif %}</td>
+                <td class="text-right"><form method="post" action="/services/{{ service.id }}/mods/{{ mod.id }}/remove" data-confirm="{{ 'Remove :file from the server?'|t({file: mod.filename}) }}">{{ csrf_field() }}<button class="btn btn-sm btn-outline text-danger" type="submit">{{ 'Remove'|t }}</button></form></td>
+            </tr>
+        {% else %}
+            <tr><td colspan="5" class="empty">{{ 'Nothing installed through the panel yet.'|t }}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table></div>
+    <div class="card-footer small muted">{{ 'New or removed files take effect after a restart of the server. Files you upload yourself are not listed here.'|t }}</div>
+</div>
+{% endblock %}

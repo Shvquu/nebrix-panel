@@ -1,0 +1,2 @@
+{# Live status (server-sent events, polling fallback): stylesheet and script for signed-in pages. The script only starts on pages with [data-live-service] elements. #}
+{% if auth_user %}<link rel="stylesheet" href="{{ asset('css/live.css') }}"><script src="{{ asset('js/live.js') }}" defer data-live-stream="/live/stream" data-live-status="/live/status" data-live-sse="{{ setting('live.sse_enabled') ? '1' : '0' }}" data-live-interval="{{ setting('live.poll_seconds') }}" data-live-reload-text="{{ 'The status has changed. Reload the page'|t }}"></script>{% endif %}

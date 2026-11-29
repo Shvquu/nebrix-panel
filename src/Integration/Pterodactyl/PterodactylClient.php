@@ -239,6 +239,113 @@ class PterodactylClient
         return $this->attributes($this->client->request('GET', '/api/client/servers/' . $this->identifier($identifier) . '/resources', ['action' => 'client.resources'])['json']);
     }
 
+    /**
+     * Panel-side state of a server (Client API): null when it is ready,
+     * otherwise e.g. "installing", "install_failed", "suspended" or
+     * "restoring_backup".
+     */
+    public function serverStatus(string $identifier): ?string
+    {
+        $attributes = $this->attributes($this->clientApi()->request('GET', '/api/client/servers/' . $this->identifier($identifier), ['action' => 'client.servers.show'])['json']);
+        $status = $attributes['status'] ?? null;
+        if (!is_string($status) && ($attributes['is_installing'] ?? false) === true) {
+            $status = 'installing';
+        }
+
+        return is_string($status) && $status !== '' ? mb_substr($status, 0, 40) : null;
+    }
+
+    /**
+     * Console WebSocket of a server (Client API): the Wings socket URL and
+     * a short-lived token (JWT, about 10 minutes) for its "auth" message.
+     * Only the console proxy uses them; they never reach the browser.
+     *
+     * @return array{socket: string, token: string}
+     */
+    public function websocket(string $identifier): array
+    {
+        $json = $this->clientApi()->request('GET', '/api/client/servers/' . $this->identifier($identifier) . '/websocket', ['action' => 'client.websocket'])['json'];
+        $data = is_array($json) && is_array($json['data'] ?? null) ? $json['data'] : [];
+        $socket = is_string($data['socket'] ?? null) ? $data['socket'] : '';
+        $token = is_string($data['token'] ?? null) ? $data['token'] : '';
+        if (preg_match('#^wss?://[^\s/?\#@]+/api/servers/[a-f0-9-]{36}/ws$#i', $socket) !== 1 || preg_match('/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*$/', $token) !== 1) {
+            throw new IntegrationException('Pterodactyl did not return valid console credentials.');
+        }
+
+        return ['socket' => $socket, 'token' => $token];
+    }
+
+    /**
+     * Startup variables of a server (Client API): env name => current value.
+     *
+     * @return array<string, string>
+     */
+    public function startupVariables(string $identifier): array
+    {
+        $json = $this->clientApi()->request('GET', '/api/client/servers/' . $this->identifier($identifier) . '/startup', ['action' => 'client.startup'])['json'];
+        $variables = [];
+        foreach (is_array($json) && is_array($json['data'] ?? null) ? $json['data'] : [] as $item) {
+            $attributes = is_array($item) ? ($item['attributes'] ?? null) : null;
+            if (is_array($attributes) && is_string($attributes['env_variable'] ?? null)) {
+                $value = $attributes['server_value'] ?? $attributes['default_value'] ?? '';
+                $variables[$attributes['env_variable']] = is_scalar($value) ? mb_substr((string) $value, 0, 191) : '';
+            }
+        }
+
+        return $variables;
+    }
+
+    /**
+     * Lets Wings download a file into a directory of the server (Client API
+     * "pull"; refused when the node disallows remote downloads).
+     */
+    public function pullFile(string $identifier, string $url, string $directory, string $filename): void
+    {
+        $this->clientApi()->request('POST', '/api/client/servers/' . $this->identifier($identifier) . '/files/pull', [
+            'json' => ['url' => $url, 'directory' => $this->filePath($directory), 'filename' => $this->fileName($filename), 'use_header' => false, 'foreground' => true],
+            'action' => 'client.files.pull',
+        ]);
+    }
+
+    /** Writes a file of the server (Client API, raw body). */
+    public function writeFile(string $identifier, string $directory, string $filename, string $contents): void
+    {
+        $this->clientApi()->request('POST', '/api/client/servers/' . $this->identifier($identifier) . '/files/write', [
+            'query' => ['file' => $this->filePath($directory) . '/' . $this->fileName($filename)],
+            'body' => $contents,
+            'headers' => ['Content-Type' => 'application/octet-stream'],
+            'action' => 'client.files.write',
+        ]);
+    }
+
+    /** Deletes files in one directory of the server (Client API). */
+    public function deleteFile(string $identifier, string $directory, string $filename): void
+    {
+        $this->clientApi()->request('POST', '/api/client/servers/' . $this->identifier($identifier) . '/files/delete', [
+            'json' => ['root' => $this->filePath($directory), 'files' => [$this->fileName($filename)]],
+            'action' => 'client.files.delete',
+        ]);
+    }
+
+    /** A fixed top-level directory such as "/plugins" (no traversal). */
+    private function filePath(string $directory): string
+    {
+        if (preg_match('#^/[a-z]{1,20}$#', $directory) !== 1) {
+            throw new IntegrationException('Invalid directory.');
+        }
+
+        return $directory;
+    }
+
+    private function fileName(string $filename): string
+    {
+        if (preg_match('/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/', $filename) !== 1 || str_contains($filename, '..')) {
+            throw new IntegrationException('Invalid file name.');
+        }
+
+        return $filename;
+    }
+
     public function power(string $identifier, string $signal): void
     {
         if ($this->client === null) {
