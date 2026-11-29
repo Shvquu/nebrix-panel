@@ -26,6 +26,9 @@ use Nebrix\Status\StatusService;
  */
 class DashboardWidgets
 {
+    /** @var array<int, array<string, mixed>|null> onboarding of the current page (set by available(), used once by data()) */
+    private array $onboardingMemo = [];
+
     public function __construct(
         private readonly DashboardLayout $layout,
         private readonly ServiceRepository $services,
@@ -51,10 +54,12 @@ class DashboardWidgets
      */
     public function available(User $user): array
     {
+        // The checklist is evaluated once per page: data() reuses this result.
+        $this->onboardingMemo = [$user->id => $this->onboarding->forUser($user)];
         $available = [];
         foreach (array_keys(DashboardLayout::WIDGETS) as $id) {
             $offered = match ($id) {
-                'onboarding' => $this->onboarding->forUser($user) !== null,
+                'onboarding' => $this->onboardingMemo[$user->id] !== null,
                 'tickets' => $this->settings->bool('system.tickets_enabled'),
                 'community' => $this->discord->isEnabled() || $this->discord->inviteUrl() !== '' || $this->discord->link($user->id) !== null,
                 default => true,
@@ -91,8 +96,9 @@ class DashboardWidgets
         };
 
         if (in_array('onboarding', $visible, true)) {
-            $data['onboarding'] = $this->onboarding->forUser($user);
+            $data['onboarding'] = array_key_exists($user->id, $this->onboardingMemo) ? $this->onboardingMemo[$user->id] : $this->onboarding->forUser($user);
         }
+        $this->onboardingMemo = [];
 
         if (in_array('services', $visible, true)) {
             // Services by portal group; order buttons for the categories that can be ordered.

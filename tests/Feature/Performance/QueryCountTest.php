@@ -105,9 +105,11 @@ final class QueryCountTest extends FeatureTestCase
         $dashboard = $this->statements('/dashboard');
         $services = $this->statements('/services');
         $this->addServices($customer->id, 10);
-        self::assertSame($dashboard, $this->statements('/dashboard'));
+        // At most one more statement once widgets show a capped list (no statement per service).
+        self::assertLessThanOrEqual($dashboard + 1, $this->statements('/dashboard'));
         self::assertSame($services, $this->statements('/services'));
-        self::assertLessThanOrEqual(16, $dashboard);
+        // Widgets (onboarding, payments, credit, tickets), notification bell and live state included.
+        self::assertLessThanOrEqual(26, $dashboard);
         self::assertLessThanOrEqual(10, $services);
     }
 

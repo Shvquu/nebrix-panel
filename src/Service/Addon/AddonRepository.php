@@ -192,6 +192,34 @@ class AddonRepository
         ));
     }
 
+    /**
+     * renewable() for several services in one query (lists without a query per service).
+     *
+     * @param array<int, string> $periodStarts service ID => start of the next period
+     * @return array<int, list<array<string, mixed>>> service ID => add-ons billed with that renewal
+     */
+    public function renewableForServices(array $periodStarts): array
+    {
+        $result = array_fill_keys(array_keys($periodStarts), []);
+        if ($periodStarts === []) {
+            return $result;
+        }
+        $ids = array_map('intval', array_keys($periodStarts));
+        $rows = $this->db->fetchAll(
+            'SELECT * FROM `nx_service_addons` WHERE `service_id` IN (' . implode(',', array_fill(0, count($ids), '?')) . ") AND `status` IN ('pending', 'active') ORDER BY `id`",
+            $ids,
+        );
+        foreach ($rows as $row) {
+            $serviceId = (int) $row['service_id'];
+            $cancelAt = $row['cancel_at'];
+            if ($cancelAt === null || (string) $cancelAt > $periodStarts[$serviceId]) {
+                $result[$serviceId][] = self::decodeBooked($row);
+            }
+        }
+
+        return $result;
+    }
+
     /** Units of an add-on a service already holds or has booked (towards the maximum quantity). */
     public function bookedQuantity(int $serviceId, int $addonId): int
     {

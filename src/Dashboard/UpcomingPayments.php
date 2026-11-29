@@ -90,6 +90,11 @@ class UpcomingPayments
             [$user->id, $until],
         );
         $decision = $this->taxes->decide($user);
+        $periodStarts = [];
+        foreach ($services as $service) {
+            $periodStarts[(int) $service['id']] = (string) $service['next_due_at'];
+        }
+        $addonsByService = $this->addons->renewableForServices($periodStarts);
         foreach ($services as $service) {
             if (isset($invoiced[(int) $service['id']]) || !BillingCycle::isRecurring((string) $service['billing_cycle'])) {
                 continue;
@@ -97,7 +102,7 @@ class UpcomingPayments
             $net = (int) ($service['next_recurring_amount'] ?? $service['recurring_amount']);
             $rate = $service['product_tax_rate_bp'] !== null ? $decision->rate((int) $service['product_tax_rate_bp']) : (int) $service['tax_rate_bp'];
             $gross = $net + Money::tax($net, $rate);
-            foreach ($this->addons->renewable((int) $service['id'], (string) $service['next_due_at']) as $addon) {
+            foreach ($addonsByService[(int) $service['id']] ?? [] as $addon) {
                 $addonNet = max(0, (int) $addon['recurring_amount']);
                 $gross += $addonNet + Money::tax($addonNet, $decision->rate((int) $addon['tax_rate_bp']));
             }
