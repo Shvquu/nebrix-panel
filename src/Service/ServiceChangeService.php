@@ -636,6 +636,11 @@ class ServiceChangeService
             if ($product === null || !ProductPricing::offersCycle($product, $service->billingCycle)) {
                 continue;
             }
+            // A game server stays with its game (a package change never changes the installed game).
+            $gameId = (int) ($service->attributes['game_id'] ?? 0);
+            if ($gameId > 0 && (int) ($product['game_id'] ?? 0) !== $gameId) {
+                continue;
+            }
             // Products reserved for a customer group are only offered to its members.
             if ($selfService && $product['customer_group_id'] !== null && (int) $product['customer_group_id'] !== $owner?->customerGroupId) {
                 continue;

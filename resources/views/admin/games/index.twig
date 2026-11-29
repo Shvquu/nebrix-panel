@@ -1,0 +1,26 @@
+{% extends 'layouts/admin.twig' %}
+{% block title %}{{ 'Games'|t }}{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div><h1>{{ 'Games'|t }}</h1><p class="muted">{{ 'Customers choose a game before they order a game server. Assign game server products to a game in the product form.'|t }}</p></div>
+    {% if can('products.manage') %}<div class="actions"><a class="btn btn-primary" href="/admin/games/create">{{ 'New game'|t }}</a></div>{% endif %}
+</div>
+<div class="card">
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th></th><th>{{ 'Game'|t }}</th><th>{{ 'Status'|t }}</th><th>{{ 'Egg'|t }}</th><th class="text-right">{{ 'Products'|t }}</th><th class="text-right">{{ 'Services'|t }}</th><th></th></tr></thead>
+        <tbody>
+        {% for g in games %}
+            <tr>
+                <td class="game-thumb-cell">{% if g.image %}<img class="game-thumb" src="/media/games/{{ g.image }}" alt="">{% endif %}</td>
+                <td><a href="/admin/games/{{ g.id }}"><strong>{{ g.name }}</strong></a><div class="small muted mono">/products/gameserver/{{ g.slug }}</div></td>
+                <td>{% if g.is_active %}<span class="badge badge-success">{{ 'active'|t }}</span>{% else %}<span class="badge badge-neutral">{{ 'inactive'|t }}</span>{% endif %}</td>
+                <td class="small mono">{% if g.egg_id %}{{ g.nest_id ? g.nest_id ~ ' / ' : '' }}{{ g.egg_id }}{% else %}–{% endif %}</td>
+                <td class="text-right">{{ g.product_count }}</td>
+                <td class="text-right">{{ g.service_count }}</td>
+                <td class="actions">{% if g.is_active and g.product_count > 0 %}<a class="btn btn-sm btn-outline" href="/products/gameserver/{{ g.slug }}" target="_blank" rel="noopener">{{ 'Open'|t }}</a>{% endif %}</td>
+            </tr>
+        {% else %}<tr><td colspan="7" class="empty">{{ 'No games yet. Without games, the game server page shows all game server products as before.'|t }}</td></tr>{% endfor %}
+        </tbody>
+    </table></div>
+</div>
+{% endblock %}

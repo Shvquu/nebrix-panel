@@ -89,6 +89,9 @@ class ProvisioningService
             $id = $this->services->create([
                 'user_id' => (int) $order['user_id'],
                 'product_id' => (int) $product['id'],
+                // The game as ordered (game servers); its egg is used when the product has none.
+                'game_id' => ($item['game_id'] ?? null) !== null ? (int) $item['game_id'] : null,
+                'game_name' => ($item['game_name'] ?? null) !== null ? (string) $item['game_name'] : null,
                 'order_item_id' => (int) $item['id'],
                 'integration_id' => $product['integration_id'] !== null ? (int) $product['integration_id'] : null,
                 'category' => (string) $product['category'],

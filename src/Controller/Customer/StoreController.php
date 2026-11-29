@@ -12,6 +12,7 @@ use Nebrix\Catalog\BillingCycle;
 use Nebrix\Catalog\ProductCategory;
 use Nebrix\Catalog\ProductConfigurator;
 use Nebrix\Catalog\ProductPricing;
+use Nebrix\Game\GameRepository;
 use Nebrix\Http\Controller;
 use Nebrix\Http\HttpException;
 use Nebrix\Http\Request;
@@ -31,6 +32,7 @@ final class StoreController extends Controller
         private readonly \Nebrix\Billing\Sales\SaleService $sales,
         private readonly AddonRepository $addons,
         private readonly CartService $carts,
+        private readonly GameRepository $games,
     ) {
     }
 
@@ -43,6 +45,17 @@ final class StoreController extends Controller
         $search = mb_substr(trim($request->string('search')), 0, 100);
         $category = $request->string('category');
         $category = array_key_exists($category, ProductCategory::labels()) ? $category : '';
+        // Game servers: the customer chooses the game first (?game=slug shows its packages).
+        $games = [];
+        foreach ($this->games->active() as $row) {
+            $games[(int) $row['id']] = $row;
+        }
+        $game = null;
+        if ($request->string('game') !== '') {
+            $game = $this->games->findActiveBySlug($request->string('game')) ?? throw HttpException::notFound();
+            $group = 'gameserver';
+        }
+        $gameCards = [];
         $grouped = [];
         $moreDomains = 0;
         foreach ($this->products->orderable($user->customerGroupId) as $product) {
@@ -52,7 +65,13 @@ final class StoreController extends Controller
             if ($category !== '' && $product['category'] !== $category) {
                 continue;
             }
-            if ($search !== '' && mb_stripos($product['name'] . ' ' . $product['description'] . ' ' . $product['features'], $search) === false) {
+            $gameId = ($product['game_id'] ?? null) !== null ? (int) $product['game_id'] : null;
+            // Products of a deactivated game are hidden with it; with a game chosen only its products count.
+            if (($gameId !== null && !isset($games[$gameId])) || ($game !== null && $gameId !== (int) $game['id'])) {
+                continue;
+            }
+            $product['game_name'] = $gameId !== null ? (string) $games[$gameId]['name'] : null;
+            if ($search !== '' && mb_stripos($product['name'] . ' ' . $product['description'] . ' ' . $product['features'] . ' ' . $product['game_name'], $search) === false) {
                 continue;
             }
             // Hundreds of imported TLDs: the most popular ones as cards, the rest through the search.
@@ -67,10 +86,30 @@ final class StoreController extends Controller
             $product['max_cycle_bp'] = $cycles !== [] ? max($cycles) : 0;
             // Section headings of the website ("# Network") are not repeated in the shop cards.
             $product['feature_list'] = array_values(array_filter(array_map('trim', explode("\n", (string) $product['features'])), static fn (string $line): bool => $line !== '' && !str_starts_with($line, '#')));
+            if ($gameId !== null && $game === null && $search === '') {
+                // A card per game with its lowest price (per month, shown with the product's own cycle).
+                $months = max(1, BillingCycle::months((string) $product['billing_cycle']));
+                $card = $gameCards[$gameId] ?? ['game' => $games[$gameId], 'count' => 0, 'from' => null, 'per_month' => null];
+                $card['count']++;
+                if ($card['per_month'] === null || $product['quote']['recurring'] / $months < $card['per_month']) {
+                    $card['per_month'] = $product['quote']['recurring'] / $months;
+                    $card['from'] = ['amount' => (int) $product['quote']['recurring'], 'currency' => (string) $product['currency'], 'cycle' => (string) $product['billing_cycle']];
+                }
+                $gameCards[$gameId] = $card;
+                $grouped[(string) $product['category']] ??= [];
+                continue;
+            }
             $grouped[(string) $product['category']][] = $product;
         }
+        if ($game !== null) {
+            $grouped[ProductCategory::MINECRAFT] ??= []; // the game's header, even when nothing can be ordered now
+        }
+        // Cards in the order of the games (sort order of Admin → Games).
+        $gameCards = array_values(array_filter(array_map(static fn (int $id): ?array => $gameCards[$id] ?? null, array_keys($games))));
 
         return $this->render($request, 'customer/store/index.twig', [
+            'game_cards' => $gameCards,
+            'game' => $game,
             'grouped' => $grouped,
             'more_domains' => $moreDomains,
             'sale' => $this->sales->banner(),
@@ -153,8 +192,13 @@ final class StoreController extends Controller
             }
         }
 
+        $game = ($product['game_id'] ?? null) !== null ? $this->games->find((int) $product['game_id']) : null;
+
         return $this->render($request, 'customer/store/order.twig', [
             'product' => $product,
+            'game' => $game !== null && (int) $game['is_active'] === 1 ? $game : null,
+            // The chosen resources ("8 GB memory, 2 cores, 1 database …"), singular/plural per value.
+            'configuration_summary' => is_array($quote['configuration'] ?? null) ? ProductConfigurator::summary((string) $product['category'], $quote['configuration']) : [],
             'prefill' => $prefill,
             'options' => ProductCategory::get((string) $product['category'])['options'],
             'ranges' => ProductConfigurator::ranges($product),

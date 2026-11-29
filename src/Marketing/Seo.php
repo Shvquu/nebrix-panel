@@ -121,6 +121,25 @@ class Seo
                     $this->breadcrumbs([$home, $products, [$title, $path]]),
                     ...$this->products($items, $path, $this->translator->translate((string) ($current['teaser'] ?? ''))),
                 ]);
+            case 'website/game.twig':
+                // Page of one game (game catalog): below the game server page.
+                $game = is_array($context['game'] ?? null) ? $context['game'] : [];
+                $path = '/products/gameserver/' . (string) ($game['slug'] ?? '');
+                $teaser = (string) ($game['short_description'] ?? '');
+                $items = [];
+                foreach (is_array($context['tabs'] ?? null) ? $context['tabs'] : [] as $tab) {
+                    foreach ($tab['products'] as $product) {
+                        $items[] = ['price' => (int) $product['price_gross']] + $product;
+                    }
+                }
+
+                return $this->page($path, [
+                    $this->breadcrumbs([$home, $products, [$this->translator->translate('Game server'), '/products/gameserver'], [(string) ($game['name'] ?? ''), $path]]),
+                    ...$this->products($items, $path, $teaser),
+                ], [
+                    'description' => $teaser,
+                    'image' => isset($game['image']) && is_string($game['image']) && preg_match(MediaStore::NAME_PATTERN, $game['image']) === 1 ? $this->url('/media/games/' . $game['image']) : null,
+                ]);
             default:
                 return $this->page(null);
         }

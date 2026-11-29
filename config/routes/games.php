@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+use Nebrix\Controller\Admin;
+use Nebrix\Controller\GameImageController;
+use Nebrix\Controller\WebsiteController;
+use Nebrix\Http\Router;
+
+/*
+ * Game catalog: page of a game on the website (the game picker itself is
+ * /products/gameserver), cover images, administration (Catalog → Games).
+ */
+return static function (Router $r): void {
+    $r->get('/products/gameserver/{game:[a-z0-9]+(?:-[a-z0-9]+)*}', [WebsiteController::class, 'game']);
+    $r->get('/media/games/{name:[a-f0-9]{32}\.(?:png|jpg)}', [GameImageController::class, 'show']);
+
+    // Viewing needs products.view; the controller re-checks products.manage for changes.
+    $r->group(['prefix' => '/admin', 'middleware' => ['auth', 'staff', 'permission:products.view']], static function (Router $r): void {
+        $r->get('/games', [Admin\GameController::class, 'index']);
+        $r->get('/games/create', [Admin\GameController::class, 'create']);
+        $r->post('/games', [Admin\GameController::class, 'store']);
+        $r->get('/games/{id:\d+}', [Admin\GameController::class, 'edit']);
+        $r->post('/games/{id:\d+}', [Admin\GameController::class, 'update']);
+        $r->post('/games/{id:\d+}/delete', [Admin\GameController::class, 'delete']);
+    });
+};

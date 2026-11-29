@@ -132,12 +132,13 @@ final class ProductCategory
                     'auth_code' => ['label' => 'Auth code (only for transfers from another provider)', 'rules' => 'nullable|string|max:64|regex:/^[\x21-\x7E]*$/', 'secret' => true],
                 ],
             ],
+            // Key "minecraft" kept for existing products and services; every game uses it (Admin → Games).
             self::MINECRAFT => [
-                'label' => 'Minecraft / game server',
+                'label' => 'Game server',
                 'integration' => 'pterodactyl',
                 'config' => [
                     'nest_id' => ['label' => 'Nest ID (Pterodactyl 1.x only)', 'rules' => 'nullable|int|min:1', 'help' => 'Pterodactyl 2.x has no nests – leave empty there.'],
-                    'egg_id' => ['label' => 'Egg ID', 'rules' => 'required|int|min:1'],
+                    'egg_id' => ['label' => 'Egg ID (empty = egg of the game)', 'rules' => 'nullable|int|min:1', 'help' => 'Required without a game. With a game, an egg entered here overrides the egg of the game.'],
                     'location_id' => ['label' => 'Location ID', 'rules' => 'required|int|min:1'],
                     'memory_mb' => ['label' => 'Memory (MB)', 'rules' => 'required|int|min:128|max:1048576', 'default' => 4096],
                     'swap_mb' => ['label' => 'Swap (MB, -1 = unlimited)', 'rules' => 'required|int|min:-1|max:1048576', 'default' => 0],
@@ -147,8 +148,8 @@ final class ProductCategory
                     'databases' => ['label' => 'Databases', 'rules' => 'required|int|min:0|max:100', 'default' => 1],
                     'allocations' => ['label' => 'Additional ports', 'rules' => 'required|int|min:0|max:100', 'default' => 1],
                     'backups' => ['label' => 'Backups', 'rules' => 'required|int|min:0|max:100', 'default' => 2],
-                    'docker_image' => ['label' => 'Docker image (empty = egg default)', 'rules' => 'nullable|string|max:255|regex:/^[A-Za-z0-9._\/:@-]*$/'],
-                    'environment' => ['label' => 'Environment overrides (JSON object)', 'rules' => 'nullable|json|max:5000', 'type' => 'json', 'help' => 'Values for egg variables, e.g. {"SERVER_JARFILE": "server.jar"}. Missing variables use the egg defaults.'],
+                    'docker_image' => ['label' => 'Docker image (empty = image of the game or egg default)', 'rules' => 'nullable|string|max:255|regex:/^[A-Za-z0-9._\/:@-]*$/'],
+                    'environment' => ['label' => 'Environment overrides (JSON object)', 'rules' => 'nullable|json|max:5000', 'type' => 'json', 'help' => 'Values for egg variables, e.g. {"SERVER_JARFILE": "server.jar"}. They override the values of the game; missing variables use the egg defaults.'],
                 ] + ProductConfigurator::configFields(self::MINECRAFT),
                 'options' => [
                     'server_name' => ['label' => 'Server name', 'rules' => 'required|string|max:60|regex:/^[\p{L}\p{N} ._-]+$/u'],
@@ -201,9 +202,10 @@ final class ProductCategory
     {
         return [
             'server' => ['label' => 'Server', 'icon' => 'server', 'categories' => [self::VPS, self::LXC, self::DEDICATED]],
+            'gameserver' => ['label' => 'Game servers', 'icon' => 'gamepad', 'categories' => [self::MINECRAFT]],
             'teamspeak' => ['label' => 'TeamSpeak', 'icon' => 'headset', 'categories' => [self::TEAMSPEAK]],
             'web' => ['label' => 'Web & domains', 'icon' => 'globe', 'categories' => [self::WEBHOSTING, self::DOMAIN]],
-            'more' => ['label' => 'More services', 'icon' => 'grid', 'categories' => [self::MINECRAFT, self::NEXTCLOUD]],
+            'more' => ['label' => 'More services', 'icon' => 'grid', 'categories' => [self::NEXTCLOUD]],
         ];
     }
 

@@ -1,9 +1,10 @@
 {% extends 'layouts/customer.twig' %}
 {% block title %}{{ service.name }}{% endblock %}
 {% block content %}
-<div class="page-header"><div><h1>{{ service.name }} <span class="badge {{ service.status|status_class }}">{{ service.status|t }}</span></h1><p class="muted">{{ service.category|humanize|t }} · <a href="/services">&larr; {{ 'My services'|t }}</a></p></div></div>
+<div class="page-header"><div><h1>{{ service.name }} <span class="badge {{ service.status|status_class }}">{{ service.status|t }}</span></h1><p class="muted">{{ include('partials/service_type.twig', {category: service.category, game: service.attributes.game_name ?? null}) }} · <a href="/services">&larr; {{ 'My services'|t }}</a></p></div></div>
 
 {% if service.status == 'pending' or service.status == 'provisioning' %}<div class="alert alert-info">{{ 'Your service is being set up. This page updates when it is ready.'|t }}</div>{% endif %}
+{% if game_notes|default(null) and service.status in ['pending', 'provisioning', 'active'] %}<div class="alert alert-info"><strong>{{ service.attributes.game_name ?? 'Game server'|t }}:</strong> <span class="game-notes">{{ game_notes }}</span></div>{% endif %}
 {% if service.status == 'failed' %}<div class="alert alert-warning">{{ 'The setup is delayed. Our team has been notified and will complete it as soon as possible.'|t }}</div>{% endif %}
 {% if shared %}<div class="alert alert-info">{{ 'This service belongs to another account that shared it with you.'|t }}</div>{% endif %}
 {% if service.status == 'suspended' %}<div class="alert alert-danger">{{ 'This service is suspended.'|t }}{% if renewal %} <a href="/invoices/{{ renewal.id }}">{{ 'Pay the open invoice to reactivate it.'|t }}</a>{% endif %}</div>{% endif %}

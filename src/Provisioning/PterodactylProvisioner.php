@@ -6,6 +6,8 @@ namespace Nebrix\Provisioning;
 
 use Nebrix\Auth\User;
 use Nebrix\Database\Connection;
+use Nebrix\Game\GameRepository;
+use Nebrix\Game\GameServerSettings;
 use Nebrix\Integration\Integration;
 use Nebrix\Integration\IntegrationException;
 use Nebrix\Integration\IntegrationManager;
@@ -31,6 +33,7 @@ final class PterodactylProvisioner implements Provisioner, PackageChangeable
         private readonly ServiceRepository $services,
         private readonly Connection $db,
         private readonly LoggerInterface $logger,
+        private readonly GameRepository $games,
     ) {
     }
 
@@ -78,16 +81,17 @@ final class PterodactylProvisioner implements Provisioner, PackageChangeable
         $externalId = 'nebrix-service-' . $service->id;
         $server = $client->findServerByExternalId($externalId);
         if ($server === null) {
-            $nest = (int) $service->config('nest_id', 0);
-            $egg = $client->egg($nest > 0 ? $nest : null, (int) $service->config('egg_id'));
-            $overrides = json_decode((string) ($service->config('environment') ?: '{}'), true);
-            $environment = array_merge($egg['variables'], is_array($overrides) ? array_map('strval', $overrides) : []);
+            // Egg, image and environment of the product, missing values from the service's game.
+            $gameId = (int) ($service->attributes['game_id'] ?? 0);
+            $settings = GameServerSettings::resolve($service->config, $gameId > 0 ? $this->games->find($gameId) : null);
+            $egg = $client->egg($settings['nest_id'], $settings['egg_id']);
+            $environment = array_merge($egg['variables'], $settings['environment']);
 
             $server = $client->createServer([
                 'name' => mb_substr((string) $service->option('server_name', 'Game server #' . $service->id), 0, 191),
                 'user' => (int) $panelUser['id'],
-                'egg' => (int) $service->config('egg_id'),
-                'docker_image' => (string) ($service->config('docker_image') ?: $egg['docker_image']),
+                'egg' => $settings['egg_id'],
+                'docker_image' => $settings['docker_image'] !== '' ? $settings['docker_image'] : $egg['docker_image'],
                 'startup' => $egg['startup'],
                 'environment' => $environment,
                 'limits' => [

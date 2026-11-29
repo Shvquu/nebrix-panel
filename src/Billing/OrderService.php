@@ -697,8 +697,13 @@ class OrderService
                 $bundleNote = $priced['bundle_discount'] > 0 && $prices['bundle'] !== null ? ' · ' . $this->translator->translateTo($language, 'Bundle :name', ['name' => (string) $prices['bundle']['name']]) : '';
                 $domainNote = $product['category'] === ProductCategory::DOMAIN ? ' · ' . $this->translator->translateTo($language, $line['transfer'] ? 'Transfer' : 'Registration') : '';
                 $parent = count($items);
+                // Game servers: the game with its name as ordered (shown with the order and the service).
+                $gameId = ($product['game_id'] ?? null) !== null ? (int) $product['game_id'] : null;
+                $gameName = $gameId !== null ? $this->db->fetchValue('SELECT `name` FROM `nx_games` WHERE `id` = ?', [$gameId]) : null;
                 $items[] = [
                     'product_id' => (int) $product['id'],
+                    'game_id' => is_string($gameName) ? $gameId : null,
+                    'game_name' => is_string($gameName) ? mb_substr($gameName, 0, 100) : null,
                     'description' => mb_substr(trim(sprintf('%s (%s)%s', $product['name'], $cycleLabel, $label !== '' ? ' – ' . $label : '')) . $domainNote . $resources . $promoNote . $bundleNote . ($priced['coupon'] > 0 || $priced['coupon_recurring'] > 0 || count($prices['lines']) === 1 ? $couponNote : ''), 0, 255),
                     'quantity' => 1,
                     'unit_price' => $priced['price'],

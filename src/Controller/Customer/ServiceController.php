@@ -92,6 +92,10 @@ final class ServiceController extends Controller
             'addons' => $service->userId === $this->user($request)->id ? $this->container->get(\Nebrix\Service\Addon\AddonService::class)->overview($service, $this->user($request)) : null,
             'cycle_change' => $service->userId === $this->user($request)->id ? $this->container->get(\Nebrix\Service\CycleChangeService::class)->options($service) : null,
             'may_manage' => $this->mayManage($request, $service),
+            // Game servers: the notes of the game for the first start (game catalog).
+            'game_notes' => (int) ($service->attributes['game_id'] ?? 0) > 0
+                ? $this->container->get(\Nebrix\Game\GameRepository::class)->find((int) $service->attributes['game_id'])['startup_notes'] ?? null
+                : null,
         ]);
     }
 
