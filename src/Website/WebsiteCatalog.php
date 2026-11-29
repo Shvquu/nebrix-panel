@@ -12,6 +12,7 @@ use Nebrix\Catalog\ProductCategory;
 use Nebrix\Catalog\ProductConfigurator;
 use Nebrix\Catalog\ProductPricing;
 use Nebrix\Core\Clock;
+use Nebrix\Game\GameRepository;
 use Nebrix\Repository\ProductRepository;
 use Nebrix\Settings\SettingsRepository;
 
@@ -48,11 +49,15 @@ final class WebsiteCatalog
     /** @var array<string, list<array<string, mixed>>> prepared products per page (one request) */
     private array $byPage = [];
 
+    /** @var array<int, array<string, mixed>>|null active games by ID (one request) */
+    private ?array $activeGames = null;
+
     public function __construct(
         private readonly ProductRepository $repository,
         private readonly SettingsRepository $settings,
         private readonly Clock $clock,
         private readonly SaleService $sales,
+        private readonly GameRepository $games,
     ) {
     }
 
@@ -62,7 +67,7 @@ final class WebsiteCatalog
      */
     public function forRequest(): self
     {
-        return new self($this->repository, $this->settings, $this->clock, $this->sales);
+        return new self($this->repository, $this->settings, $this->clock, $this->sales, $this->games);
     }
 
     /**
@@ -130,18 +135,26 @@ final class WebsiteCatalog
     }
 
     /**
-     * Tabs of a product page: one per product line and kind (configurator,
-     * packages), in the order of the products.
+     * Tabs of a product page: one per game, product line and kind
+     * (configurator, packages), in the order of the products. The title is
+     * the product line and/or the game (null: the kind alone names the tab).
      *
-     * @return list<array{key: string, line: string|null, kind: string, products: list<array<string, mixed>>, sold_out: bool}>
+     * @param int|null $game null = all products, 0 = products without a game, ID = products of that game
+     * @return list<array{key: string, line: string|null, title: string|null, game: int|null, kind: string, products: list<array<string, mixed>>, sold_out: bool}>
      */
-    public function tabs(string $page): array
+    public function tabs(string $page, ?int $game = null): array
     {
         $tabs = [];
-        foreach ($this->productsOf($page) as $product) {
+        foreach ($this->productsFor($page, $game) as $product) {
             $kind = $product['configurator'] !== null ? 'configurator' : 'packages';
-            $key = $kind . ':' . ($product['line'] ?? '');
-            $tabs[$key] ??= ['key' => 'tab-' . substr(hash('sha256', $key), 0, 10), 'line' => $product['line'], 'kind' => $kind, 'products' => [], 'sold_out' => true];
+            $key = $kind . ':' . ($product['game_id'] ?? '') . ':' . ($product['line'] ?? '');
+            // On the page of one game its name is the heading; elsewhere the tab names the game.
+            $gameName = $game === null && $product['game_id'] !== null ? (string) ($this->activeGames()[$product['game_id']]['name'] ?? '') : '';
+            $title = implode(' · ', array_filter([$gameName, (string) ($product['line'] ?? '')], static fn (string $part): bool => $part !== ''));
+            if ($title === '' && $game !== null && $game > 0) {
+                $title = (string) ($this->activeGames()[$game]['name'] ?? '');
+            }
+            $tabs[$key] ??= ['key' => 'tab-' . substr(hash('sha256', $key), 0, 10), 'line' => $product['line'], 'title' => $title !== '' ? $title : null, 'game' => $product['game_id'], 'kind' => $kind, 'products' => [], 'sold_out' => true];
             $tabs[$key]['products'][] = $product;
             $tabs[$key]['sold_out'] = $tabs[$key]['sold_out'] && $product['sold_out'];
         }
@@ -150,15 +163,16 @@ final class WebsiteCatalog
     }
 
     /**
-     * Running promotions of a page: highest discount, earliest end, whether
-     * stock is limited.
+     * Running promotions of a page (or of one game on it): highest discount,
+     * earliest end, whether stock is limited.
      *
+     * @param int|null $game see tabs()
      * @return array{bp: int, percent: string, ends_at: string, limited: bool, permanent: bool, name: string|null}|null
      */
-    public function promotion(string $page): ?array
+    public function promotion(string $page, ?int $game = null): ?array
     {
         $promotion = null;
-        foreach ($this->productsOf($page) as $product) {
+        foreach ($this->productsFor($page, $game) as $product) {
             if ($product['promo'] === null || $product['sold_out']) {
                 continue;
             }
@@ -174,6 +188,110 @@ final class WebsiteCatalog
         }
 
         return $promotion;
+    }
+
+    /**
+     * Game picker of the game server page: active games with public
+     * products, each with the lowest price (incl. promotions, like the
+     * prices on the page) and whether everything is sold out.
+     *
+     * @return list<array{id: int, slug: string, name: string, short_description: string, image: string|null, count: int, sold_out: bool, promo: bool, from: array{gross: int, currency: string, cycle: string}|null, updated_at: string}>
+     */
+    public function games(): array
+    {
+        $cards = [];
+        foreach ($this->activeGames() as $id => $game) {
+            $products = $this->productsFor('gameserver', $id);
+            if ($products === []) {
+                continue;
+            }
+            $cards[] = [
+                'id' => $id,
+                'slug' => (string) $game['slug'],
+                'name' => (string) $game['name'],
+                'short_description' => (string) ($game['short_description'] ?? ''),
+                'image' => $game['image'] !== null ? (string) $game['image'] : null,
+                'count' => count($products),
+                'sold_out' => array_filter($products, static fn (array $p): bool => !$p['sold_out']) === [],
+                'promo' => array_filter($products, static fn (array $p): bool => $p['promo'] !== null && !$p['sold_out']) !== [],
+                'from' => self::cheapest($products),
+                'updated_at' => (string) $game['updated_at'],
+            ];
+        }
+
+        return $cards;
+    }
+
+    /**
+     * An active game with public products (its page), or null.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function game(string $slug): ?array
+    {
+        foreach ($this->games() as $card) {
+            if ($card['slug'] === $slug) {
+                return $card + ['game' => $this->activeGames()[$card['id']]];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The lowest price of the products that are not sold out, compared per
+     * month (a quarterly package is not "cheaper" than a monthly one only
+     * because of its period) and shown with the product's own billing cycle.
+     *
+     * @param list<array<string, mixed>> $products presented products
+     * @return array{gross: int, currency: string, cycle: string}|null
+     */
+    public static function cheapest(array $products): ?array
+    {
+        $cheapest = null;
+        $best = null;
+        foreach ($products as $product) {
+            if ($product['sold_out']) {
+                continue;
+            }
+            $perMonth = (int) $product['price_gross'] / max(1, (int) $product['cycle_months']);
+            if ($best === null || $perMonth < $best) {
+                $best = $perMonth;
+                $cheapest = ['gross' => (int) $product['price_gross'], 'currency' => (string) $product['currency'], 'cycle' => (string) $product['billing_cycle']];
+            }
+        }
+
+        return $cheapest;
+    }
+
+    /**
+     * Products of a page, optionally of one game (ID) or without a game (0).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function productsFor(string $page, ?int $game): array
+    {
+        $products = $this->productsOf($page);
+        if ($game === null) {
+            return $products;
+        }
+
+        return array_values(array_filter($products, static fn (array $p): bool => $game === 0 ? $p['game_id'] === null : $p['game_id'] === $game));
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function activeGames(): array
+    {
+        if ($this->activeGames === null) {
+            $this->activeGames = [];
+            foreach ($this->games->active() as $game) {
+                $this->activeGames[(int) $game['id']] = $game;
+            }
+        }
+
+        return $this->activeGames;
     }
 
     /**
@@ -269,7 +387,11 @@ final class WebsiteCatalog
      */
     private function publicProducts(): array
     {
-        return $this->products ??= $this->repository->publicListing();
+        // Products of a deactivated game are hidden with it.
+        return $this->products ??= array_values(array_filter(
+            $this->repository->publicListing(),
+            fn (array $product): bool => ($product['game_id'] ?? null) === null || isset($this->activeGames()[(int) $product['game_id']]),
+        ));
     }
 
     /**
@@ -352,6 +474,7 @@ final class WebsiteCatalog
             'slug' => (string) $product['slug'],
             'name' => (string) $product['name'],
             'category' => (string) $product['category'],
+            'game_id' => ($product['game_id'] ?? null) !== null ? (int) $product['game_id'] : null,
             'line' => trim((string) ($product['website_line'] ?? '')) !== '' ? trim((string) $product['website_line']) : null,
             'description' => (string) ($product['description'] ?? ''),
             'sections' => self::sections((string) ($product['features'] ?? '')),
@@ -432,19 +555,21 @@ final class WebsiteCatalog
 
     /**
      * Technical data of a product ("Configuration" on the cards): text to
-     * translate with its values.
+     * translate with its values; "count" selects the singular or plural
+     * form of texts with "|" (Translator::plural()).
      *
      * @param array<string, mixed> $config
-     * @return list<array{text: string, params: array<string, string>}>
+     * @return list<array{text: string, params: array<string, string>, count: int|null}>
      */
     private static function specs(string $category, array $config): array
     {
         $int = static fn (string $key): int => (int) ($config[$key] ?? 0);
         $gb = static fn (int $mb): string => $mb % 1024 === 0 ? (string) ($mb / 1024) : number_format($mb / 1024, 1, '.', '');
-        $spec = static fn (string $text, array $params = []): array => ['text' => $text, 'params' => array_map('strval', $params)];
+        $spec = static fn (string $text, array $params = [], ?int $count = null): array => ['text' => $text, 'params' => array_map('strval', $params), 'count' => $count];
+        $counted = static fn (string $text, int $n): array => $spec($text, ['n' => $n], $n);
         $specs = match ($category) {
             ProductCategory::VPS, ProductCategory::LXC => [
-                $spec(':n cores', ['n' => $int('cores')]),
+                $counted(':n core|:n cores', $int('cores')),
                 $spec(':n GB memory', ['n' => $gb($int('memory_mb'))]),
                 $spec(':n GB storage', ['n' => $int('disk_gb')]),
                 $int('rate_mbps') > 0 ? $spec(':n MB/s bandwidth', ['n' => $int('rate_mbps')]) : null,
@@ -452,12 +577,12 @@ final class WebsiteCatalog
             ProductCategory::MINECRAFT => [
                 $spec(':n GB memory', ['n' => $gb($int('memory_mb'))]),
                 $spec(':n GB storage', ['n' => $gb($int('disk_mb'))]),
-                $int('cpu_percent') > 0 ? ($int('cpu_percent') % 100 === 0 ? $spec(':n cores', ['n' => intdiv($int('cpu_percent'), 100)]) : $spec(':n % CPU', ['n' => $int('cpu_percent')])) : null,
-                $int('backups') > 0 ? $spec(':n backups', ['n' => $int('backups')]) : null,
-                $int('databases') > 0 ? $spec(':n databases', ['n' => $int('databases')]) : null,
-                $int('allocations') > 0 ? $spec(':n additional ports', ['n' => $int('allocations')]) : null,
+                $int('cpu_percent') > 0 ? ($int('cpu_percent') % 100 === 0 ? $counted(':n core|:n cores', intdiv($int('cpu_percent'), 100)) : $spec(':n % CPU', ['n' => $int('cpu_percent')])) : null,
+                $int('backups') > 0 ? $counted(':n backup|:n backups', $int('backups')) : null,
+                $int('databases') > 0 ? $counted(':n database|:n databases', $int('databases')) : null,
+                $int('allocations') > 0 ? $counted(':n additional port|:n additional ports', $int('allocations')) : null,
             ],
-            ProductCategory::TEAMSPEAK => [$spec(':n slots', ['n' => $int('slots')])],
+            ProductCategory::TEAMSPEAK => [$counted(':n slot|:n slots', $int('slots'))],
             ProductCategory::NEXTCLOUD => [$spec(':n GB storage', ['n' => $int('quota_gb')])],
             ProductCategory::DEDICATED => trim((string) ($config['hardware'] ?? '')) !== '' ? [$spec(':text', ['text' => trim((string) $config['hardware'])])] : [],
             default => [],

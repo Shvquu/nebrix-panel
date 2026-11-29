@@ -64,6 +64,52 @@ final class Translator
         return $translated;
     }
 
+    /**
+     * Text that depends on a number: the key holds the forms separated by
+     * "|" (singular|plural, e.g. ":n database|:n databases"), and so does
+     * the translation (":n Datenbank|:n Datenbanken"). The form is chosen
+     * by the plural rule of the language; ":count" and ":n" are replaced by
+     * the number unless given in $replace. A text without "|" is used as is.
+     *
+     * @param array<string, string|int|float> $replace placeholders written as :name
+     */
+    public function plural(string $message, int|float $count, array $replace = []): string
+    {
+        return $this->pluralTo($this->locale, $message, $count, $replace);
+    }
+
+    /**
+     * plural() in a given language (texts stored for a customer).
+     *
+     * @param array<string, string|int|float> $replace placeholders written as :name
+     */
+    public function pluralTo(string $locale, string $message, int|float $count, array $replace = []): string
+    {
+        $translated = (preg_match('/^[a-z]{2}$/', $locale) === 1 ? $this->catalog($locale) : [])[$message] ?? $message;
+        $forms = explode('|', $translated);
+        $form = $forms[min(self::pluralIndex($locale, $count), count($forms) - 1)];
+        $replace += ['count' => $count, 'n' => $count];
+        // Longer names first, so ":count" is not replaced as ":c…".
+        uksort($replace, static fn (string $a, string $b): int => strlen($b) <=> strlen($a));
+
+        foreach ($replace as $key => $value) {
+            $form = str_replace(':' . $key, (string) $value, $form);
+        }
+
+        return $form;
+    }
+
+    /**
+     * Index of the plural form for a number: 0 = singular (exactly one),
+     * 1 = plural. English and German (and the fallback for other languages)
+     * use these two forms; languages with more forms can be added here.
+     */
+    public static function pluralIndex(string $locale, int|float $count): int
+    {
+        // The same rule for every language offered so far ($locale is the hook for others).
+        return (float) abs($count) === 1.0 ? 0 : 1;
+    }
+
     /** A date in the conventional format of the language (27.11.2026 / 2026-11-27). */
     public static function date(string $locale, \DateTimeInterface $date): string
     {

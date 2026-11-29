@@ -636,6 +636,11 @@ class ServiceChangeService
             if ($product === null || !ProductPricing::offersCycle($product, $service->billingCycle)) {
                 continue;
             }
+            // A game server stays with its game (a package change never changes the installed game).
+            $gameId = (int) ($service->attributes['game_id'] ?? 0);
+            if ($gameId > 0 && (int) ($product['game_id'] ?? 0) !== $gameId) {
+                continue;
+            }
             // Products reserved for a customer group are only offered to its members.
             if ($selfService && $product['customer_group_id'] !== null && (int) $product['customer_group_id'] !== $owner?->customerGroupId) {
                 continue;
@@ -804,12 +809,7 @@ class ServiceChangeService
      */
     private function summary(array $configuration, string $locale, string $category): string
     {
-        $parts = [];
-        foreach (ProductConfigurator::summary($category, $configuration) as $part) {
-            $parts[] = $this->translator->translateTo($locale, $part['text'], $part['params']);
-        }
-
-        return implode(', ', $parts);
+        return ProductConfigurator::summaryText($this->translator, $locale, $category, $configuration);
     }
 
     /** The provisioner, if the service is managed automatically and supports package changes. */

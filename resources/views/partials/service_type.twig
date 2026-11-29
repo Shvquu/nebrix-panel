@@ -1,0 +1,6 @@
+{# Kind of a service for lists and headings: game servers with their game (name as ordered). Params: category, game (string|null). #}
+{%- if category == 'minecraft' -%}
+{{ 'Game server'|t }}{% if game %} · {{ game }}{% endif %}
+{%- else -%}
+{{ category|humanize|t }}
+{%- endif -%}

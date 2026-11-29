@@ -1,0 +1,26 @@
+{# Game picker of the game server page: one card per game with public products (WebsiteCatalog::games()). #}
+{% import 'macros/icons.twig' as i %}
+<div class="site-heading site-heading-tight">
+    <h2>{{ 'Choose your game'|t }}</h2>
+    <p>{{ 'Every game has its own packages and configurator. Choose a game to see its offers.'|t }}</p>
+</div>
+<div class="site-game-grid">
+    {% for g in games %}
+    <a class="site-game-card{{ g.sold_out ? ' is-sold-out' : '' }}" href="/products/gameserver/{{ g.slug }}">
+        <div class="site-game-media">
+            {% if g.image %}<img src="/media/games/{{ g.image }}" alt="" width="640" height="360" loading="lazy">{% else %}<span class="site-game-placeholder">{{ i.icon('gamepad') }}</span>{% endif %}
+            {% if g.sold_out %}<span class="site-game-badge is-muted">{{ 'Sold out'|t }}</span>{% elseif g.promo %}<span class="site-game-badge">{{ i.icon('percent') }} {{ 'Promotion'|t }}</span>{% endif %}
+        </div>
+        <div class="site-game-body">
+            <h3>{{ g.name }}</h3>
+            {% if g.short_description %}<p>{{ g.short_description }}</p>{% endif %}
+            {% if g.sold_out %}
+                <span class="site-from">{{ 'Available again soon'|t }}</span>
+            {% elseif g.from %}
+                <span class="site-from">{{ 'from'|t }} <strong>{{ g.from.gross|money(g.from.currency) }}</strong> {{ include('website/_cycle.twig', {cycle: g.from.cycle}) }}</span>
+            {% endif %}
+            <span class="site-more">{{ 'View offers'|t }} {{ i.icon('arrow-right') }}</span>
+        </div>
+    </a>
+    {% endfor %}
+</div>

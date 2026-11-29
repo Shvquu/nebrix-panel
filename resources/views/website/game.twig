@@ -1,0 +1,100 @@
+{% extends 'layouts/website.twig' %}
+{% import 'macros/icons.twig' as i %}
+{% block title %}{{ ':game server'|t({game: game.name}) }}{% endblock %}
+{% block description %}{{ game.short_description ?: current.teaser|t }}{% endblock %}
+{% block content %}
+<section class="site-banner site-game-banner">
+    <div class="site-particles" aria-hidden="true">{% for n in 1..8 %}<span class="pt pt-{{ n }}"></span>{% endfor %}</div>
+    <div class="site-container site-game-hero">
+        <div class="site-game-hero-text">
+            <a class="site-game-back" href="/products/gameserver">&larr; {{ 'All games'|t }}</a>
+            <h1>{{ ':game server'|t({game: game.name}) }}</h1>
+            {% if game.short_description %}<p class="site-lead">{{ game.short_description }}</p>{% endif %}
+            {% if minimum.memory_gb > 0 or minimum.disk_gb > 0 or minimum.cores > 0 %}
+            <ul class="site-game-minimum" aria-label="{{ 'Minimum resources'|t }}">
+                {% if minimum.memory_gb > 0 %}<li>{{ i.icon('zap') }} {{ 'from :n GB memory'|t({n: minimum.memory_gb}) }}</li>{% endif %}
+                {% if minimum.cores > 0 %}<li>{{ i.icon('cpu') }} {{ 'from :n core|from :n cores'|plural(minimum.cores) }}</li>{% endif %}
+                {% if minimum.disk_gb > 0 %}<li>{{ i.icon('database') }} {{ 'from :n GB storage'|t({n: minimum.disk_gb}) }}</li>{% endif %}
+            </ul>
+            {% endif %}
+        </div>
+        {% if game.image %}<div class="site-game-hero-media"><img src="/media/games/{{ game.image }}" alt="{{ game.name }}" width="640" height="360"></div>{% endif %}
+    </div>
+</section>
+
+<section class="site-section site-section-products">
+    <div class="site-container">
+        {% if promotion %}
+        <div class="site-promo-banner">
+            <span class="site-promo-icon">{{ i.icon('percent') }}</span>
+            <div>
+                <h2>{{ promotion.name ?? 'Promotion'|t }}</h2>
+                {% if promotion.permanent %}
+                <p>{{ (tabs|length > 1 ? 'Order now and get up to :percent % off for the whole term!' : 'Order now and get :percent % off for the whole term!')|t({percent: promotion.percent}) }}</p>
+                {% else %}
+                <p>{{ (tabs|length > 1 ? 'Order now and get up to :percent % off the first billing period!' : 'Order now and get :percent % off the first billing period!')|t({percent: promotion.percent}) }}</p>
+                {% endif %}
+                <small>{{ (promotion.limited ? 'Offer valid until :date and while stocks last.' : 'Offer valid until :date.')|t({date: promotion.ends_at|dt}) }}</small>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if tabs|length > 1 %}
+        <div class="site-line-tabs" role="tablist" data-site-tabs>
+            {% for tab in tabs %}
+            <button type="button" role="tab" class="{{ loop.first ? 'is-active' : '' }}" aria-selected="{{ loop.first ? 'true' : 'false' }}" data-site-tab="{{ tab.key }}">
+                <strong>{{ tab.title ?? game.name }}</strong>
+                <span>{{ (tab.kind == 'configurator' ? 'Configurator' : 'Packages')|t }}</span>
+            </button>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {% for tab in tabs %}
+        <div id="{{ tab.key }}" class="site-tab-panel{{ loop.first ? '' : ' hidden' }}">
+            {% if tab.sold_out %}
+            <div class="site-soldout-notice">
+                <span class="site-promo-icon">{{ i.icon('box') }}</span>
+                <div><h2>{{ 'Available again soon'|t }}</h2><p>{{ 'These products are currently sold out. Please check back later.'|t }}</p></div>
+            </div>
+            {% endif %}
+            {% if tab.kind == 'configurator' %}
+                <div class="site-heading site-heading-tight">
+                    <h2>{{ 'Configure your :game server'|t({game: game.name}) }}</h2>
+                    <p>{{ 'Put your game server together: memory, CPU, storage, backups, databases and ports. If you need more or less later, you can change it at any time in the customer area.'|t }}</p>
+                </div>
+                {% for p in tab.products %}
+                    {% include 'website/_configurator.twig' with {p: p} %}
+                {% endfor %}
+            {% else %}
+            <div class="site-plans">
+                {% for p in tab.products %}
+                    {% if loop.last %}{% include 'website/_plan_wide.twig' with {p: p} %}{% else %}{% include 'website/_plan.twig' with {p: p} %}{% endif %}
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+</section>
+
+{% if description %}
+<section class="site-section site-section-alt">
+    <div class="site-container site-narrow site-markdown">{{ description }}</div>
+</section>
+{% endif %}
+
+{% if benefits is not empty %}
+<section class="site-section{{ description ? '' : ' site-section-alt' }} site-benefits">
+    <div class="site-container">
+        <div class="site-heading">
+            <h2>{{ 'Your advantages'|t }}</h2>
+            <p>{{ 'Included with every :product.'|t({product: current.title|t}) }}</p>
+        </div>
+        <div class="site-benefit-grid">
+            {% for b in benefits %}<div class="site-benefit"><h3>{{ b.title }}</h3>{% if b.text %}<p>{{ b.text }}</p>{% endif %}</div>{% endfor %}
+        </div>
+    </div>
+</section>
+{% endif %}
+{% endblock %}

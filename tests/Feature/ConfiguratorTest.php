@@ -172,7 +172,7 @@ final class ConfiguratorTest extends FeatureTestCase
         $item = $this->db->fetchOne('SELECT * FROM nx_order_items WHERE order_id = ?', [$result['order_id']]);
         self::assertNotNull($item);
         self::assertSame(1380, (int) $item['unit_price']);
-        self::assertStringContainsString('8 GB memory, 2 cores, 20 GB storage, 2 backups, 1 databases, 0 additional ports', (string) $item['description']);
+        self::assertStringContainsString('8 GB memory, 2 cores, 20 GB storage, 2 backups, 1 database, 0 additional ports', (string) $item['description']);
         $config = ProductConfigurator::serviceConfig($product, json_decode((string) $item['options'], true));
         self::assertSame([8192, 200, 20480, 2, 1, 0], [$config['memory_mb'], $config['cpu_percent'], $config['disk_mb'], $config['backups'], $config['databases'], $config['allocations']]);
 

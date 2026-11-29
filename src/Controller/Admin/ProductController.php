@@ -10,6 +10,8 @@ use Nebrix\Catalog\BillingCycle;
 use Nebrix\Catalog\ProductCategory;
 use Nebrix\Catalog\ProductConfigurator;
 use Nebrix\Database\Connection;
+use Nebrix\Game\GameRepository;
+use Nebrix\Game\GameServerSettings;
 use Nebrix\Http\Controller;
 use Nebrix\Http\HttpException;
 use Nebrix\Http\Request;
@@ -29,6 +31,7 @@ final class ProductController extends Controller
         private readonly SettingsRepository $settings,
         private readonly Connection $db,
         private readonly IpPoolService $ipPools,
+        private readonly GameRepository $games,
     ) {
     }
 
@@ -137,6 +140,8 @@ final class ProductController extends Controller
             'cycle_options' => array_filter(BillingCycle::labels(), static fn (string $cycle): bool => BillingCycle::isRecurring($cycle), ARRAY_FILTER_USE_KEY),
             'cycle_discounts' => array_map(static fn (int $bp): string => rtrim(rtrim(number_format($bp / 100, 2, '.', ''), '0'), '.'), $product['billing_cycles'] ?? []),
             'offers_cycles' => $category !== ProductCategory::DOMAIN,
+            // Game servers: the game the product belongs to (Admin → Games).
+            'games' => $category === ProductCategory::MINECRAFT ? array_map(static fn (array $game): string => $game['name'] . ($game['active'] ? '' : ' (inactive)'), $this->games->options()) : null,
             // Previous lowest price that the website shows next to a running promotion (§ 11 PAngV).
             'reference_price' => $product !== null ? $this->products->lowestPriceBefore((int) $product['id'], (string) ($product['promo_starts_at'] ?? '') !== '' ? (string) $product['promo_starts_at'] : $this->clock()) : null,
         ]);
@@ -235,6 +240,8 @@ final class ProductController extends Controller
             throw new ValidationException(['config_market_max_price' => ['Enter the maximum monthly price for auction servers.']], Validator::safeInput($request->all()));
         }
 
+        $gameId = $category === ProductCategory::MINECRAFT ? $this->validatedGame($request, $config) : null;
+
         $currency = (string) $data['currency'];
         $billingCycles = $this->billingCycles($request, $category, (string) $data['billing_cycle']);
         $configuratorErrors = ProductConfigurator::configErrors($config, $currency, $category);
@@ -267,7 +274,36 @@ final class ProductController extends Controller
             'promo_starts_at' => $promoBp > 0 ? ($promoStart ?? $this->clock()) : null,
             'promo_ends_at' => $promoBp > 0 ? $promoEnd : null,
             'provisioning_config' => $config,
+            'game_id' => $gameId,
         ];
+    }
+
+    /**
+     * The game of a game server product: it must exist, the product must
+     * not be below the game's minimum resources, and an egg must come from
+     * the product or the game (products without a game need their own egg).
+     *
+     * @param array<string, mixed> $config validated provisioning configuration
+     */
+    private function validatedGame(Request $request, array $config): ?int
+    {
+        $data = $this->validate($request, ['game_id' => 'nullable|int|min:1'], ['game_id' => 'Game']);
+        $game = $data['game_id'] !== null ? $this->games->find((int) $data['game_id']) : null;
+        if ($data['game_id'] !== null && $game === null) {
+            throw new ValidationException(['game_id' => ['The selected game does not exist.']], Validator::safeInput($request->all()));
+        }
+        $errors = [];
+        if ((int) ($config['egg_id'] ?? 0) <= 0 && (int) ($game['egg_id'] ?? 0) <= 0) {
+            $errors['config_egg_id'] = [$game === null ? 'Enter the egg ID or choose a game.' : 'The game has no egg: enter the egg ID here or at the game.'];
+        }
+        foreach ($game !== null ? GameServerSettings::minimumErrors($game, $config) : [] as $key => $message) {
+            $errors['config_' . $key] = [$message];
+        }
+        if ($errors !== []) {
+            throw new ValidationException($errors, Validator::safeInput($request->all()));
+        }
+
+        return $game !== null ? (int) $game['id'] : null;
     }
 
     /**

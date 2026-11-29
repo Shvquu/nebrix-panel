@@ -4,8 +4,8 @@
 <div class="site-line-tabs" role="tablist" data-site-tabs>
     {% for tab in tabs %}
     <button type="button" role="tab" class="{{ loop.first ? 'is-active' : '' }}" aria-selected="{{ loop.first ? 'true' : 'false' }}" data-site-tab="{{ tab.key }}">
-        <strong>{{ tab.line ?? (catalog_page ? catalog_page.title|t : page.hero_title) }}</strong>
-        <span>{{ (tab.kind == 'configurator' ? 'Configurator' : 'Packages')|t }}</span>
+        {# The product line or game names the tab; without one the kind alone does. #}
+        {% if tab.title ?? tab.line %}<strong>{{ tab.title ?? tab.line }}</strong><span>{{ (tab.kind == 'configurator' ? 'Configurator' : 'Packages')|t }}</span>{% else %}<strong>{{ (tab.kind == 'configurator' ? 'Configurator' : 'Packages')|t }}</strong>{% endif %}
     </button>
     {% endfor %}
 </div>

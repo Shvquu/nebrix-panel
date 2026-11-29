@@ -108,7 +108,8 @@ final class WebsiteTest extends FeatureTestCase
         $slug = (string) $this->db->fetchValue('SELECT slug FROM nx_products WHERE id = ?', [$flex]);
 
         $body = $this->get('/products/vserver')->body();
-        self::assertStringContainsString('<span>Configurator</span>', $body);
+        // Without a product line the kind names the tab (the page title is not repeated on every tab).
+        self::assertStringContainsString('<strong>Configurator</strong>', $body);
         self::assertStringContainsString('action="/store/' . $slug . '"', $body);
         self::assertStringContainsString('data-configurator data-base="249" data-rate="1900" data-promo="0"', $body);
         self::assertStringContainsString('name="cores" min="1" max="8" step="1" value="1" data-step-price="150"', $body);

@@ -2,20 +2,20 @@
 {% import 'macros/forms.twig' as f %}
 {% block title %}{{ product.name }}{% endblock %}
 {% block content %}
-<div class="page-header"><div><h1>{{ product.name }}</h1><p class="muted"><a href="/store">&larr; {{ 'All products'|t }}</a> · <a href="/cart">{{ 'Cart'|t }}</a></p></div></div>
+<div class="page-header"><div><h1>{{ product.name }}</h1><p class="muted">{% if game %}<a href="/store?group=gameserver&amp;game={{ game.slug }}">&larr; {{ game.name }}</a>{% else %}<a href="/store">&larr; {{ 'All products'|t }}</a>{% endif %} · <a href="/cart">{{ 'Cart'|t }}</a></p></div></div>
 {% if cart_item %}<div class="alert alert-info">{{ 'You are changing an item of your cart.'|t }}</div>{% endif %}
 {# Coupon: its own GET form (no CSRF token in the URL); the applied code travels with the order form. #}
 {% set cfg = quote.configuration %}
 {% if ranges and cfg %}
 {# Configurator: a GET form, so that the price on this page is always calculated by the server. #}
 <form method="get" action="/store/{{ product.slug }}" class="card p-configurator" novalidate>
-    <div class="card-header"><h2>{{ (ranges.slots is defined ? 'Configure your TeamSpeak server' : (ranges.cpu_cores is defined ? 'Configure your game server' : 'Configure your server'))|t }}</h2></div>
+    <div class="card-header"><h2>{% if game %}{{ 'Configure your :game server'|t({game: game.name}) }}{% else %}{{ (ranges.slots is defined ? 'Configure your TeamSpeak server' : (ranges.cpu_cores is defined ? 'Configure your game server' : 'Configure your server'))|t }}{% endif %}</h2></div>
     <div class="card-body">
         {% if coupon %}<input type="hidden" name="coupon" value="{{ coupon }}">{% endif %}
         {% if cycle != product.billing_cycle %}<input type="hidden" name="cycle" value="{{ cycle }}">{% endif %}
         {% if cart_item %}<input type="hidden" name="cart_item" value="{{ cart_item.id }}">{% endif %}
         {% set labels = {'cores': 'CPU cores', 'memory_gb': 'Memory (GB)', 'disk_gb': 'Disk size (GB)', 'slots': 'Slots', 'cpu_cores': 'CPU cores', 'backups': 'Backups', 'databases': 'Databases', 'ports': 'Additional ports'} %}
-        {% set units = {'cores': ' vCores', 'memory_gb': ' GB', 'disk_gb': ' GB', 'slots': '', 'cpu_cores': '', 'backups': '', 'databases': '', 'ports': ''} %}
+        {% set units = {'cores': '', 'memory_gb': ' GB', 'disk_gb': ' GB', 'slots': '', 'cpu_cores': '', 'backups': '', 'databases': '', 'ports': ''} %}
         {% for name, range in ranges %}
             {% if range.max > range.min %}
             <div class="form-row cfg-row">
@@ -81,7 +81,8 @@
             <div class="card-header"><h2>{{ 'Configuration'|t }}</h2></div>
             <div class="card-body">
                 {% if product.description %}<p>{{ product.description }}</p>{% endif %}
-                {% if cfg and cfg.cores is defined %}<p><span class="badge badge-info badge-sentence">{{ ':cores vCores, :memory GB RAM, :disk GB disk'|t({cores: cfg.cores, memory: cfg.memory_gb, disk: cfg.disk_gb}) }}</span></p>{% elseif cfg and cfg.slots is defined %}<p><span class="badge badge-info badge-sentence">{{ ':slots slots'|t({slots: cfg.slots}) }}</span></p>{% elseif cfg and cfg.cpu_cores is defined %}<p><span class="badge badge-info badge-sentence">{{ ':n GB memory'|t({n: cfg.memory_gb}) }}, {{ ':n cores'|t({n: cfg.cpu_cores}) }}, {{ ':n GB storage'|t({n: cfg.disk_gb}) }}</span></p>{% endif %}
+                {% if game %}<p class="small muted">{{ 'Game'|t }}: <strong>{{ game.name }}</strong></p>{% endif %}
+                {% if cfg and configuration_summary is not empty %}<p><span class="badge badge-info badge-sentence">{% for part in configuration_summary %}{{ part.text|plural(part.count, part.params) }}{{ loop.last ? '' : ', ' }}{% endfor %}</span></p>{% endif %}
                 {% for name, option in options %}
                     {% if option.type|default('') in ['os_template', 'ssh_keys'] %}
                         {% include 'customer/store/_server_choices.twig' with {name: name, option: option, choices: server_order|default({templates: [], keys: {}})} only %}

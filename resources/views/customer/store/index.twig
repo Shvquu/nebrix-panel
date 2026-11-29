@@ -11,11 +11,42 @@
 {% if search %}<p class="muted">{{ 'Results for “:term”'|t({term: search}) }} · <a href="/store{{ group ? '?group=' ~ group : '' }}">{{ 'Reset search'|t }}</a></p>{% endif %}
 {% for category, products in grouped %}
     <h2 class="mt-2">{{ categories[category]|default(category)|t }}</h2>
+    {% if category == 'minecraft' and game %}
+    {# One game chosen: its header, then its packages and configurators. #}
+    <div class="game-header">
+        {% if game.image %}<img src="/media/games/{{ game.image }}" alt="">{% endif %}
+        <div>
+            <h2>{{ game.name }}</h2>
+            {% if game.short_description %}<p>{{ game.short_description }}</p>{% endif %}
+            <p class="small"><a href="/store?group=gameserver">&larr; {{ 'All games'|t }}</a></p>
+        </div>
+    </div>
+    {% if products is empty %}<div class="card"><div class="empty">{{ 'There are no packages for this game at the moment. Please check back later.'|t }}</div></div>{% endif %}
+    {% elseif category == 'minecraft' and game_cards is not empty %}
+    {# Game servers: the customer chooses the game first. #}
+    <p class="muted">{{ 'Choose your game – every game has its own packages and configurator.'|t }}</p>
+    <div class="game-grid">
+        {% for c in game_cards %}
+        <a class="game-card" href="/store?group=gameserver&amp;game={{ c.game.slug }}">
+            <div class="game-card-media">{% if c.game.image %}<img src="/media/games/{{ c.game.image }}" alt="" loading="lazy">{% else %}{{ i.icon('gamepad') }}{% endif %}</div>
+            <div class="game-card-body">
+                <h3>{{ c.game.name }}</h3>
+                {% if c.game.short_description %}<p>{{ c.game.short_description }}</p>{% endif %}
+                {% if c.from %}<div class="game-card-price">{{ 'from'|t }} <strong>{{ c.from.amount|money(c.from.currency) }}</strong> {{ cycles[c.from.cycle]|default(c.from.cycle)|t }}</div>{% endif %}
+                <div class="small muted">{{ ':n offer|:n offers'|plural(c.count) }}</div>
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+    {% if products is not empty %}<h3 class="mt-2">{{ 'More game servers'|t }}</h3>{% endif %}
+    {% endif %}
+    {% if products is not empty %}
     <div class="grid grid-3">
         {% for p in products %}
         <div class="card product-card">
             <div class="card-header"><h3>{{ p.name }}</h3>{% if p.stock is not null and p.stock < 5 %}<span class="badge badge-warning">{{ 'only :n left'|t({n: p.stock}) }}</span>{% endif %}</div>
             <div class="card-body">
+                {% if p.game_name and not game %}<div class="small muted">{{ i.icon('gamepad') }} {{ p.game_name }}</div>{% endif %}
                 <div class="price">{{ p.quote.recurring|money(p.currency) }}</div>
                 <div class="small muted">{{ cycles[p.billing_cycle]|default(p.billing_cycle)|t }} {{ 'incl. tax'|t }}{% if p.setup_fee > 0 %} · {{ 'setup fee'|t }} {{ p.setup_fee|money(p.currency) }}{% endif %}</div>
                 {% if p.cycle_count > 1 %}<div class="small">{% if p.max_cycle_bp > 0 %}<span class="badge badge-success badge-sentence">{{ 'Save up to :percent % with a longer billing cycle'|t({percent: p.max_cycle_bp / 100}) }}</span>{% else %}{{ 'Several billing cycles available'|t }}{% endif %}</div>{% endif %}
@@ -26,6 +57,7 @@
         </div>
         {% endfor %}
     </div>
+    {% endif %}
     {% if category == 'domain' and more_domains > 0 %}
     <form method="get" action="/store" class="card mt-1" role="search">
         <div class="card-body filters">

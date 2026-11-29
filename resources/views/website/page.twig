@@ -20,21 +20,30 @@
             <div>
                 <h2>{{ promotion.name ?? 'Promotion'|t }}</h2>
                 {% if promotion.permanent %}
-                <p>{{ (tabs|length > 1 ? 'Order now and get up to :percent % off for the whole term!' : 'Order now and get :percent % off for the whole term!')|t({percent: promotion.percent}) }}</p>
+                <p>{{ (tabs|length > 1 or games|default([]) is not empty ? 'Order now and get up to :percent % off for the whole term!' : 'Order now and get :percent % off for the whole term!')|t({percent: promotion.percent}) }}</p>
                 {% else %}
-                <p>{{ (tabs|length > 1 ? 'Order now and get up to :percent % off the first billing period!' : 'Order now and get :percent % off the first billing period!')|t({percent: promotion.percent}) }}</p>
+                <p>{{ (tabs|length > 1 or games|default([]) is not empty ? 'Order now and get up to :percent % off the first billing period!' : 'Order now and get :percent % off the first billing period!')|t({percent: promotion.percent}) }}</p>
                 {% endif %}
                 <small>{{ (promotion.limited ? 'Offer valid until :date and while stocks last.' : 'Offer valid until :date.')|t({date: promotion.ends_at|dt}) }}</small>
             </div>
         </div>
         {% endif %}
 
+        {% if games|default([]) is not empty %}
+            {% include 'website/_game_picker.twig' with {games: games} %}
+            {% if tabs is not empty %}
+            <div class="site-heading site-heading-tight site-games-more">
+                <h2>{{ 'More game servers'|t }}</h2>
+            </div>
+            {% endif %}
+        {% endif %}
+
         {% if tabs|length > 1 %}
         <div class="site-line-tabs" role="tablist" data-site-tabs>
             {% for tab in tabs %}
             <button type="button" role="tab" class="{{ loop.first ? 'is-active' : '' }}" aria-selected="{{ loop.first ? 'true' : 'false' }}" data-site-tab="{{ tab.key }}">
-                <strong>{{ tab.line ?? current.title|t }}</strong>
-                <span>{{ (tab.kind == 'configurator' ? 'Configurator' : 'Packages')|t }}</span>
+                {# The product line or game names the tab; without one the kind alone does (never the page title twice). #}
+                {% if tab.title %}<strong>{{ tab.title }}</strong><span>{{ (tab.kind == 'configurator' ? 'Configurator' : 'Packages')|t }}</span>{% else %}<strong>{{ (tab.kind == 'configurator' ? 'Configurator' : 'Packages')|t }}</strong>{% endif %}
             </button>
             {% endfor %}
         </div>

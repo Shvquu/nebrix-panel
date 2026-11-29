@@ -31,7 +31,7 @@
             {% if can('status.manage') %}{{ m.link('/admin/status', 'Status page', 'pulse') }}{% endif %}
 
             {% if can('products.view') or can('orders.view') or can('invoices.view') or can('transactions.view') %}<div class="p-nav-section">{{ 'Sales'|t }}</div>{% endif %}
-            {% if can('products.view') %}{{ m.link('/admin/products', 'Products', 'box') }}{{ m.link('/admin/coupons', 'Coupons', 'tag') }}{{ m.link('/admin/sales', 'Sales campaigns', 'percent') }}{{ m.link('/admin/bundles', 'Bundles', 'layers') }}{{ m.link('/admin/addons', 'Add-ons', 'plug') }}{% endif %}
+            {% if can('products.view') %}{{ m.link('/admin/products', 'Products', 'box') }}{{ m.link('/admin/games', 'Games', 'gamepad') }}{{ m.link('/admin/coupons', 'Coupons', 'tag') }}{{ m.link('/admin/sales', 'Sales campaigns', 'percent') }}{{ m.link('/admin/bundles', 'Bundles', 'layers') }}{{ m.link('/admin/addons', 'Add-ons', 'plug') }}{% endif %}
             {% if can('orders.view') %}{{ m.link('/admin/orders', 'Orders', 'cart') }}{% endif %}
             {% if can('orders.view') and setting('fraud.enabled') %}{{ m.link('/admin/orders/review', 'Order review', 'shield') }}{% endif %}
             {% if can('invoices.view') %}{{ m.link('/admin/invoices', 'Invoices', 'invoice') }}{% endif %}

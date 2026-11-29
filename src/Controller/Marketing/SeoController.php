@@ -63,6 +63,11 @@ final class SeoController extends Controller
             $changed = array_values(array_filter(array_map(static fn (string $category): ?string => $productsChanged[$category] ?? null, $page['categories'])));
             $urls[] = ['/products/' . $key, $changed !== [] ? max($changed) : null];
         }
+        // Pages of the games with public products (game catalog).
+        foreach (isset($pages['gameserver']) ? $catalog->games() : [] as $game) {
+            $changed = array_filter([$productsChanged['minecraft'] ?? null, $game['updated_at']]);
+            $urls[] = ['/products/gameserver/' . $game['slug'], $changed !== [] ? max($changed) : null];
+        }
         if (trim($this->settings->string('website.about_text')) !== '') {
             $changed = $this->db->fetchValue("SELECT `updated_at` FROM `nx_settings` WHERE `key` = 'website.about_text'");
             $urls[] = ['/about', is_string($changed) ? $changed : null];

@@ -14,6 +14,7 @@ class ProductRepository
         'category', 'name', 'slug', 'description', 'features', 'price', 'setup_fee', 'currency', 'billing_cycle', 'billing_cycles',
         'tax_rate_bp', 'stock', 'is_visible', 'is_active', 'auto_provision', 'integration_id', 'provisioning_config',
         'customer_group_id', 'sort_order', 'upgrade_group', 'website_line', 'promo_bp', 'promo_starts_at', 'promo_ends_at',
+        'game_id',
     ];
 
     public function __construct(

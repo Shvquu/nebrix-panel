@@ -2,7 +2,7 @@
 {% import 'macros/forms.twig' as f %}
 {% block title %}{{ service.name }}{% endblock %}
 {% block content %}
-<div class="page-header"><div><h1>{{ service.name }} <span class="badge {{ service.status|status_class }}">{{ service.status|t }}</span></h1><p class="muted">#{{ service.id }} · {{ service.category|humanize }} · <a href="/admin/services">&larr; {{ 'Services'|t }}</a></p></div>
+<div class="page-header"><div><h1>{{ service.name }} <span class="badge {{ service.status|status_class }}">{{ service.status|t }}</span></h1><p class="muted">#{{ service.id }} · {{ include('partials/service_type.twig', {category: service.category, game: service.attributes.game_name ?? null}) }} · <a href="/admin/services">&larr; {{ 'Services'|t }}</a></p></div>
     <div class="gap">{% if can('services.manage') and console %}<a class="btn btn-outline" href="/admin/services/{{ service.id }}/console">{{ 'Console'|t }}</a>{% endif %}
     {% if can('services.manage') and service.hasCredentials %}<a class="btn btn-outline" href="/admin/services/{{ service.id }}/credentials">{{ 'Access data'|t }}</a>{% endif %}</div>
 </div>

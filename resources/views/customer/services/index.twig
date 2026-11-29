@@ -6,7 +6,7 @@
     <thead><tr><th>{{ 'Service'|t }}</th><th>{{ 'Type'|t }}</th><th>{{ 'Status'|t }}</th><th>{{ 'Next due'|t }}</th><th class="text-right">{{ 'Price'|t }}</th><th></th></tr></thead>
     <tbody>
     {% for s in services %}
-        <tr><td><a href="/services/{{ s.id }}"><strong>{{ s.name }}</strong></a></td><td>{{ s.category|humanize|t }}</td><td><span class="badge {{ s.status|status_class }}">{{ s.status|t }}</span></td><td>{{ s.nextDueAt|d }}</td><td class="text-right">{% if s.recurringAmount > 0 %}{{ s.recurringAmount|money(s.currency) }} <span class="small muted">{{ 'net'|t }}</span>{% else %}–{% endif %}</td><td class="actions"><a class="btn btn-sm btn-outline" href="/services/{{ s.id }}">{{ 'Manage'|t }}</a></td></tr>
+        <tr><td><a href="/services/{{ s.id }}"><strong>{{ s.name }}</strong></a></td><td>{{ include('partials/service_type.twig', {category: s.category, game: s.attributes.game_name ?? null}) }}</td><td><span class="badge {{ s.status|status_class }}">{{ s.status|t }}</span></td><td>{{ s.nextDueAt|d }}</td><td class="text-right">{% if s.recurringAmount > 0 %}{{ s.recurringAmount|money(s.currency) }} <span class="small muted">{{ 'net'|t }}</span>{% else %}–{% endif %}</td><td class="actions"><a class="btn btn-sm btn-outline" href="/services/{{ s.id }}">{{ 'Manage'|t }}</a></td></tr>
     {% else %}<tr><td colspan="6" class="empty">{{ 'You have no services yet.'|t }} <a href="/store">{{ 'Order your first service'|t }}</a></td></tr>{% endfor %}
     </tbody>
 </table></div></div>
@@ -17,7 +17,7 @@
         <thead><tr><th>{{ 'Service'|t }}</th><th>{{ 'Account'|t }}</th><th>{{ 'Status'|t }}</th><th></th></tr></thead>
         <tbody>
         {% for entry in shared %}
-            <tr><td><a href="/services/{{ entry.service.id }}"><strong>{{ entry.service.name }}</strong></a> <span class="small muted">{{ entry.service.category|humanize|t }}</span></td><td>{{ entry.owner }}</td><td><span class="badge {{ entry.service.status|status_class }}">{{ entry.service.status|t }}</span></td><td class="actions"><a class="btn btn-sm btn-outline" href="/services/{{ entry.service.id }}">{{ 'Open'|t }}</a></td></tr>
+            <tr><td><a href="/services/{{ entry.service.id }}"><strong>{{ entry.service.name }}</strong></a> <span class="small muted">{{ include('partials/service_type.twig', {category: entry.service.category, game: entry.service.attributes.game_name ?? null}) }}</span></td><td>{{ entry.owner }}</td><td><span class="badge {{ entry.service.status|status_class }}">{{ entry.service.status|t }}</span></td><td class="actions"><a class="btn btn-sm btn-outline" href="/services/{{ entry.service.id }}">{{ 'Open'|t }}</a></td></tr>
         {% endfor %}
         </tbody>
     </table></div>

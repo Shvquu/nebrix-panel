@@ -505,4 +505,13 @@ a.p-stat:hover { border-color: var(--brand-primary); text-decoration: none; }
 
 /* Server configurator on the order page */
 .p-configurator { margin-bottom: 1rem; }
-.cfg-row input[type="range"] { width: 100%; accent-color: var(--brand-primary); padding: 0; }
+/* Range sliders: track, filled part (--range-fill set by app.js) and thumb in both themes, WebKit and Firefox. */
+.cfg-row input[type="range"] { --range-fill: 0%; -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 26px; margin: .25rem 0; padding: 0; background: transparent; border: 0; box-shadow: none; cursor: pointer; }
+.cfg-row input[type="range"]:focus { outline: none; }
+.cfg-row input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: linear-gradient(to right, var(--brand-primary) 0, var(--brand-primary) var(--range-fill), var(--border) var(--range-fill), var(--border) 100%); }
+.cfg-row input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; box-sizing: border-box; width: 20px; height: 20px; margin-top: -7px; border-radius: 50%; border: 4px solid var(--brand-primary); background: var(--surface); box-shadow: 0 1px 4px rgba(15, 23, 42, .35); }
+.cfg-row input[type="range"]::-moz-range-track { height: 6px; border: 0; border-radius: 999px; background: var(--border); }
+.cfg-row input[type="range"]::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--brand-primary); }
+.cfg-row input[type="range"]::-moz-range-thumb { box-sizing: border-box; width: 20px; height: 20px; border-radius: 50%; border: 4px solid var(--brand-primary); background: var(--surface); box-shadow: 0 1px 4px rgba(15, 23, 42, .35); }
+.cfg-row input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--text); }
+.cfg-row input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--text); }

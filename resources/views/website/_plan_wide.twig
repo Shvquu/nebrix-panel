@@ -1,7 +1,7 @@
 {% import 'macros/icons.twig' as i %}
 {# The last package of a tab: one wide row – name and price, the features in two columns, order button. #}
 {% set items = [] %}
-{% for spec in p.specs %}{% set items = items|merge([spec.text|t(spec.params)]) %}{% endfor %}
+{% for spec in p.specs %}{% set items = items|merge([spec.text|plural(spec.count, spec.params)]) %}{% endfor %}
 {% for section in p.sections %}{% set items = items|merge(section.items) %}{% endfor %}
 {% set half = (items|length / 2)|round(0, 'ceil') %}
 {% set multi = p.cycles|length > 1 %}

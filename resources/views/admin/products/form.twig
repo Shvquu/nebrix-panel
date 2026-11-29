@@ -73,6 +73,12 @@
             {% else %}
                 <p class="muted">{{ 'This category is provisioned manually by staff after payment.'|t }}</p>
             {% endif %}
+            {% if games is not null %}
+                <div class="form-grid">
+                    {{ f.select('game_id', 'Game', games, p.game_id ?? '', {placeholder: '– no game –', help: 'The website and the store show the product on the page of this game. Its egg, Docker image and environment are used unless they are set below; the resources below must meet the minimum of the game.'}) }}
+                </div>
+                {% if games is empty and can('products.manage') %}<p class="small muted">{{ 'No games yet.'|t }} <a href="/admin/games/create">{{ 'Add a game'|t }}</a></p>{% endif %}
+            {% endif %}
             <div class="form-grid">
             {% for key, field in definition.config %}
                 {% set name = 'config_' ~ key %}

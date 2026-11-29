@@ -80,12 +80,48 @@ final class WebsiteController extends Controller
         if ($page === 'domains') {
             return $this->domains($request, $catalog, $pages);
         }
+        // Game servers: with games, the visitor chooses the game first (its page has the packages);
+        // products without a game follow below the picker. Without games the page is unchanged.
+        $games = $page === 'gameserver' ? $catalog->games() : [];
+
         return $this->view($request, $catalog, 'website/page.twig', [
             'key' => $page,
             'current' => $pages[$page],
-            'tabs' => $catalog->tabs($page),
+            'games' => $games,
+            'tabs' => $catalog->tabs($page, $games !== [] ? 0 : null),
             'promotion' => $catalog->promotion($page),
             'benefits' => $this->benefits($page),
+        ]);
+    }
+
+    /**
+     * Page of one game (/products/gameserver/{game}): its header and the
+     * tabs of its packages and configurators, like the product pages.
+     */
+    public function game(Request $request, string $game): Response
+    {
+        $this->assertEnabled();
+        $catalog = $this->catalog->forRequest();
+        $pages = $catalog->pages();
+        $card = isset($pages['gameserver']) ? $catalog->game($game) : null;
+        if ($card === null) {
+            throw HttpException::notFound();
+        }
+        $description = trim((string) ($card['game']['description'] ?? ''));
+
+        return $this->view($request, $catalog, 'website/game.twig', [
+            'key' => 'gameserver',
+            'current' => $pages['gameserver'],
+            'game' => $card,
+            'description' => $description !== '' ? new \Twig\Markup(\Nebrix\Marketing\Markdown::toHtml($description, rtrim($this->container->get(\Nebrix\Core\Config::class)->string('app.url'), '/')), 'UTF-8') : null,
+            'minimum' => [
+                'memory_gb' => intdiv((int) ($card['game']['min_memory_mb'] ?? 0), 1024),
+                'disk_gb' => intdiv((int) ($card['game']['min_disk_mb'] ?? 0), 1024),
+                'cores' => intdiv((int) ($card['game']['min_cpu_percent'] ?? 0), 100),
+            ],
+            'tabs' => $catalog->tabs('gameserver', $card['id']),
+            'promotion' => $catalog->promotion('gameserver', $card['id']),
+            'benefits' => $this->benefits('gameserver'),
         ]);
     }
 

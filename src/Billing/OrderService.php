@@ -690,19 +690,20 @@ class OrderService
                 $label = (string) ($options['hostname'] ?? $options['server_name'] ?? $options['domain'] ?? '');
                 $resources = '';
                 if ($line['configuration'] !== null) {
-                    $labels = [];
-                    foreach (ProductConfigurator::summary((string) $product['category'], $options) as $part) {
-                        $labels[] = $this->translator->translateTo($language, $part['text'], $part['params']);
-                    }
-                    $resources = ' · ' . implode(', ', $labels);
+                    $resources = ' · ' . ProductConfigurator::summaryText($this->translator, $language, (string) $product['category'], $options);
                 }
                 $promoBp = max($priced['promo_bp'], $priced['first_promo'] > 0 ? $priced['first_bp'] : 0);
                 $promoNote = $promoBp > 0 ? ' · ' . ($priced['sale'] !== null ? (string) $priced['sale']['name'] . ' ' : '') . $this->translator->translateTo($language, 'Promotion −:percent %', ['percent' => rtrim(rtrim(number_format($promoBp / 100, 2, '.', ''), '0'), '.')]) : '';
                 $bundleNote = $priced['bundle_discount'] > 0 && $prices['bundle'] !== null ? ' · ' . $this->translator->translateTo($language, 'Bundle :name', ['name' => (string) $prices['bundle']['name']]) : '';
                 $domainNote = $product['category'] === ProductCategory::DOMAIN ? ' · ' . $this->translator->translateTo($language, $line['transfer'] ? 'Transfer' : 'Registration') : '';
                 $parent = count($items);
+                // Game servers: the game with its name as ordered (shown with the order and the service).
+                $gameId = ($product['game_id'] ?? null) !== null ? (int) $product['game_id'] : null;
+                $gameName = $gameId !== null ? $this->db->fetchValue('SELECT `name` FROM `nx_games` WHERE `id` = ?', [$gameId]) : null;
                 $items[] = [
                     'product_id' => (int) $product['id'],
+                    'game_id' => is_string($gameName) ? $gameId : null,
+                    'game_name' => is_string($gameName) ? mb_substr($gameName, 0, 100) : null,
                     'description' => mb_substr(trim(sprintf('%s (%s)%s', $product['name'], $cycleLabel, $label !== '' ? ' – ' . $label : '')) . $domainNote . $resources . $promoNote . $bundleNote . ($priced['coupon'] > 0 || $priced['coupon_recurring'] > 0 || count($prices['lines']) === 1 ? $couponNote : ''), 0, 255),
                     'quantity' => 1,
                     'unit_price' => $priced['price'],
