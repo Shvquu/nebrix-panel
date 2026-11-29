@@ -202,3 +202,32 @@
 .dash-step-body { min-width: 0; }
 .dash-step-body > a { font-weight: 600; }
 .dash-step-body > a:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; border-radius: 4px; }
+
+/* Upcoming payments timeline */
+.dash-timeline { list-style: none; margin: 0; padding: 0 0 0 .3rem; position: relative; }
+.dash-timeline::before { content: ""; position: absolute; left: .62rem; top: .4rem; bottom: .4rem; width: 2px; background: var(--border); }
+.dash-tl-item { position: relative; display: flex; gap: .8rem; padding: .45rem 0; }
+.dash-tl-dot { position: relative; z-index: 1; width: .7rem; height: .7rem; margin-top: .3rem; border-radius: 50%; background: var(--surface); border: 2px solid var(--brand-primary); flex-shrink: 0; }
+.dash-tl-item.is-overdue .dash-tl-dot { border-color: var(--danger); background: var(--danger); }
+.dash-tl-body { flex: 1; min-width: 0; display: grid; gap: .15rem; }
+.dash-tl-top { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.dash-tl-top > span { min-width: 0; overflow-wrap: anywhere; }
+.dash-tl-top time { color: var(--text-muted); font-weight: 600; }
+.dash-tl-item.is-overdue time { color: var(--danger); }
+
+/* Spending chart (invoices) */
+.dash-chart { margin: 0; }
+.dash-bars { width: 100%; height: auto; display: block; }
+.dash-bar-track { fill: var(--surface-2); }
+.dash-bar-value { fill: color-mix(in srgb, var(--brand-primary) 70%, var(--surface)); }
+.dash-bar.is-current .dash-bar-value { fill: var(--brand-primary); }
+.dash-bar:hover .dash-bar-value { fill: var(--brand-primary); }
+.dash-bar-label { fill: var(--text-muted); font-size: 12px; font-family: var(--font); }
+.dash-chart figcaption { margin-top: .5rem; }
+.dash-chart-table { margin-top: .75rem; }
+.dash-chart-table summary { cursor: pointer; font-weight: 600; font-size: .88rem; color: var(--brand-primary); }
+.dash-chart-table summary:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; border-radius: 4px; }
+.dash-chart-table .table { margin-top: .5rem; }
+.dash-chart-table tbody th { text-transform: none; letter-spacing: 0; font-size: .9rem; color: var(--text); background: transparent; font-weight: 600; }
+.dash-chart-table .table .text-right { text-align: right; }
+.dash-chart-table tbody tr:last-child th { border-bottom: 0; }

@@ -126,6 +126,7 @@ customer's order (`Nebrix\Dashboard\DashboardLayout`, data in
 | `onboarding` – Getting started | onboarding checklist (below) | after the first order, until complete or dismissed |
 | `services` – Services overview | service cards by product group (tabs), order buttons for empty groups | always |
 | `invoices` – Open invoices | up to 5 unpaid invoices with "Pay now" | always |
+| `payments` – Upcoming payments | timeline of the next payments (below) | always |
 | `credit` – Credit balance | balance, whether renewals are paid from credit, the last 3 credit changes, top-up link | always |
 | `figures` – Key figures | support PIN, number of products, monthly costs incl. VAT | always |
 | `tickets` – Support tickets | open tickets (latest 4) | tickets enabled |
@@ -171,3 +172,34 @@ from the account on every page view:
   customize panel.
 * Team members only see a checklist for their own account (after their own first
   order).
+
+## Upcoming payments and spending chart
+
+**Upcoming payments** (`Nebrix\Dashboard\UpcomingPayments`, dashboard widget) lists up
+to 8 entries in date order:
+
+* every **open invoice** of the customer (overdue ones marked), and
+* **renewals** of active/suspended services due within `dashboard.upcoming_days`
+  (default 45, 7–120) that have no open renewal invoice yet and no scheduled
+  cancellation. Their amount is **estimated** like the renewal invoice: price of
+  the next term (`next_recurring_amount`, else the current one) plus the booked
+  add-ons, VAT by the customer's current tax treatment (marked with `*`).
+
+For each entry the widget says who pays it, with the conditions of the automatic
+payments: **"Paid from credit"** for renewal invoices/renewals when automatic
+payment from credit is on (setting `billing.auto_pay_credit`, credit payments
+enabled, the customer's own switch) and the balance covers it – the balance is
+used up in date order; otherwise **"Charged to <method>"** when saved payment
+methods are offered, the customer switched automatic payment on and has a default
+method (cards from 0.50, SEPA only in EUR); otherwise "Payment by you" / "Overdue".
+Order and add-on invoices are never paid automatically. Services show the
+customer's nickname.
+
+**Spending chart** (`Nebrix\Dashboard\SpendingChart`, invoice overview `/invoices`):
+paid invoices of the last 12 months (gross, by month of payment in the configured
+time zone, in the shop currency) as server-rendered SVG bars (no inline styles;
+each bar has a `<title>`), summarized in the caption (`role="img"`,
+`aria-labelledby`) and available as a table ("Show as table"). Credit top-ups are
+not counted (invoices paid with that credit are), refunded invoices neither;
+invoices in other currencies are left out with a note. Only the customer's own
+invoices (team members see their own account's spending).

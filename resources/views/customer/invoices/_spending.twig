@@ -1,0 +1,39 @@
+{# Monthly spending of the last 12 months: SVG bars (geometry from Nebrix\Dashboard\SpendingChart) with a table of the same values. Params: spending. #}
+{% set month_names = {1: 'Jan', 2: 'Feb', 3: 'Mar', 4: 'Apr', 5: 'May', 6: 'Jun', 7: 'Jul', 8: 'Aug', 9: 'Sep', 10: 'Oct', 11: 'Nov', 12: 'Dec'} %}
+<section class="card dash-spending" aria-labelledby="spending-title">
+    <div class="card-header">
+        <h2 id="spending-title">{{ 'Spending in the last 12 months'|t }}</h2>
+        <span class="muted">{{ 'Total'|t }}: <strong>{{ spending.total|money(spending.currency) }}</strong></span>
+    </div>
+    <div class="card-body">
+        {% if spending.total > 0 %}
+        <figure class="dash-chart">
+            <svg class="dash-bars" viewBox="0 0 {{ spending.width }} {{ spending.height + 24 }}" role="img" aria-labelledby="spending-title spending-summary" focusable="false">
+                {% for m in spending.months %}
+                <g class="dash-bar{{ loop.last ? ' is-current' : '' }}">
+                    <title>{{ month_names[m.label_month]|t }} {{ m.label_year }}: {{ m.amount|money(spending.currency) }}</title>
+                    <rect class="dash-bar-track" x="{{ m.x }}" y="0" width="{{ m.width }}" height="{{ spending.height }}" rx="4"></rect>
+                    {% if m.amount > 0 %}<rect class="dash-bar-value" x="{{ m.x }}" y="{{ m.y }}" width="{{ m.width }}" height="{{ m.height }}" rx="4"></rect>{% endif %}
+                    <text class="dash-bar-label" x="{{ m.x + m.width / 2 }}" y="{{ spending.height + 17 }}" text-anchor="middle">{{ month_names[m.label_month]|t }}</text>
+                </g>
+                {% endfor %}
+            </svg>
+            <figcaption id="spending-summary" class="small muted">{{ 'Highest month: :amount. Paid invoices incl. VAT by month of payment; credit top-ups are not included.'|t({amount: spending.max|money(spending.currency)}) }}{% if spending.other_currencies %} {{ 'Invoices in other currencies are not included.'|t }}{% endif %}</figcaption>
+        </figure>
+        <details class="dash-chart-table">
+            <summary>{{ 'Show as table'|t }}</summary>
+            <div class="table-wrap"><table class="table">
+                <caption class="sr-only">{{ 'Spending in the last 12 months'|t }}</caption>
+                <thead><tr><th scope="col">{{ 'Month'|t }}</th><th scope="col" class="text-right">{{ 'Paid'|t }}</th></tr></thead>
+                <tbody>
+                {% for m in spending.months|reverse %}
+                    <tr><th scope="row">{{ month_names[m.label_month]|t }} {{ m.label_year }}</th><td class="text-right">{{ m.amount|money(spending.currency) }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table></div>
+        </details>
+        {% else %}
+        <p class="muted">{{ 'No paid invoices in the last 12 months.'|t }}</p>
+        {% endif %}
+    </div>
+</section>

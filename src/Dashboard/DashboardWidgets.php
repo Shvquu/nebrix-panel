@@ -40,6 +40,7 @@ class DashboardWidgets
         private readonly SettingsRepository $settings,
         private readonly Connection $db,
         private readonly Onboarding $onboarding,
+        private readonly UpcomingPayments $upcoming,
     ) {
     }
 
@@ -105,6 +106,11 @@ class DashboardWidgets
                 $orderable[ProductCategory::groupOf((string) $product['category'])][(string) $product['category']] = ProductCategory::labels()[(string) $product['category']] ?? (string) $product['category'];
             }
             $data += ['groups' => $groups, 'by_group' => $byGroup, 'orderable' => $orderable];
+        }
+
+        if (in_array('payments', $visible, true)) {
+            $data['payments'] = $this->upcoming->forUser($user);
+            $data['payment_days'] = max(7, min(120, $this->settings->int('dashboard.upcoming_days') ?: UpcomingPayments::DEFAULT_DAYS));
         }
 
         if (in_array('figures', $visible, true)) {

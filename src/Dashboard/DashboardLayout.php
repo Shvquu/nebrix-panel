@@ -22,6 +22,7 @@ class DashboardLayout
         'onboarding' => ['label' => 'Getting started', 'size' => 'wide'],
         'services' => ['label' => 'Services overview', 'size' => 'wide'],
         'invoices' => ['label' => 'Open invoices', 'size' => 'half'],
+        'payments' => ['label' => 'Upcoming payments', 'size' => 'half'],
         'credit' => ['label' => 'Credit balance', 'size' => 'half'],
         'figures' => ['label' => 'Key figures', 'size' => 'wide'],
         'tickets' => ['label' => 'Support tickets', 'size' => 'half'],

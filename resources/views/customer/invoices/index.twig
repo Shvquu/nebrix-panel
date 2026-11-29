@@ -2,6 +2,7 @@
 {% import 'macros/forms.twig' as f %}
 {% block title %}{{ 'Invoices'|t }}{% endblock %}
 {% block content %}
+<link rel="stylesheet" href="{{ asset('css/dashboard.css') }}">
 <div class="page-header"><div><h1>{{ 'Invoices'|t }}</h1><p class="muted">{{ 'Account credit'|t }}: <strong>{{ auth_user.creditBalance|money }}</strong></p></div>
     {% if setting('payments.credit.enabled') %}
     <form method="post" action="/invoices/top-up" class="filters" id="top-up" novalidate>
@@ -11,6 +12,7 @@
     </form>
     {% endif %}
 </div>
+{{ include('customer/invoices/_spending.twig', {spending: spending}) }}
 <div class="card"><div class="table-wrap"><table class="table">
     <thead><tr><th>{{ 'Number'|t }}</th><th>{{ 'Type'|t }}</th><th>{{ 'Date'|t }}</th><th>{{ 'Due'|t }}</th><th class="text-right">{{ 'Total'|t }}</th><th>{{ 'Status'|t }}</th><th></th></tr></thead>
     <tbody>

@@ -22,6 +22,10 @@ Details: `DOCUMENTATION/DASHBOARD.md`.
 * **Onboarding checklist** after the first order (service ready, SSH key for
   servers, 2FA, saved payment method if offered, notification settings) with
   progress bar, automatic completion and "Hide checklist".
+* **Upcoming payments** widget (open invoices and estimated renewals of the next
+  45 days with "Paid from credit" / "Charged to <saved method>" / "Payment by
+  you") and a **monthly spending chart** (last 12 months, SVG bars + table) on the
+  invoice overview.
 
 ## Migrations, tables, columns
 
@@ -37,6 +41,7 @@ Details: `DOCUMENTATION/DASHBOARD.md`.
 
 * `dashboard.sparklines` (bool, default on) – new group `dashboard`
   ("Customer dashboard") on Admin → Settings → System
+* `dashboard.upcoming_days` (int 7–120, default 45)
 
 ## Permissions
 
