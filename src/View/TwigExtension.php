@@ -51,9 +51,23 @@ final class TwigExtension extends AbstractExtension
             new TwigFilter('dt', fn (?string $value): string => $this->formatDate($value, true)),
             new TwigFilter('d', fn (?string $value): string => $this->formatDate($value, false)),
             new TwigFilter('status_class', $this->statusClass(...)),
-            new TwigFilter('humanize', static fn (?string $value): string => ucfirst(str_replace(['_', '.'], ' ', (string) $value))),
+            new TwigFilter('humanize', static fn (?string $value): string => self::humanize((string) $value)),
             new TwigFilter('bytes', $this->bytes(...)),
         ];
+    }
+
+    /** "dedicated_server" → "Dedicated server"; abbreviations keep their capitals ("vps" → "VPS"). */
+    public static function humanize(string $value): string
+    {
+        $words = explode(' ', str_replace(['_', '.'], ' ', $value));
+        $acronyms = ['vps', 'lxc', 'kvm', 'ip', 'ipv4', 'ipv6', 'dns', 'rdns', 'ssh', 'api', 'ssl', 'cpu', 'ram', 'sepa', 'url'];
+        foreach ($words as $i => $word) {
+            if (in_array(strtolower($word), $acronyms, true)) {
+                $words[$i] = strtoupper($word);
+            }
+        }
+
+        return ucfirst(implode(' ', $words));
     }
 
     private function csrfField(): Markup
