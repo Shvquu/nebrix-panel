@@ -1,0 +1,23 @@
+/* Nebrix – AI texts for staff: AI text studio and "Create with AI" dialogs. No inline styles (strict CSP). */
+.ai-assist { display: flex; justify-content: flex-end; margin: 0 0 .75rem; }
+.ai-dialog { width: min(1000px, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.ai-dialog::backdrop { background: rgba(15, 23, 42, .6); }
+.ai-dialog-header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .9rem 1.25rem; border-bottom: 1px solid var(--border); background: var(--surface); }
+.ai-dialog-header h2 { margin: 0; font-size: 1.1rem; }
+.ai-dialog-body { padding: 1rem 1.25rem 1.25rem; }
+.ai-privacy { margin: 0 0 1rem; padding: .6rem .8rem; border-radius: 8px; background: var(--warning-bg); color: var(--warning); }
+.ai-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 1rem; }
+.ai-hint { margin: -.5rem 0 1rem; }
+.ai-take { margin-top: .4rem; }
+.ai-status { font-size: .9rem; color: var(--text-muted); }
+.ai-status.is-error { color: var(--danger); font-weight: 600; }
+.ai-generator[aria-busy="true"] [data-ai-submit] { opacity: .65; cursor: progress; }
+.ai-result { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.ai-field-actions { margin-top: .4rem; }
+.ai-preview { margin-top: .3rem; padding: .75rem 1rem; max-height: 24rem; overflow: auto; border: 1px dashed var(--border); border-radius: 8px; background: var(--surface-2); line-height: 1.6; overflow-wrap: anywhere; }
+.ai-preview h2, .ai-preview h3, .ai-preview h4 { margin: 1em 0 .4em; font-size: 1.05rem; }
+.ai-preview > :first-child { margin-top: 0; }
+.ai-preview ul, .ai-preview ol { padding-left: 1.4em; }
+.ai-preview blockquote { margin: .8em 0; padding: .2em 1em; border-left: 3px solid var(--brand-primary); color: var(--text-muted); }
+.ai-preview pre { overflow: auto; padding: .75rem; border-radius: 6px; background: var(--neutral-bg); }
+.ai-budget { width: 100%; height: .6rem; margin-top: .5rem; accent-color: var(--brand-primary); }

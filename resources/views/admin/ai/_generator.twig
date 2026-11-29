@@ -1,0 +1,98 @@
+{# AI text generator (studio and "Create with AI" dialogs), driven by assets/js/ai-texts.js.
+   Parameters: gen_id (unique id prefix), templates (key => label), hints (key => hint, optional), selected,
+   targets (answer field => form field name, for inserting into the form; optional), sources (form fields for
+   "take over the text", optional), collect (form field => label for "take over the product data", optional),
+   product_id (optional), products (id => name, studio only). Nothing is saved: the draft is only shown. #}
+{% set gen_targets = targets|default({}) %}
+{% set gen_sources = sources|default([]) %}
+{% set gen_collect = collect|default({}) %}
+{% set gen_selected = selected|default(templates|keys|first) %}
+<div class="ai-generator" id="{{ gen_id }}" data-ai-generator data-endpoint="/admin/ai/generate" data-preview="/admin/ai/preview"
+     data-targets="{{ gen_targets|json_encode }}"
+     data-labels="{{ {generating: 'Writing the draft … this can take up to a minute.'|t, done: 'Draft ready. Please review it before you use it.'|t, error: 'The draft could not be created. Please try again.'|t, copy: 'Copy'|t, copied: 'Copied'|t, insert: 'Insert into the form'|t, inserted: 'Inserted into the form – please review and save it.'|t, preview: 'Preview'|t, refresh: 'Update preview'|t, nothing: 'The form fields are empty.'|t}|json_encode }}">
+    <form class="ai-form" data-ai-form novalidate>
+        {{ csrf_field() }}
+        <div class="ai-form-grid">
+            {% if templates|length > 1 %}
+            <div class="form-row">
+                <label for="{{ gen_id }}-template">{{ 'Template'|t }}</label>
+                <select id="{{ gen_id }}-template" name="template">
+                    {% for key, label in templates %}<option value="{{ key }}"{% if key == gen_selected %} selected{% endif %} data-hint="{{ hints[key]|default('')|t }}">{{ label|t }}</option>{% endfor %}
+                </select>
+            </div>
+            {% else %}
+            <input type="hidden" name="template" value="{{ templates|keys|first }}">
+            {% endif %}
+            <div class="form-row">
+                <label for="{{ gen_id }}-mode">{{ 'Action'|t }}</label>
+                <select id="{{ gen_id }}-mode" name="mode">
+                    <option value="create">{{ 'Write a new text'|t }}</option>
+                    <option value="rewrite">{{ 'Rewrite the existing text'|t }}</option>
+                    <option value="improve">{{ 'Improve the existing text'|t }}</option>
+                    <option value="shorten">{{ 'Shorten the existing text'|t }}</option>
+                    <option value="translate">{{ 'Translate the existing text'|t }}</option>
+                </select>
+            </div>
+            <div class="form-row">
+                <label for="{{ gen_id }}-language">{{ 'Language'|t }}</label>
+                <select id="{{ gen_id }}-language" name="language">
+                    {% for code, label in {de: 'Deutsch', en: 'English'} %}<option value="{{ code }}"{% if code == setting('ai.default_language') %} selected{% endif %}>{{ label|t }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="form-row">
+                <label for="{{ gen_id }}-tone">{{ 'Tone'|t }}</label>
+                <select id="{{ gen_id }}-tone" name="tone">
+                    {% for code, label in {professional: 'Professional', friendly: 'Friendly', factual: 'Factual', enthusiastic: 'Enthusiastic', relaxed: 'Relaxed'} %}<option value="{{ code }}"{% if code == setting('ai.default_tone') %} selected{% endif %}>{{ label|t }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="form-row">
+                <label for="{{ gen_id }}-length">{{ 'Length'|t }}</label>
+                <select id="{{ gen_id }}-length" name="length">
+                    <option value="short">{{ 'Brief'|t }}</option>
+                    <option value="medium" selected>{{ 'Medium'|t }}</option>
+                    <option value="long">{{ 'Detailed'|t }}</option>
+                </select>
+            </div>
+            {% if products is defined and products|length > 0 %}
+            <div class="form-row">
+                <label for="{{ gen_id }}-product">{{ 'Product data (optional)'|t }}</label>
+                <select id="{{ gen_id }}-product" name="product_id">
+                    <option value="">{{ '– no product –'|t }}</option>
+                    {% for id, name in products %}<option value="{{ id }}">{{ name }}</option>{% endfor %}
+                </select>
+            </div>
+            {% elseif product_id|default(null) %}
+            <input type="hidden" name="product_id" value="{{ product_id }}">
+            {% endif %}
+        </div>
+        {% if templates|length > 1 %}<p class="help ai-hint" data-ai-hint></p>{% endif %}
+        <div class="form-row">
+            <label for="{{ gen_id }}-topic">{{ 'Topic and keywords'|t }}</label>
+            <input id="{{ gen_id }}-topic" type="text" name="topic" maxlength="500" placeholder="{{ 'e.g. new data center in Frankfurt, faster NVMe storage'|t }}">
+        </div>
+        <div class="form-row">
+            <label for="{{ gen_id }}-audience">{{ 'Target audience (optional)'|t }}</label>
+            <input id="{{ gen_id }}-audience" type="text" name="audience" maxlength="200" placeholder="{{ 'e.g. small businesses, gamers, developers'|t }}">
+        </div>
+        <div class="form-row">
+            <label for="{{ gen_id }}-facts">{{ 'Additional facts (optional)'|t }}</label>
+            <textarea id="{{ gen_id }}-facts" name="facts" rows="3" maxlength="3000" placeholder="{{ 'Prices, dates, promotion codes, technical data – the AI uses only facts you give it.'|t }}"></textarea>
+            {% if gen_collect|length > 0 %}<div class="ai-take"><button type="button" class="btn btn-sm btn-outline" data-ai-take="facts" data-fields="{{ gen_collect|map(label => label|t)|json_encode }}">{{ 'Take over the product data from the form'|t }}</button></div>{% endif %}
+        </div>
+        <div class="form-row">
+            <label for="{{ gen_id }}-source">{{ 'Existing text or source material (optional)'|t }}</label>
+            <textarea id="{{ gen_id }}-source" name="source" rows="5" maxlength="20000" class="mono" placeholder="{{ 'Needed to rewrite, improve, shorten or translate a text; otherwise used as material.'|t }}"></textarea>
+            {% if gen_sources|length > 0 %}<div class="ai-take"><button type="button" class="btn btn-sm btn-outline" data-ai-take="source" data-fields="{{ gen_sources|json_encode }}">{{ 'Take over the text from the form'|t }}</button></div>{% endif %}
+        </div>
+        <div class="form-actions">
+            <button class="btn btn-primary" type="submit" data-ai-submit>✨ {{ 'Generate draft'|t }}</button>
+            <span class="ai-status" data-ai-status role="status" aria-live="polite"></span>
+        </div>
+    </form>
+    <div class="ai-result hidden" data-ai-result>
+        <div class="ai-notices" data-ai-notices></div>
+        <div data-ai-fields></div>
+        {% if gen_targets|length > 0 %}<div class="form-actions"><button class="btn btn-primary" type="button" data-ai-insert-all>{{ 'Insert all into the form'|t }}</button></div>{% endif %}
+        <p class="help">{{ 'AI drafts can contain mistakes. Check facts, prices and legal statements before you publish anything. Nothing is saved until you save the form yourself.'|t }}</p>
+    </div>
+</div>

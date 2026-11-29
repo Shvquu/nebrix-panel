@@ -4,6 +4,7 @@
 {% block title %}{{ product ? product.name : 'New product'|t }}{% endblock %}
 {% block content %}
 <div class="page-header"><div><h1>{{ product ? product.name : 'New product'|t }}</h1><p class="muted">{{ definition.label|t }} · <a href="/admin/products">&larr; {{ 'All products'|t }}</a></p></div></div>
+{% if can('products.manage') %}{% include 'admin/ai/_assist.twig' with {gen_id: 'ai-product', templates: {product: 'Product description'}, targets: {description: 'description', features: 'features'}, sources: ['description', 'features'], collect: {name: 'Name', price: 'Price (net)', setup_fee: 'Setup fee (net)', currency: 'Currency', billing_cycle: 'Billing cycle', tax_rate: 'Tax rate (%)'}, product_id: product ? product.id : null} only %}{% endif %}
 <form method="post" action="{{ product ? '/admin/products/' ~ product.id : '/admin/products' }}" novalidate>
     {{ csrf_field() }}
     <input type="hidden" name="category" value="{{ category }}">

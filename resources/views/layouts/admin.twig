@@ -40,6 +40,7 @@
             {% if can('content.view') or can('newsletter.view') %}<div class="p-nav-section">{{ 'Marketing'|t }}</div>{% endif %}
             {% if can('content.view') %}{{ m.link('/admin/landing-pages', 'Landing pages', 'layers') }}{{ m.link('/admin/blog', 'Blog', 'file') }}{% endif %}
             {% if can('newsletter.view') %}{{ m.link('/admin/newsletter', 'Newsletter', 'mail') }}{% endif %}
+            {% if can('ai.use') and setting('ai.enabled') %}{{ m.link('/admin/ai', 'AI text studio', 'star') }}{% endif %}
             {% if can('accounting.export') or can('bank.import') or can('gift_cards.manage') or can('partners.manage') or can('finance.settings') or can('customer_groups.manage') %}<div class="p-nav-section">{{ 'Finance'|t }}</div>{% endif %}
             {% if can('bank.import') %}{{ m.link('/admin/bank', 'Bank transfers', 'wallet') }}{% endif %}
             {% if can('accounting.export') %}{{ m.link('/admin/accounting', 'Accounting export', 'database') }}{% endif %}

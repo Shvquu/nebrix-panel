@@ -1,0 +1,20 @@
+{# "✨ Create with AI" button and dialog for a content form (include it outside the form). Shown only while
+   AI texts are switched on and to staff with the permission ai.use (the endpoint checks both again).
+   Parameters: gen_id, templates, targets, sources, collect, product_id – see _generator.twig. #}
+{% if can('ai.use') and setting('ai.enabled') %}
+<link rel="stylesheet" href="{{ asset('css/ai.css') }}">
+<div class="ai-assist">
+    <button class="btn btn-sm btn-outline" type="button" data-ai-open="{{ gen_id }}-dialog">✨ {{ 'Create with AI'|t }}</button>
+</div>
+<dialog class="ai-dialog" id="{{ gen_id }}-dialog" aria-labelledby="{{ gen_id }}-heading">
+    <div class="ai-dialog-header">
+        <h2 id="{{ gen_id }}-heading">✨ {{ 'Create with AI'|t }}</h2>
+        <button class="btn btn-sm btn-outline" type="button" data-ai-close>{{ 'Close'|t }}</button>
+    </div>
+    <div class="ai-dialog-body">
+        <p class="ai-privacy small">{{ 'Your input is sent to OpenAI (ChatGPT) to write the draft. Do not enter personal data of customers. The draft is only inserted into the form when you click "Insert" – nothing is saved or published automatically.'|t }}</p>
+        {% include 'admin/ai/_generator.twig' with {gen_id: gen_id, templates: templates, targets: targets|default({}), sources: sources|default([]), collect: collect|default({}), product_id: product_id|default(null)} only %}
+    </div>
+</dialog>
+<script src="{{ asset('js/ai-texts.js') }}" defer></script>
+{% endif %}
