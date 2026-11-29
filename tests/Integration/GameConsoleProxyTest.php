@@ -35,6 +35,12 @@ final class GameConsoleProxyTest extends TestCase
 
     private int $allowed = 100;
 
+    /** Rights the filter's re-check reports (null = access revoked). */
+    private ?bool $rights = true;
+
+    /** The filter's clock (Unix seconds). */
+    private int $now = 1_000_000;
+
     protected function tearDown(): void
     {
         if (is_resource($this->process)) {
@@ -95,6 +101,10 @@ final class GameConsoleProxyTest extends TestCase
                 function (string $state): void {
                     $this->states[] = $state;
                 },
+                authorize: fn (): ?bool => $this->rights,
+                clock: fn (): int => $this->now,
+                recheckSeconds: 120,
+                maxLifetime: 7200,
             ) : null,
         );
     }
@@ -233,6 +243,46 @@ final class GameConsoleProxyTest extends TestCase
             $proxy->tick(0.02);
         }
         self::assertSame(0, $proxy->connectionCount());
+        $proxy->shutdown();
+    }
+
+    /**
+     * Regression (security review): the relay re-checks the permissions
+     * while it runs – the proxy ticks the filter, so a revoked user's
+     * console ends even when nothing is sent.
+     */
+    public function testTheProxyEndsRelaysWhoseAccessEndedWithoutTraffic(): void
+    {
+        $proxy = $this->proxy($this->wings(), true);
+        $browser = $this->browser($proxy->listen('127.0.0.1:0'));
+        $buffer = '';
+        $this->until($proxy, $browser, 'auth success', $buffer, true);
+
+        $this->rights = null;
+        $this->now += 119;
+        self::assertSame([], $this->until($proxy, $browser, 'panel', $buffer), 'Not before the next check is due.');
+        self::assertSame(1, $proxy->connectionCount());
+
+        $this->now += 1;
+        $messages = $this->until($proxy, $browser, 'frame:8', $buffer);
+        self::assertSame([['event' => 'panel', 'args' => ['access_revoked']], ['event' => 'frame:8']], $messages);
+        for ($i = 0; $i < 20 && $proxy->connectionCount() > 0; $i++) {
+            $proxy->tick(0.02);
+        }
+        self::assertSame(0, $proxy->connectionCount());
+        self::assertSame(['auth'], array_column($this->wingsLog(), 'event'), 'Nothing else reached Wings.');
+        $proxy->shutdown();
+    }
+
+    public function testGameConsoleRelaysEndAfterTwoHours(): void
+    {
+        $proxy = $this->proxy($this->wings(), true);
+        $browser = $this->browser($proxy->listen('127.0.0.1:0'));
+        $buffer = '';
+        $this->until($proxy, $browser, 'auth success', $buffer, true);
+
+        $this->now += 7200;
+        self::assertSame([['event' => 'panel', 'args' => ['session_expired']], ['event' => 'frame:8']], $this->until($proxy, $browser, 'frame:8', $buffer), 'The page reconnects with a new session.');
         $proxy->shutdown();
     }
 

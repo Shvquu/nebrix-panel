@@ -15,6 +15,15 @@ interface RelayFilter
     public function start(): string;
 
     /**
+     * Called by the proxy on every pass of its event loop (also without
+     * traffic): time-based checks such as re-checking permissions or the
+     * session lifetime.
+     *
+     * @return array{upstream: string, client: string, close: bool}
+     */
+    public function tick(): array;
+
+    /**
      * @return array{upstream: string, client: string, close: bool}
      */
     public function fromClient(string $bytes): array;

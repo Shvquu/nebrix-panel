@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Nebrix\Controller;
 
+use Nebrix\Auth\User;
+use Nebrix\Core\Config;
 use Nebrix\Http\Controller;
 use Nebrix\Http\Request;
 use Nebrix\Http\Response;
@@ -17,10 +19,12 @@ use Nebrix\Security\RateLimiter;
  * Accepts one small JSON object per page view {p: page type, lcp, cls,
  * inp, fid, ttfb}, adds it to the daily histograms and keeps nothing else:
  * no address, user, cookie or URL is stored. Without CSRF token (beacons
- * cannot send one; nothing of a user is changed), but only from this
- * origin, rate-limited per client network and in total, and bots are
- * ignored. Answers 204 (also for ignored beacons), 400 for malformed and
- * 429 for too many beacons.
+ * cannot send one; nothing of a user is changed), but only with an Origin
+ * header of this installation, rate-limited per client network and in
+ * total, bots are ignored, and page types of the administration count
+ * only from staff sessions. Answers 204 (also for ignored beacons), 400
+ * for malformed, 403 for foreign or missing origins and 429 for too many
+ * beacons.
  */
 final class WebVitalsController extends Controller
 {
@@ -75,24 +79,49 @@ final class WebVitalsController extends Controller
         if ($values === [] || array_diff(array_keys($data), ['p', ...array_keys(WebVitals::METRICS)]) !== []) {
             return new Response('', 400);
         }
-        // Only page types of measured pages (signed in or not: the session decides, nothing of it is stored).
-        if ($this->rum->acceptedPage($data['p'], $request->attribute('user') !== null) !== null) {
+        // Only page types of measured pages (signed in or not, staff or not: the session decides, nothing of it is stored).
+        $user = $request->attribute('user');
+        if ($this->rum->acceptedPage($data['p'], $user instanceof User ? $user : null) !== null) {
             $this->vitals->record($data['p'], $values);
         }
 
         return new Response('', 204);
     }
 
-    /** The beacon comes from a page of this installation (when the browser names the origin). */
+    /**
+     * The beacon comes from a page of this installation. Browsers send
+     * Origin with every POST, also with same-origin beacons, so a missing,
+     * "null" or foreign Origin is refused: scheme, host and port must be
+     * those of APP_URL or of the address the request was sent to.
+     */
     private function sameOrigin(Request $request): bool
     {
-        $origin = $request->header('Origin');
-        if ($origin === null || $origin === '') {
-            return true;
+        $origin = self::origin((string) $request->header('Origin'));
+        if ($origin === null) {
+            return false;
         }
-        $host = strtolower((string) parse_url($origin, PHP_URL_HOST));
-        $expected = strtolower((string) parse_url($this->container->get(\Nebrix\Core\Config::class)->string('app.url'), PHP_URL_HOST));
+        $host = (string) $request->header('Host');
 
-        return $host !== '' && ($host === $expected || $host === strtolower(explode(':', $request->header('Host') ?? '')[0]));
+        return $origin === self::origin($this->container->get(Config::class)->string('app.url'))
+            || ($host !== '' && $origin === self::origin(($request->isSecure() ? 'https' : 'http') . '://' . $host));
+    }
+
+    /** "scheme://host[:port]" in lower case without the default port; null when it is no http(s) origin. */
+    private static function origin(string $url): ?string
+    {
+        $parts = parse_url($url);
+        if (!is_array($parts) || !isset($parts['scheme'], $parts['host']) || isset($parts['user']) || isset($parts['pass'])) {
+            return null;
+        }
+        $scheme = strtolower($parts['scheme']);
+        if ($scheme !== 'http' && $scheme !== 'https') {
+            return null;
+        }
+        $port = $parts['port'] ?? null;
+        if ($port === ($scheme === 'https' ? 443 : 80)) {
+            $port = null;
+        }
+
+        return $scheme . '://' . strtolower($parts['host']) . ($port !== null ? ':' . $port : '');
     }
 }

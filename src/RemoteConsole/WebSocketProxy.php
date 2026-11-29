@@ -27,7 +27,9 @@ use Psr\Log\LoggerInterface;
  * X-Forwarded-For address when the peer is a trusted proxy), relays per
  * user, header size, handshake timeout, connection lifetime and buffered
  * bytes per direction. A side is not read while the opposite direction has
- * more than HIGH_WATER bytes queued (backpressure).
+ * more than HIGH_WATER bytes queued (backpressure). Message filters are
+ * ticked on every pass of the event loop, so they can end a relay without
+ * traffic (permission re-checks, shorter lifetime).
  */
 final class WebSocketProxy
 {
@@ -551,6 +553,14 @@ final class WebSocketProxy
                 $this->reject($id, 408, 'Request Timeout');
             } elseif ($connection['state'] === 'relay' && $now - $connection['since'] > $this->maxLifetime) {
                 $this->close($id, 'maximum session duration reached');
+            } elseif ($connection['state'] === 'relay' && $connection['filter'] !== null) {
+                // Time-based checks of the filter (permissions, its own lifetime), also without traffic.
+                $result = $connection['filter']->tick();
+                $this->connections[$id]['to_client'] .= $result['client'];
+                $this->connections[$id]['to_upstream'] .= $result['upstream'];
+                if ($result['close']) {
+                    $this->flushAndClose($id, 'ended by the message filter');
+                }
             }
         }
     }

@@ -64,6 +64,10 @@ return [
     'The command was not sent (one line, at most 500 characters).' => 'Der Befehl wurde nicht gesendet (eine Zeile, höchstens 500 Zeichen).',
     'Too many commands. Please wait a moment.' => 'Zu viele Befehle. Bitte warten Sie einen Moment.',
     'The console session has ended. Please reconnect.' => 'Die Konsolensitzung ist beendet. Bitte verbinden Sie sich neu.',
+    'Your permission to send commands has been withdrawn. You can still read the log.' => 'Ihre Berechtigung, Befehle zu senden, wurde entzogen. Sie können das Log weiterhin lesen.',
+    'Your access to this server console has ended.' => 'Ihr Zugriff auf diese Server-Konsole ist beendet.',
+    'The console session has reached its maximum duration and is being renewed.' => 'Die Konsolensitzung hat ihre maximale Dauer erreicht und wird erneuert.',
+    'The game server reported an error. If this persists, please contact our support.' => 'Der Gameserver hat einen Fehler gemeldet. Wenn das Problem bestehen bleibt, wenden Sie sich bitte an unseren Support.',
     'Enables live status, power actions, backups, the server console and the mod installer in the customer panel. Works with Pterodactyl 1.x and 2.x; stored encrypted.' => 'Ermöglicht Live-Status, Power-Aktionen, Backups, die Server-Konsole und den Mod-Installer im Kundenbereich. Funktioniert mit Pterodactyl 1.x und 2.x; wird verschlüsselt gespeichert.',
     'Game server console: commands and power signals per user and minute' => 'Gameserver-Konsole: Befehle und Power-Signale pro Benutzer und Minute',
     'Read by the console proxy when it starts (restart bin/nebrix console:proxy after a change).' => 'Wird vom Konsolen-Proxy beim Start gelesen (nach einer Änderung bin/nebrix console:proxy neu starten).',
@@ -153,4 +157,6 @@ return [
     'Polling interval without live streams (seconds)' => 'Abfrageintervall ohne Live-Stream (Sekunden)',
     'Open live streams per user (browser tabs)' => 'Offene Live-Streams pro Benutzer (Browser-Tabs)',
     'Further tabs poll the status instead.' => 'Weitere Tabs fragen den Status stattdessen in Abständen ab.',
+    'Open live streams in total (all users)' => 'Offene Live-Streams insgesamt (alle Benutzer)',
+    'Each open stream holds a PHP worker. Keep this well below the number of PHP workers (PHP-FPM pm.max_children); further streams are refused and those pages poll the status instead.' => 'Jeder offene Stream belegt einen PHP-Worker. Halten Sie den Wert deutlich unter der Zahl der PHP-Worker (PHP-FPM pm.max_children); weitere Streams werden abgelehnt, und diese Seiten fragen den Status stattdessen in Abständen ab.',
 ];

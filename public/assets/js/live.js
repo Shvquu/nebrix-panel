@@ -62,15 +62,28 @@
       if (!pollTimer) { pollTimer = window.setTimeout(poll, 1000); }
     }
 
-    if (config.sse && window.EventSource) {
+    var retried = false;
+
+    function connect() {
       source = new EventSource(config.stream + (config.stream.indexOf('?') === -1 ? '?' : '&') + 'tab=' + encodeURIComponent(tab));
+      source.addEventListener('open', function () { retried = false; });
       source.addEventListener('services', function (event) {
         try { apply(JSON.parse(event.data).services || []); } catch (e) { /* ignore a broken event */ }
       });
       source.addEventListener('error', function () {
-        // CLOSED: the server refused the stream (limit, disabled, signed out) – poll instead.
-        if (source && source.readyState === EventSource.CLOSED) { fallback(); }
+        // CLOSED: the server refused the stream (limits, disabled, signed out).
+        if (!source || source.readyState !== EventSource.CLOSED) { return; }
+        if (retried) { fallback(); return; }
+        // Try once more after a few seconds (a reload of this tab may still hold its slot), then poll.
+        retried = true;
+        source.close();
+        source = null;
+        window.setTimeout(function () { if (!pollTimer) { connect(); } }, 6000);
       });
+    }
+
+    if (config.sse && window.EventSource) {
+      connect();
     } else {
       fallback();
     }
