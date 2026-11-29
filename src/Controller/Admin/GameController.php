@@ -17,7 +17,7 @@ use Psr\Log\LoggerInterface;
 use RuntimeException;
 
 /**
- * Game catalog (Catalog → Games): the games customers choose before they
+ * Game catalog (Admin → Games): the games customers choose before they
  * order a game server, with texts, cover image and the Pterodactyl mapping.
  * Viewing needs products.view, changes products.manage (re-checked here);
  * every change is audit-logged. A game that products or services refer to
