@@ -3,6 +3,10 @@
 
 {% block body_class %}portal{% endblock %}
 
+{% block head_extra %}
+    <script src="{{ asset('js/shell/palette.js') }}" defer></script>
+{% endblock %}
+
 {% block body %}
 <div class="app">
     <aside class="sidebar p-sidebar" id="portal-sidebar">
@@ -53,9 +57,10 @@
     <div class="main">
         <header class="topbar p-topbar">
             <button class="p-icon-btn sidebar-toggle" type="button" data-sidebar-toggle aria-label="{{ 'Menu'|t }}" aria-controls="portal-sidebar">{{ i.icon('menu') }}</button>
-            <form class="p-search" method="get" action="/store" role="search">
+            <form class="p-search" method="get" action="/store" role="search" data-palette-trigger>
                 <label class="sr-only" for="portal-search">{{ 'Search products'|t }}</label>
-                <input id="portal-search" type="search" name="search" placeholder="{{ 'Search products …'|t }}" maxlength="100" value="{{ current_path == '/store' ? app_query('search') : '' }}">
+                <input id="portal-search" type="search" name="search" placeholder="{{ 'Search products …'|t }}" data-palette-placeholder="{{ 'Search services, invoices, tickets …'|t }}" maxlength="100" value="{{ current_path == '/store' ? app_query('search') : '' }}">
+                <kbd class="p-search-kbd" data-palette-kbd hidden>Ctrl K</kbd>
                 <button type="submit" aria-label="{{ 'Search'|t }}">{{ i.icon('search') }}</button>
             </form>
             <div class="topbar-actions">
@@ -73,4 +78,22 @@
         </main>
     </div>
 </div>
+{% if auth_user %}
+{% set palette_actions = [] %}
+{% if setting('system.tickets_enabled') %}{% set palette_actions = palette_actions|merge([{label: 'New ticket'|t, href: '/tickets/create', keywords: 'support help question problem'|t, icon: 'support'}]) %}{% endif %}
+{% set palette_actions = palette_actions|merge([
+    {label: 'Top up credit'|t, href: '/invoices#top-up', keywords: 'credit balance prepay'|t, icon: 'wallet'},
+    {label: 'Restart server'|t, pick: 'servers', keywords: 'restart reboot server'|t, icon: 'refresh'},
+    {label: 'Pay open invoices'|t, href: '/invoices', keywords: 'pay invoice bill'|t, icon: 'invoice'},
+    {label: 'Order a new service'|t, href: '/store', keywords: 'order buy shop product'|t, icon: 'cart'},
+    {label: 'Change password'|t, href: '/account/security', keywords: 'password security two-factor'|t, icon: 'key'},
+    {label: 'Toggle dark mode'|t, run: 'theme', keywords: 'theme dark light'|t, icon: 'theme'}
+]) %}
+{% include 'partials/shell/palette.twig' with {
+    endpoint: '/search',
+    actions: palette_actions,
+    fallback: {label: 'Search products for “:query”'|t, href: '/store?search=:query'},
+    placeholder: 'Search services, invoices, tickets …'|t
+} %}
+{% endif %}
 {% endblock %}

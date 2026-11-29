@@ -8,6 +8,10 @@
     <a href="{{ href }}" class="{{ active(href, exact) }}"><span class="p-nav-icon">{{ i.icon(icon) }}</span><span>{{ label|t }}</span></a>
 {% endmacro %}
 
+{% block head_extra %}
+    <script src="{{ asset('js/shell/palette.js') }}" defer></script>
+{% endblock %}
+
 {% block body %}
 {% import _self as m %}
 <div class="app">
@@ -79,15 +83,17 @@
         <header class="topbar p-topbar">
             <button class="p-icon-btn sidebar-toggle" type="button" data-sidebar-toggle aria-label="{{ 'Menu'|t }}" aria-controls="admin-sidebar">{{ i.icon('menu') }}</button>
             {% if can('customers.view') %}
-            <form class="p-search" method="get" action="/admin/customers" role="search">
+            <form class="p-search" method="get" action="/admin/customers" role="search" data-palette-trigger>
                 <label class="sr-only" for="admin-search">{{ 'Search customers'|t }}</label>
-                <input id="admin-search" type="search" name="search" placeholder="{{ 'Search customers (name, e-mail, number) …'|t }}" maxlength="100" value="{{ current_path == '/admin/customers' ? app_query('search') : '' }}">
+                <input id="admin-search" type="search" name="search" placeholder="{{ 'Search customers (name, e-mail, number) …'|t }}" data-palette-placeholder="{{ 'Search customers, services, invoices …'|t }}" maxlength="100" value="{{ current_path == '/admin/customers' ? app_query('search') : '' }}">
+                <kbd class="p-search-kbd" data-palette-kbd hidden>Ctrl K</kbd>
                 <button type="submit" aria-label="{{ 'Search'|t }}">{{ i.icon('search') }}</button>
             </form>
             {% else %}
             <div class="muted small">{% block breadcrumb %}{{ 'Administration'|t }}{% endblock %}</div>
             {% endif %}
             <div class="topbar-actions">
+                {% if not can('customers.view') %}<button class="p-icon-btn" type="button" data-palette-open aria-label="{{ 'Search (Ctrl+K)'|t }}" title="{{ 'Search (Ctrl+K)'|t }}">{{ i.icon('search') }}</button>{% endif %}
                 <a class="p-icon-btn" href="/status" target="_blank" rel="noopener" aria-label="{{ 'Status page'|t }}" title="{{ 'Status page'|t }}">{{ i.icon('pulse') }}</a>
                 <a class="p-icon-btn" href="/dashboard" aria-label="{{ 'Customer area'|t }}" title="{{ 'Customer area'|t }}">{{ i.icon('home') }}</a>
                 <button class="p-icon-btn" type="button" data-theme-toggle aria-label="{{ 'Toggle dark mode'|t }}">{{ i.icon('theme') }}</button>
@@ -103,4 +109,18 @@
         </main>
     </div>
 </div>
+{% set palette_actions = [] %}
+{% if can('customers.manage') %}{% set palette_actions = palette_actions|merge([{label: 'Create customer'|t, href: '/admin/customers/create', keywords: 'new customer account'|t, icon: 'users'}]) %}{% endif %}
+{% if can('products.manage') %}{% set palette_actions = palette_actions|merge([{label: 'Create product'|t, href: '/admin/products/create', keywords: 'new product package'|t, icon: 'box'}]) %}{% endif %}
+{% set palette_actions = palette_actions|merge([
+    {label: 'Open the customer area'|t, href: '/dashboard', keywords: 'customer area portal'|t, icon: 'home'},
+    {label: 'Open the status page'|t, href: '/status', keywords: 'status incident maintenance'|t, icon: 'pulse'},
+    {label: 'Toggle dark mode'|t, run: 'theme', keywords: 'theme dark light'|t, icon: 'theme'}
+]) %}
+{% include 'partials/shell/palette.twig' with {
+    endpoint: '/admin/search',
+    actions: palette_actions,
+    fallback: can('customers.view') ? {label: 'Search all customers for “:query”'|t, href: '/admin/customers?search=:query'} : null,
+    placeholder: 'Search customers, services, invoices …'|t
+} %}
 {% endblock %}

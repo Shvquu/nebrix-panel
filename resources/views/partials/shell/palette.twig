@@ -1,0 +1,38 @@
+{#
+  Command palette (Ctrl+K / Cmd+K): pages of the menu, commands and server-side search.
+  Parameters: endpoint (JSON search URL), actions (list of {label, href|pick|run, keywords, icon}),
+  fallback ({label, href} with :query) or null, placeholder.
+  Results are rendered by public/assets/js/shell/palette.js with textContent only.
+#}
+{% import 'macros/icons.twig' as i %}
+<dialog class="cp" id="command-palette" aria-labelledby="cp-title" data-palette
+        data-endpoint="{{ endpoint }}" data-user="{{ auth_user ? auth_user.id : 0 }}"
+        data-actions="{{ actions|json_encode }}" data-fallback="{{ fallback ? fallback|json_encode : '' }}"
+        data-texts="{{ {
+            recent: 'Recently opened'|t, actions: 'Commands'|t, pages: 'Pages'|t, local: 'Pages and commands'|t, more: 'More'|t,
+            searching: 'Searching …'|t, empty: 'No results for “:query”.'|t, short: 'Type at least two characters to search.'|t,
+            failed: 'The search is not available right now. Please try again.'|t, limited: 'Too many searches. Please wait a moment.'|t,
+            pick: 'Choose a server …'|t, results: ':n results'|t, clear: 'Clear'|t
+        }|json_encode }}">
+    <div class="cp-box">
+        <h2 class="sr-only" id="cp-title">{{ 'Search and commands'|t }}</h2>
+        <div class="cp-head">
+            {{ i.icon('search', 'cp-head-icon') }}
+            <span class="cp-chip hidden" data-cp-chip></span>
+            <input class="cp-input" type="text" role="combobox" aria-expanded="true" aria-controls="cp-results" aria-autocomplete="list"
+                   aria-label="{{ 'Search'|t }}" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100"
+                   placeholder="{{ placeholder }}" data-cp-input>
+            <button class="cp-close" type="button" data-cp-close aria-label="{{ 'Close'|t }}"><kbd>Esc</kbd></button>
+        </div>
+        <div class="cp-results" id="cp-results" role="listbox" aria-label="{{ 'Results'|t }}" data-cp-results></div>
+        <p class="sr-only" role="status" aria-live="polite" data-cp-status></p>
+        <div class="cp-foot" aria-hidden="true">
+            <span><kbd>↑</kbd><kbd>↓</kbd> {{ 'navigate'|t }}</span>
+            <span><kbd>↵</kbd> {{ 'open'|t }}</span>
+            <span><kbd>Esc</kbd> {{ 'close'|t }}</span>
+        </div>
+    </div>
+    {% for name in ['search', 'services', 'globe', 'invoice', 'support', 'cart', 'users', 'refresh', 'clock', 'file', 'wallet', 'key', 'theme', 'home', 'pulse', 'arrow-right', 'box', 'user'] %}
+    <template data-cp-icon="{{ name }}">{{ i.icon(name) }}</template>
+    {% endfor %}
+</dialog>
