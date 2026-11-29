@@ -1,0 +1,153 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Nebrix\Dashboard;
+
+use Nebrix\Core\Clock;
+use Nebrix\Database\Connection;
+
+/**
+ * Widgets of the customer dashboard and the layout each user chose:
+ * order and hidden widgets (nx_dashboard_preferences). Users without a
+ * stored layout see the default order with every widget. Widgets added in
+ * a later version appear at their default position in stored layouts.
+ * Which widgets an installation offers (tickets, Discord …) is decided by
+ * the caller; unknown IDs are dropped.
+ */
+class DashboardLayout
+{
+    /** Widget ID => label and width ("wide" spans both columns), in the default order. */
+    public const WIDGETS = [
+        'onboarding' => ['label' => 'Getting started', 'size' => 'wide'],
+        'services' => ['label' => 'Services overview', 'size' => 'wide'],
+        'invoices' => ['label' => 'Open invoices', 'size' => 'half'],
+        'payments' => ['label' => 'Upcoming payments', 'size' => 'half'],
+        'credit' => ['label' => 'Credit balance', 'size' => 'half'],
+        'figures' => ['label' => 'Key figures', 'size' => 'wide'],
+        'tickets' => ['label' => 'Support tickets', 'size' => 'half'],
+        'news' => ['label' => 'News and system status', 'size' => 'half'],
+        'community' => ['label' => 'Discord community', 'size' => 'wide'],
+    ];
+
+    public function __construct(
+        private readonly Connection $db,
+        private readonly Clock $clock,
+    ) {
+    }
+
+    /**
+     * The user's widgets in their order.
+     *
+     * @param list<string> $available widget IDs offered to the user
+     * @return list<array{id: string, label: string, size: string, visible: bool}>
+     */
+    public function forUser(int $userId, array $available): array
+    {
+        $stored = $this->stored($userId);
+        $order = self::merge($stored['order'] ?? [], array_keys(static::WIDGETS));
+        $widgets = [];
+        foreach ($order as $id) {
+            if (in_array($id, $available, true)) {
+                $widgets[] = ['id' => $id, 'label' => static::WIDGETS[$id]['label'], 'size' => static::WIDGETS[$id]['size'], 'visible' => !in_array($id, $stored['hidden'] ?? [], true)];
+            }
+        }
+
+        return $widgets;
+    }
+
+    /**
+     * Stores order and visibility. Unknown IDs are dropped; widgets missing
+     * from the order keep their default position.
+     *
+     * @param list<mixed> $order
+     * @param list<mixed> $visible
+     */
+    public function save(int $userId, array $order, array $visible): void
+    {
+        $known = array_keys(static::WIDGETS);
+        $submitted = array_values(array_unique(array_filter($order, static fn (mixed $id): bool => is_string($id) && in_array($id, $known, true))));
+        $order = self::merge($submitted, $known);
+        $visible = array_filter($visible, 'is_string');
+        // Widgets that were not offered in the form (e.g. tickets switched off) keep their previous state.
+        $hidden = array_values(array_unique([...array_diff($submitted, $visible), ...array_diff($this->stored($userId)['hidden'] ?? [], $submitted)]));
+        $now = $this->clock->nowString();
+        $this->db->run(
+            'INSERT INTO `nx_dashboard_preferences` (`user_id`, `layout`, `created_at`, `updated_at`) VALUES (?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE `layout` = VALUES(`layout`), `updated_at` = VALUES(`updated_at`)',
+            [$userId, json_encode(['order' => $order, 'hidden' => $hidden], JSON_THROW_ON_ERROR), $now, $now],
+        );
+    }
+
+    /** Back to the default layout (a dismissed onboarding checklist stays dismissed). */
+    public function reset(int $userId): void
+    {
+        $this->db->run('UPDATE `nx_dashboard_preferences` SET `layout` = NULL, `updated_at` = ? WHERE `user_id` = ?', [$this->clock->nowString(), $userId]);
+    }
+
+    /**
+     * Moves a widget one place up or down in a list of IDs.
+     *
+     * @param list<string> $order
+     * @return list<string>
+     */
+    public static function move(array $order, string $id, string $direction): array
+    {
+        $index = array_search($id, $order, true);
+        if ($index === false) {
+            return $order;
+        }
+        $target = $direction === 'up' ? $index - 1 : $index + 1;
+        if ($target < 0 || $target >= count($order)) {
+            return $order;
+        }
+        [$order[$index], $order[$target]] = [$order[$target], $order[$index]];
+
+        return array_values($order);
+    }
+
+    /**
+     * @return array{order?: list<string>, hidden?: list<string>}
+     */
+    private function stored(int $userId): array
+    {
+        $json = $this->db->fetchValue('SELECT `layout` FROM `nx_dashboard_preferences` WHERE `user_id` = ?', [$userId]);
+        $layout = is_string($json) ? json_decode($json, true) : null;
+        if (!is_array($layout)) {
+            return [];
+        }
+        $strings = static fn (mixed $list): array => is_array($list) ? array_values(array_filter($list, 'is_string')) : [];
+
+        return ['order' => $strings($layout['order'] ?? null), 'hidden' => $strings($layout['hidden'] ?? null)];
+    }
+
+    /**
+     * The stored order (known IDs only) with the widgets it lacks inserted
+     * after the widget that precedes them in the default order (at the top
+     * when they come first).
+     *
+     * @param list<string> $stored
+     * @param list<string> $defaults
+     * @return list<string>
+     */
+    private static function merge(array $stored, array $defaults): array
+    {
+        $order = array_values(array_unique(array_intersect($stored, $defaults)));
+        foreach ($defaults as $position => $id) {
+            if (in_array($id, $order, true)) {
+                continue;
+            }
+            $insertAt = 0;
+            foreach (array_reverse(array_slice($defaults, 0, $position)) as $previous) {
+                $found = array_search($previous, $order, true);
+                if ($found !== false) {
+                    $insertAt = $found + 1;
+                    break;
+                }
+            }
+            array_splice($order, $insertAt, 0, [$id]);
+        }
+
+        return $order;
+    }
+}

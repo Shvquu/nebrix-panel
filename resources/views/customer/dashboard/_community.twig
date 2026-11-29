@@ -1,0 +1,21 @@
+{# Dashboard widget "Discord community". #}
+{% import 'macros/icons.twig' as i %}
+<div class="p-discord">
+    <div class="p-discord-glow" aria-hidden="true"></div>
+    <div class="p-discord-inner">
+        <span class="p-discord-icon">{{ i.icon('chat') }}</span>
+        <h2 id="widget-community-title">{{ 'Join our Discord community!'|t }}</h2>
+        <p>{{ 'Get help from our team and the community, news about maintenance and new products.'|t }}</p>
+        {% if discord %}
+            <p class="p-discord-linked">{{ i.icon('link') }} {{ 'Linked with'|t }} <strong>{{ discord.global_name ?: discord.username }}</strong> <span class="muted">@{{ discord.username }}</span></p>
+            <div class="p-discord-actions">
+                {% if discord_invite %}<a class="btn btn-light" href="{{ discord_invite }}" target="_blank" rel="noopener noreferrer">{{ 'Open Discord server'|t }} {{ i.icon('arrow') }}</a>{% endif %}
+                <form method="post" action="/account/discord/unlink" class="inline" data-confirm="{{ 'Unlink your Discord account? Customer roles on our server are removed.'|t }}">{{ csrf_field() }}<button class="btn btn-ghost" type="submit">{{ 'Unlink'|t }}</button></form>
+            </div>
+        {% elseif discord_enabled %}
+            <div class="p-discord-actions"><a class="btn btn-light" href="/account/discord/connect">{{ i.icon('link') }} {{ 'Link Discord account'|t }}</a></div>
+        {% else %}
+            <div class="p-discord-actions"><a class="btn btn-light" href="{{ discord_invite }}" target="_blank" rel="noopener noreferrer">{{ 'Open Discord server'|t }} {{ i.icon('arrow') }}</a></div>
+        {% endif %}
+    </div>
+</div>

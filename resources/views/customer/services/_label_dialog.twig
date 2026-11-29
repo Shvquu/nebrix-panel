@@ -1,0 +1,34 @@
+{# Dialog to edit the label (nickname, color, tags) of a service; filled and opened by public/assets/js/dashboard/labels.js. Params: return_to. #}
+{% import 'macros/icons.twig' as i %}
+<dialog class="dash-dialog" id="label-dialog" aria-labelledby="label-dialog-title" data-label-dialog>
+    <form method="post" action="" class="dash-dialog-form" data-label-form>
+        {{ csrf_field() }}
+        <input type="hidden" name="return_to" value="{{ return_to }}">
+        <div class="dash-dialog-head">
+            <h2 id="label-dialog-title">{{ 'Edit label'|t }} <span class="muted" data-label-service></span></h2>
+            <button type="button" class="dash-copy" data-dialog-close aria-label="{{ 'Close'|t }}">{{ i.icon('x-circle') }}</button>
+        </div>
+        <div class="form-row">
+            <label for="label-nickname">{{ 'Nickname'|t }}</label>
+            <input type="text" id="label-nickname" name="nickname" maxlength="60" autocomplete="off" aria-describedby="label-nickname-help">
+            <p class="help" id="label-nickname-help">{{ 'Shown instead of the product name. Up to 60 characters.'|t }}</p>
+        </div>
+        <fieldset class="dash-colors">
+            <legend>{{ 'Color'|t }}</legend>
+            <label class="dash-swatch dash-swatch-none"><input type="radio" name="color" value=""><span aria-hidden="true"></span><span class="sr-only">{{ 'No color'|t }}</span></label>
+            {% for key, name in label_colors %}
+            <label class="dash-swatch dash-color-{{ key }}" title="{{ name|t }}"><input type="radio" name="color" value="{{ key }}"><span aria-hidden="true"></span><span class="sr-only">{{ name|t }}</span></label>
+            {% endfor %}
+        </fieldset>
+        <div class="form-row">
+            <label for="label-tags">{{ 'Tags'|t }}</label>
+            <input type="text" id="label-tags" name="tags" maxlength="150" autocomplete="off" aria-describedby="label-tags-help">
+            <p class="help" id="label-tags-help">{{ 'Up to 5 tags separated by commas, e.g. "production, web".'|t }}</p>
+        </div>
+        <div class="dash-dialog-actions">
+            <button type="button" class="btn btn-outline" data-dialog-close>{{ 'Cancel'|t }}</button>
+            <button type="submit" class="btn btn-primary">{{ 'Save'|t }}</button>
+        </div>
+    </form>
+</dialog>
+<script src="{{ asset('js/dashboard/labels.js') }}" defer></script>

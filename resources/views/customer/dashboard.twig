@@ -2,7 +2,11 @@
 {% import 'macros/icons.twig' as i %}
 {% block title %}{{ 'Dashboard'|t }}{% endblock %}
 {% block content %}
-<h1 class="p-title">{{ 'Dashboard'|t }}</h1>
+<link rel="stylesheet" href="{{ asset('css/dashboard.css') }}">
+<div class="dash-title-row">
+    <h1 class="p-title">{{ 'Dashboard'|t }}</h1>
+    <a class="btn btn-sm btn-outline" href="{{ customize ? '/dashboard' : '/dashboard?customize=1#customize' }}" data-customize-toggle aria-controls="customize" aria-expanded="{{ customize ? 'true' : 'false' }}">{{ i.icon('sliders') }} {{ 'Customize'|t }}</a>
+</div>
 
 {% for n in status_notices %}
 <div class="alert {{ n.type == 'maintenance' ? 'alert-info' : 'alert-warning' }} p-status-notice">
@@ -14,6 +18,35 @@
 {% endfor %}
 {% if notice %}<div class="p-notice">{{ i.icon('info') }}<div class="message-body">{{ notice }}</div></div>{% endif %}
 {% if unpaid|length > 0 %}<div class="alert alert-warning">{{ 'You have :n unpaid invoice(s) totalling :total.'|t({n: unpaid|length, total: unpaid_total|money(currency)}) }} <a href="/invoices">{{ 'View invoices'|t }}</a></div>{% endif %}
+
+{# Order and visibility of the widgets (works without JavaScript; drag and drop and instant moves with it). #}
+<section class="p-card dash-customize{{ customize ? '' : ' hidden' }}" id="customize" aria-labelledby="customize-title" data-customize>
+    <form method="post" action="/dashboard/layout" data-layout-form>
+        {{ csrf_field() }}
+        <div class="dash-widget-head">
+            <h2 id="customize-title">{{ 'Customize dashboard'|t }}</h2>
+            <span class="small muted">{{ 'Show or hide widgets and change their order (drag and drop or the arrow buttons).'|t }}</span>
+        </div>
+        <ol class="dash-layout-list" data-layout-list aria-describedby="customize-title">
+            {% for w in widgets %}
+            <li class="dash-layout-item" data-widget-id="{{ w.id }}" data-label="{{ w.label|t }}">
+                <span class="dash-drag" aria-hidden="true">{{ i.icon('menu') }}</span>
+                <input type="hidden" name="order[]" value="{{ w.id }}">
+                <label class="dash-layout-check"><input type="checkbox" name="visible[]" value="{{ w.id }}"{{ w.visible ? ' checked' : '' }}> {{ w.label|t }}</label>
+                <span class="dash-layout-moves">
+                    <button type="submit" class="dash-move" name="move" value="{{ w.id }}:up" data-move="up" aria-label="{{ 'Move up: :widget'|t({widget: w.label|t}) }}" title="{{ 'Move up'|t }}"{{ loop.first ? ' disabled' : '' }}>{{ i.icon('chevron', 'dash-up') }}</button>
+                    <button type="submit" class="dash-move" name="move" value="{{ w.id }}:down" data-move="down" aria-label="{{ 'Move down: :widget'|t({widget: w.label|t}) }}" title="{{ 'Move down'|t }}"{{ loop.last ? ' disabled' : '' }}>{{ i.icon('chevron', 'dash-down') }}</button>
+                </span>
+            </li>
+            {% endfor %}
+        </ol>
+        <div class="dash-dialog-actions">
+            <button type="submit" class="btn btn-outline" formaction="/dashboard/layout/reset" data-confirm-reset="{{ 'Restore the default dashboard?'|t }}">{{ 'Restore default'|t }}</button>
+            <button type="submit" class="btn btn-primary">{{ 'Save dashboard'|t }}</button>
+        </div>
+        <p class="sr-only" role="status" data-layout-live data-moved="{{ ':widget, position :position of :count'|t }}"></p>
+    </form>
+</section>
 
 {# Profile card #}
 <section class="p-card p-profile">
@@ -34,88 +67,20 @@
     </div>
 </section>
 
-{# Services by product group #}
-<div class="p-tabs" role="tablist" data-tabs>
-    {% for key, group in groups %}
-    <button type="button" role="tab" id="tab-{{ key }}" aria-controls="panel-{{ key }}" aria-selected="{{ loop.first ? 'true' : 'false' }}" class="p-tab{{ loop.first ? ' is-active' : '' }}" data-tab="panel-{{ key }}">
-        {{ i.icon(group.icon) }}<span>{{ group.label|t }}</span>{% if by_group[key]|length > 0 %}<span class="p-tab-count">{{ by_group[key]|length }}</span>{% endif %}
-    </button>
-    {% endfor %}
-</div>
-{% for key, group in groups %}
-<section class="p-panel{{ loop.first ? '' : ' hidden' }}" id="panel-{{ key }}" role="tabpanel" aria-labelledby="tab-{{ key }}">
-    {% if by_group[key]|length > 0 %}
-    <div class="p-services">
-        {% for s in by_group[key] %}
-        <a class="p-card p-service" href="/services/{{ s.id }}">
-            <div class="p-service-head"><span class="p-service-icon">{{ i.icon(group.icon) }}</span><div><strong>{{ s.name }}</strong><div class="small muted">{{ s.category|humanize|t }} · #{{ s.id }}</div></div><span class="badge {{ s.status|status_class }}">{{ s.status|t }}</span></div>
-            <div class="p-service-foot small"><span>{% if s.nextDueAt %}{{ 'Next due date'|t }}: {{ s.nextDueAt|d }}{% else %}&nbsp;{% endif %}</span><span>{{ s.recurringAmount|money(s.currency) }} {{ 'net'|t }}</span></div>
-        </a>
-        {% endfor %}
-    </div>
-    {% else %}
-    <div class="p-card p-empty">
-        <div>
-            <strong>{{ 'You have no product in this area yet.'|t }}</strong>
-            <div class="muted">{{ 'Order a product now to start your project.'|t }}</div>
-        </div>
-        <div class="p-empty-actions">
-            {% for category, label in orderable[key]|default({}) %}
-            <a class="btn btn-gradient" href="/store?category={{ category }}">{{ i.icon(group.icon) }} {{ label|t }}</a>
-            {% else %}
-            <a class="btn btn-outline" href="/store">{{ i.icon('cart') }} {{ 'Order new service'|t }}</a>
-            {% endfor %}
-        </div>
-    </div>
-    {% endif %}
-</section>
-{% endfor %}
-
-<hr class="p-divider">
-
-<div class="p-bottom">
-    <div class="p-stats">
-        <div class="p-card p-stat">
-            <span class="p-stat-icon">{{ i.icon('key') }}</span>
-            <div class="p-stat-body">
-                <div class="p-stat-label">{{ 'Support PIN'|t }}</div>
-                <div class="p-stat-value"><span id="support-pin" class="mono">{{ support_pin }}</span>
-                    <button type="button" class="p-mini-btn" data-copy="#support-pin" data-copied="{{ 'Copied'|t }}" aria-label="{{ 'Copy'|t }}">{{ i.icon('copy') }}</button>
-                    <form method="post" action="/account/support-pin" class="inline" data-confirm="{{ 'Create a new support PIN? The current PIN stops working.'|t }}">{{ csrf_field() }}<button type="submit" class="p-mini-btn" aria-label="{{ 'New PIN'|t }}" title="{{ 'New PIN'|t }}">{{ i.icon('refresh') }}</button></form>
-                </div>
-                <div class="p-stat-hint">{{ 'Tell our support this PIN to prove your identity.'|t }}</div>
-            </div>
-        </div>
-        <a class="p-card p-stat" href="/services">
-            <span class="p-stat-icon">{{ i.icon('box') }}</span>
-            <div class="p-stat-body"><div class="p-stat-label">{{ 'Products'|t }}</div><div class="p-stat-value">{{ product_count }}</div></div>
-        </a>
-        <a class="p-card p-stat" href="/invoices">
-            <span class="p-stat-icon">{{ i.icon('invoice') }}</span>
-            <div class="p-stat-body"><div class="p-stat-label">{{ 'Monthly costs'|t }}</div><div class="p-stat-value">{{ monthly_costs|money(currency) }}</div><div class="p-stat-hint">{{ 'incl. VAT'|t }}</div></div>
-        </a>
-    </div>
-
-    {% if discord or discord_enabled or discord_invite %}
-    <section class="p-discord" aria-labelledby="discord-title">
-        <div class="p-discord-glow" aria-hidden="true"></div>
-        <div class="p-discord-inner">
-            <span class="p-discord-icon">{{ i.icon('chat') }}</span>
-            <h2 id="discord-title">{{ 'Join our Discord community!'|t }}</h2>
-            <p>{{ 'Get help from our team and the community, news about maintenance and new products.'|t }}</p>
-            {% if discord %}
-                <p class="p-discord-linked">{{ i.icon('link') }} {{ 'Linked with'|t }} <strong>{{ discord.global_name ?: discord.username }}</strong> <span class="muted">@{{ discord.username }}</span></p>
-                <div class="p-discord-actions">
-                    {% if discord_invite %}<a class="btn btn-light" href="{{ discord_invite }}" target="_blank" rel="noopener noreferrer">{{ 'Open Discord server'|t }} {{ i.icon('arrow') }}</a>{% endif %}
-                    <form method="post" action="/account/discord/unlink" class="inline" data-confirm="{{ 'Unlink your Discord account? Customer roles on our server are removed.'|t }}">{{ csrf_field() }}<button class="btn btn-ghost" type="submit">{{ 'Unlink'|t }}</button></form>
-                </div>
-            {% elseif discord_enabled %}
-                <div class="p-discord-actions"><a class="btn btn-light" href="/account/discord/connect">{{ i.icon('link') }} {{ 'Link Discord account'|t }}</a></div>
-            {% else %}
-                <div class="p-discord-actions"><a class="btn btn-light" href="{{ discord_invite }}" target="_blank" rel="noopener noreferrer">{{ 'Open Discord server'|t }} {{ i.icon('arrow') }}</a></div>
-            {% endif %}
-        </div>
+<div class="dash-widgets">
+    {% for w in widgets %}{% if w.visible %}
+    <section class="dash-widget dash-widget-{{ w.size }}" id="widget-{{ w.id }}" aria-labelledby="widget-{{ w.id }}-title" data-widget="{{ w.id }}">
+        {{ include('customer/dashboard/_' ~ w.id ~ '.twig') }}
     </section>
+    {% endif %}{% endfor %}
+    {% if visible_widgets is empty %}
+    <p class="p-card dash-panel-empty dash-widget-wide">{{ 'All widgets are hidden.'|t }} <a href="/dashboard?customize=1#customize">{{ 'Customize dashboard'|t }}</a></p>
     {% endif %}
 </div>
+
+{% if 'services' in visible_widgets %}{{ include('customer/services/_label_dialog.twig', {return_to: '/dashboard'}) }}{% endif %}
+<p class="sr-only" role="status" data-dash-live data-copied="{{ 'Copied to the clipboard.'|t }}" data-copy-failed="{{ 'Copying failed. Please select the text and copy it manually.'|t }}"></p>
+<script src="{{ asset('js/dashboard/cards.js') }}" defer></script>
+<script src="{{ asset('js/dashboard/sparklines.js') }}" defer></script>
+<script src="{{ asset('js/dashboard/layout.js') }}" defer></script>
 {% endblock %}

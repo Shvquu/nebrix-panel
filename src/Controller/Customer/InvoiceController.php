@@ -40,6 +40,10 @@ final class InvoiceController extends Controller
         return $this->render($request, 'customer/invoices/index.twig', [
             'invoices' => $this->invoices->forUser($this->user($request)->id),
             'shared_invoices' => $this->container->get(\Nebrix\Account\TeamService::class)->sharedInvoices($this->user($request)),
+            // Monthly spending of the last 12 months (dashboard area).
+            'spending' => $this->container->get(\Nebrix\Dashboard\SpendingChart::class)->forUser($this->user($request)->id),
+            // Results of "pay selected with credit".
+            'bulk_results' => $request->session()->getFlash(BulkController::INVOICE_RESULTS),
         ]);
     }
 

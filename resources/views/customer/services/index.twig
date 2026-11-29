@@ -1,26 +1,92 @@
 {% extends 'layouts/customer.twig' %}
+{% import 'macros/icons.twig' as i %}
 {% block title %}{{ 'My services'|t }}{% endblock %}
 {% block content %}
-<div class="page-header"><div><h1>{{ 'My services'|t }}</h1></div><a class="btn btn-primary" href="/store">{{ 'Order new service'|t }}</a></div>
-<div class="card"><div class="table-wrap"><table class="table">
-    <thead><tr><th>{{ 'Service'|t }}</th><th>{{ 'Type'|t }}</th><th>{{ 'Status'|t }}</th><th>{{ 'Next due'|t }}</th><th class="text-right">{{ 'Price'|t }}</th><th></th></tr></thead>
-    <tbody>
-    {% for s in services %}
-        <tr><td><a href="/services/{{ s.id }}"><strong>{{ s.name }}</strong></a></td><td>{{ include('partials/service_type.twig', {category: s.category, game: s.attributes.game_name ?? null}) }}</td><td><span class="badge {{ s.status|status_class }}">{{ s.status|t }}</span></td><td>{{ s.nextDueAt|d }}</td><td class="text-right">{% if s.recurringAmount > 0 %}{{ s.recurringAmount|money(s.currency) }} <span class="small muted">{{ 'net'|t }}</span>{% else %}–{% endif %}</td><td class="actions"><a class="btn btn-sm btn-outline" href="/services/{{ s.id }}">{{ 'Manage'|t }}</a></td></tr>
-    {% else %}<tr><td colspan="6" class="empty">{{ 'You have no services yet.'|t }} <a href="/store">{{ 'Order your first service'|t }}</a></td></tr>{% endfor %}
-    </tbody>
-</table></div></div>
-{% if shared is not empty %}
-<div class="card">
-    <div class="card-header"><h2>{{ 'Shared with me'|t }}</h2></div>
-    <div class="table-wrap"><table class="table">
-        <thead><tr><th>{{ 'Service'|t }}</th><th>{{ 'Account'|t }}</th><th>{{ 'Status'|t }}</th><th></th></tr></thead>
-        <tbody>
-        {% for entry in shared %}
-            <tr><td><a href="/services/{{ entry.service.id }}"><strong>{{ entry.service.name }}</strong></a> <span class="small muted">{{ include('partials/service_type.twig', {category: entry.service.category, game: entry.service.attributes.game_name ?? null}) }}</span></td><td>{{ entry.owner }}</td><td><span class="badge {{ entry.service.status|status_class }}">{{ entry.service.status|t }}</span></td><td class="actions"><a class="btn btn-sm btn-outline" href="/services/{{ entry.service.id }}">{{ 'Open'|t }}</a></td></tr>
-        {% endfor %}
-        </tbody>
-    </table></div>
+<link rel="stylesheet" href="{{ asset('css/dashboard.css') }}">
+<div class="page-header"><div><h1>{{ 'My services'|t }}</h1></div>
+    <div class="dash-header-actions">
+        {% if total > 0 %}
+        <div class="dash-viewtoggle" role="group" aria-label="{{ 'Display'|t }}" data-view-toggle hidden>
+            <button type="button" class="dash-view-btn" data-view="cards" aria-pressed="true">{{ i.icon('grid') }}<span>{{ 'Cards'|t }}</span></button>
+            <button type="button" class="dash-view-btn" data-view="table" aria-pressed="false">{{ i.icon('list') }}<span>{{ 'Table'|t }}</span></button>
+        </div>
+        {% endif %}
+        <a class="btn btn-primary" href="/store">{{ 'Order new service'|t }}</a>
+    </div>
+</div>
+
+{% if total > 0 %}
+<form class="dash-filter" method="get" action="/services" role="search" aria-label="{{ 'Search services'|t }}">
+    <div class="dash-filter-search">
+        {{ i.icon('search') }}
+        <label class="sr-only" for="service-search">{{ 'Search services'|t }}</label>
+        <input type="search" id="service-search" name="q" value="{{ q }}" maxlength="100" placeholder="{{ 'Name, tag, address …'|t }}" data-service-search>
+    </div>
+    {% if tags is not empty %}
+    <label class="sr-only" for="service-tag">{{ 'Tag'|t }}</label>
+    <select id="service-tag" name="tag" data-autosubmit>
+        <option value="">{{ 'All tags'|t }}</option>
+        {% for name in tags %}<option value="{{ name }}"{{ name == tag ? ' selected' : '' }}>{{ name }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    <button type="submit" class="btn btn-outline">{{ 'Search'|t }}</button>
+    {% if q or tag %}<a class="btn btn-link" href="/services">{{ 'Reset filter'|t }}</a>{% endif %}
+    <p class="sr-only" role="status" data-filter-status data-message="{{ ':count services shown'|t }}"></p>
+</form>
+{% endif %}
+
+{{ include('customer/services/_bulk_results.twig', {results: bulk_results, title: 'Results of the bulk action'|t}) }}
+{% if (cards|merge(shared_cards))|filter(c => c.selectable) is not empty %}
+{# Bulk start/stop/restart: the checkboxes of the cards and the table belong to this form (form="bulk-services"). #}
+<form id="bulk-services" class="p-card dash-bulkbar" method="post" action="/services/bulk" data-bulk-form>
+    {{ csrf_field() }}
+    <label class="dash-bulk-all" data-bulk-all-wrap hidden><input type="checkbox" data-bulk-all> {{ 'Select all'|t }}</label>
+    <span class="small muted" data-bulk-count data-none="{{ 'Select services to start, stop or restart them together.'|t }}" data-some="{{ ':count selected'|t }}" aria-live="polite">{{ 'Select services to start, stop or restart them together.'|t }}</span>
+    <div class="dash-bulk-actions">
+        <button type="submit" class="btn btn-sm btn-outline" name="action" value="start" data-bulk-action>{{ i.icon('zap') }} {{ 'Start'|t }}</button>
+        <button type="submit" class="btn btn-sm btn-outline" name="action" value="stop" data-bulk-action data-confirm-action="{{ 'Stop the selected services? Unsaved data in running applications may be lost.'|t }}">{{ i.icon('ban') }} {{ 'Stop'|t }}</button>
+        <button type="submit" class="btn btn-sm btn-outline" name="action" value="restart" data-bulk-action data-confirm-action="{{ 'Restart the selected services?'|t }}">{{ i.icon('refresh') }} {{ 'Restart'|t }}</button>
+    </div>
+</form>
+{% endif %}
+
+{% if cards is not empty %}
+<div data-view-panel="cards">
+    <div class="dash-cards">
+        {% for card in cards %}{{ include('customer/services/_card.twig', {card: card, bulk: true}) }}{% endfor %}
+    </div>
+</div>
+<div data-view-panel="table" class="hidden">
+    {{ include('customer/services/_table.twig', {cards: cards, shared: false}) }}
+</div>
+{% elseif total > 0 and (q or tag) and shared_cards is empty %}
+<div class="p-card p-empty"><div><strong>{{ 'No services match your search.'|t }}</strong></div><div class="p-empty-actions"><a class="btn btn-outline" href="/services">{{ 'Reset filter'|t }}</a></div></div>
+{% elseif services is empty %}
+<div class="p-card p-empty">
+    <div>
+        <strong>{{ 'You have no services yet.'|t }}</strong>
+        <div class="muted">{{ 'Order a product now to start your project.'|t }}</div>
+    </div>
+    <div class="p-empty-actions"><a class="btn btn-gradient" href="/store">{{ i.icon('cart') }} {{ 'Order your first service'|t }}</a></div>
 </div>
 {% endif %}
+<p class="dash-no-match p-card hidden" data-no-match>{{ 'No services match your search.'|t }}</p>
+
+{% if shared_cards is not empty %}
+<h2 class="dash-section-title">{{ 'Shared with me'|t }}</h2>
+<div data-view-panel="cards">
+    <div class="dash-cards">
+        {% for card in shared_cards %}{{ include('customer/services/_card.twig', {card: card, bulk: true}) }}{% endfor %}
+    </div>
+</div>
+<div data-view-panel="table" class="hidden">
+    {{ include('customer/services/_table.twig', {cards: shared_cards, shared: true}) }}
+</div>
+{% endif %}
+
+{{ include('customer/services/_label_dialog.twig', {return_to: '/services'}) }}
+<p class="sr-only" role="status" data-dash-live data-copied="{{ 'Copied to the clipboard.'|t }}" data-copy-failed="{{ 'Copying failed. Please select the text and copy it manually.'|t }}"></p>
+<script src="{{ asset('js/dashboard/cards.js') }}" defer></script>
+<script src="{{ asset('js/dashboard/sparklines.js') }}" defer></script>
+<script src="{{ asset('js/dashboard/bulk.js') }}" defer></script>
 {% endblock %}

@@ -4,90 +4,104 @@ declare(strict_types=1);
 
 namespace Nebrix\Controller\Customer;
 
-use Nebrix\Billing\Money;
-use Nebrix\Billing\Tax\TaxService;
-use Nebrix\Catalog\BillingCycle;
-use Nebrix\Catalog\ProductCategory;
 use Nebrix\Customer\SupportPin;
+use Nebrix\Dashboard\DashboardLayout;
+use Nebrix\Dashboard\DashboardWidgets;
+use Nebrix\Dashboard\ServiceLabels;
 use Nebrix\Database\Connection;
-use Nebrix\Discord\DiscordService;
 use Nebrix\Http\Controller;
 use Nebrix\Http\Request;
 use Nebrix\Http\Response;
-use Nebrix\Repository\ProductRepository;
 use Nebrix\Security\RateLimiter;
-use Nebrix\Service\Service;
-use Nebrix\Service\ServiceRepository;
 use Nebrix\Settings\SettingsRepository;
 
 /**
- * Customer portal start page: profile card, services by product group,
- * key figures (support PIN, products, monthly costs) and the Discord link.
+ * Customer portal start page: profile card and the widgets the customer
+ * chose (onboarding checklist, services, open invoices, credit, key
+ * figures, tickets, news and status, Discord), in the customer's order
+ * (DashboardLayout).
  */
 final class DashboardController extends Controller
 {
+    private const LAYOUT_CHANGES_PER_WINDOW = 60;
+    private const LAYOUT_WINDOW_SECONDS = 600;
+
     public function __construct(
-        private readonly ServiceRepository $services,
         private readonly SettingsRepository $settings,
         private readonly Connection $db,
-        private readonly ProductRepository $products,
-        private readonly TaxService $taxes,
         private readonly SupportPin $supportPin,
-        private readonly DiscordService $discord,
         private readonly RateLimiter $limiter,
         private readonly \Nebrix\Status\StatusService $status,
+        private readonly DashboardWidgets $widgets,
+        private readonly DashboardLayout $layout,
+        private readonly \Nebrix\Dashboard\Onboarding $onboarding,
     ) {
     }
 
     public function show(Request $request): Response
     {
         $user = $this->user($request);
-        $services = array_values(array_filter(
-            $this->services->forUser($user->id),
-            static fn (Service $s): bool => !in_array($s->status, [Service::STATUS_TERMINATED, Service::STATUS_CANCELLED], true),
-        ));
         $unpaid = $this->db->fetchAll("SELECT `id`, `number`, `type`, `total`, `currency`, `due_at` FROM `nx_invoices` WHERE `user_id` = ? AND `status` = 'unpaid' ORDER BY `due_at`", [$user->id]);
-        $currency = $this->settings->string('general.default_currency') ?: 'EUR';
-
-        // Services by portal group; order buttons for the categories that can be ordered.
-        $groups = ProductCategory::groups();
-        $byGroup = array_fill_keys(array_keys($groups), []);
-        foreach ($services as $service) {
-            $byGroup[ProductCategory::groupOf($service->category)][] = $service;
-        }
-        $orderable = [];
-        foreach ($this->products->orderable($user->customerGroupId) as $product) {
-            $orderable[ProductCategory::groupOf((string) $product['category'])][(string) $product['category']] = ProductCategory::labels()[(string) $product['category']] ?? (string) $product['category'];
-        }
-
-        // Monthly costs: recurring amounts incl. the customer's VAT, per month.
-        $tax = $this->taxes->decide($user);
-        $monthly = 0;
-        foreach ($services as $service) {
-            $months = BillingCycle::months($service->billingCycle);
-            if ($months > 0 && in_array($service->status, [Service::STATUS_ACTIVE, Service::STATUS_SUSPENDED], true) && ($service->attributes['cancel_at'] ?? null) === null) {
-                $gross = $service->recurringAmount + Money::tax($service->recurringAmount, $tax->rate($service->taxRateBp));
-                $monthly += intdiv($gross + intdiv($months, 2), $months);
-            }
-        }
+        $widgets = $this->widgets->layout($user);
+        $visible = array_values(array_map(static fn (array $w): string => $w['id'], array_filter($widgets, static fn (array $w): bool => $w['visible'])));
 
         return $this->render($request, 'customer/dashboard.twig', [
             'status_notices' => $this->status->banner(),
-            'groups' => $groups,
-            'by_group' => $byGroup,
-            'orderable' => $orderable,
-            'product_count' => count($services),
-            'monthly_costs' => $monthly,
             'unpaid' => $unpaid,
             'unpaid_total' => array_sum(array_map(static fn (array $i): int => (int) $i['total'], $unpaid)),
-            'open_tickets' => (int) $this->db->fetchValue("SELECT COUNT(*) FROM `nx_tickets` WHERE `user_id` = ? AND `status` <> 'closed'", [$user->id]),
             'notice' => $this->settings->string('branding.dashboard_welcome'),
-            'currency' => $currency,
-            'support_pin' => $this->supportPin->forUser($user),
-            'discord_enabled' => $this->discord->isEnabled(),
-            'discord' => $this->discord->link($user->id),
-            'discord_invite' => $this->discord->inviteUrl(),
-        ]);
+            'currency' => $this->settings->string('general.default_currency') ?: 'EUR',
+            'widgets' => $widgets,
+            'visible_widgets' => $visible,
+            'customize' => $request->query('customize') === '1',
+            'label_colors' => ServiceLabels::COLOR_NAMES,
+        ] + $this->widgets->data($user, $visible));
+    }
+
+    /**
+     * Stores order and visibility of the widgets. Without JavaScript the
+     * up/down buttons submit the form with "move" = "<widget>:up|down".
+     */
+    public function saveLayout(Request $request): Response
+    {
+        $user = $this->user($request);
+        if (!$this->limiter->attempt('dash-layout:' . $user->id, self::LAYOUT_CHANGES_PER_WINDOW, self::LAYOUT_WINDOW_SECONDS)) {
+            $this->flash($request, 'error', 'Too many changes. Please wait a moment and try again.');
+
+            return $this->redirect('/dashboard');
+        }
+        $available = $this->widgets->available($user);
+        $list = static fn (mixed $value): array => is_array($value) ? array_values(array_filter($value, static fn (mixed $id): bool => is_string($id) && in_array($id, $available, true))) : [];
+        $order = $list($request->input('order'));
+        $visible = $list($request->input('visible'));
+
+        $move = $request->string('move');
+        if (preg_match('/^([a-z]+):(up|down)$/', $move, $match) === 1) {
+            $this->layout->save($user->id, DashboardLayout::move($order, $match[1], $match[2]), $visible);
+
+            return $this->redirect('/dashboard?customize=1#customize');
+        }
+        $this->layout->save($user->id, $order, $visible);
+        $this->flash($request, 'success', 'Your dashboard has been saved.');
+
+        return $this->redirect('/dashboard');
+    }
+
+    /** Hides the onboarding checklist for good. */
+    public function dismissOnboarding(Request $request): Response
+    {
+        $this->onboarding->dismiss($this->user($request)->id);
+        $this->flash($request, 'success', 'The checklist has been hidden.');
+
+        return $this->redirect('/dashboard');
+    }
+
+    public function resetLayout(Request $request): Response
+    {
+        $this->layout->reset($this->user($request)->id);
+        $this->flash($request, 'success', 'The default dashboard has been restored.');
+
+        return $this->redirect('/dashboard');
     }
 
     public function regenerateSupportPin(Request $request): Response

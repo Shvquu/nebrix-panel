@@ -1,0 +1,321 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Nebrix\Dashboard;
+
+use DateTimeImmutable;
+use Nebrix\Account\TeamService;
+use Nebrix\Auth\User;
+use Nebrix\Catalog\ProductCategory;
+use Nebrix\Core\Clock;
+use Nebrix\Database\Connection;
+use Nebrix\Integration\IntegrationRepository;
+use Nebrix\Service\Service;
+use Nebrix\Service\ServiceRepository;
+
+/**
+ * View models of the service cards (service list and dashboard): game
+ * cover or operating system logo, connection addresses with copy buttons,
+ * the SSH command of servers, the expiry of domains, next due date and
+ * price. Everything comes from the database (no remote calls), so the list
+ * renders fast; live values (mini graphs) are loaded per card afterwards.
+ *
+ * Addresses are only shown while a service is active or suspended.
+ * Customer labels (nickname, color, tags) come from ServiceLabels.
+ */
+class ServiceCards
+{
+    /** Categories whose cards show an operating system and an SSH command. */
+    private const SERVERS = [ProductCategory::VPS, ProductCategory::LXC, ProductCategory::DEDICATED];
+
+    private const DOMAIN_WARNING_DAYS = 30;
+
+    public function __construct(
+        private readonly Connection $db,
+        private readonly IntegrationRepository $integrations,
+        private readonly Clock $clock,
+        private readonly Sparklines $sparklines,
+        private readonly ServiceLabels $labels,
+        private readonly ServiceRepository $services,
+        private readonly TeamService $team,
+        private readonly \Nebrix\Provisioning\ProvisionerRegistry $provisioners,
+    ) {
+    }
+
+    /**
+     * The service list of a user: own and shared services, filtered by a
+     * search text and a tag (both optional).
+     *
+     * @return array{services: list<Service>, shared: list<array{service: Service, owner: string, permissions: list<string>}>, cards: list<array<string, mixed>>, shared_cards: list<array<string, mixed>>, tags: list<string>, q: string, tag: string, total: int, label_colors: array<string, string>}
+     */
+    public function listing(User $user, string $search = '', string $tag = ''): array
+    {
+        $services = $this->services->forUser($user->id);
+        $shared = $this->team->sharedServices($user);
+        $cards = $this->build($services);
+        $sharedCards = $this->buildShared($shared);
+
+        $tags = [];
+        foreach ([...$cards, ...$sharedCards] as $card) {
+            foreach ($card['tags'] as $name) {
+                $tags[mb_strtolower($name)] ??= $name;
+            }
+        }
+        uasort($tags, 'strnatcasecmp');
+        $search = mb_substr(trim($search), 0, 100);
+        $tag = isset($tags[mb_strtolower(trim($tag))]) ? $tags[mb_strtolower(trim($tag))] : '';
+
+        return [
+            'services' => $services,
+            'shared' => $shared,
+            'cards' => self::filter($cards, $search, $tag),
+            'shared_cards' => self::filter($sharedCards, $search, $tag),
+            'tags' => array_values($tags),
+            'q' => $search,
+            'tag' => $tag,
+            'total' => count($cards) + count($sharedCards),
+            'label_colors' => ServiceLabels::COLOR_NAMES,
+        ];
+    }
+
+    /**
+     * @param list<array<string, mixed>> $cards
+     * @return list<array<string, mixed>>
+     */
+    public static function filter(array $cards, string $search, string $tag): array
+    {
+        $needle = mb_strtolower(trim($search));
+
+        return array_values(array_filter($cards, static function (array $card) use ($needle, $tag): bool {
+            if ($tag !== '' && !in_array(mb_strtolower($tag), array_map('mb_strtolower', $card['tags']), true)) {
+                return false;
+            }
+
+            return $needle === '' || str_contains((string) $card['search'], $needle);
+        }));
+    }
+
+    /**
+     * @param list<Service> $services
+     * @param array<int, array{owner: string, permissions: list<string>}> $shared service ID => owner name and team permissions
+     * @return list<array<string, mixed>>
+     */
+    public function build(array $services, array $shared = []): array
+    {
+        if ($services === []) {
+            return [];
+        }
+        $games = $this->games($services);
+        $templates = $this->templates($services);
+        $labels = $this->labels->forServices(array_map(static fn (Service $s): int => $s->id, $services));
+        $voiceHosts = [];
+
+        $cards = [];
+        foreach ($services as $service) {
+            $live = in_array($service->status, [Service::STATUS_ACTIVE, Service::STATUS_SUSPENDED], true);
+            $game = $games[(int) ($service->attributes['game_id'] ?? 0)] ?? null;
+            $label = $labels[$service->id] ?? ['nickname' => null, 'color' => null, 'tags' => []];
+            $sharedWith = $shared[$service->id] ?? null;
+            $card = [
+                'id' => $service->id,
+                'service' => $service,
+                // The customer's nickname replaces the product name; the product name stays visible.
+                'name' => $label['nickname'] ?? $service->name,
+                'product_name' => $service->name,
+                'nickname' => $label['nickname'],
+                'color' => $label['color'],
+                'tags' => $label['tags'],
+                // Owner and team members with the manage permission may change the labels.
+                'can_label' => $sharedWith === null || in_array('services.manage', $sharedWith['permissions'], true),
+                // Offered for bulk start/stop/restart (checked again in full by BulkActions).
+                'selectable' => ($sharedWith === null || in_array('services.manage', $sharedWith['permissions'], true))
+                    && $service->isActive() && $this->provisioners->supportsService($service),
+                'category' => $service->category,
+                'group' => ProductCategory::groupOf($service->category),
+                'game_name' => $service->attributes['game_name'] ?? null,
+                'cover' => $game !== null && $game['image'] !== null ? '/media/games/' . $game['image'] : null,
+                'os' => null,
+                'os_name' => null,
+                'addresses' => [],
+                'ssh' => null,
+                'domain' => null,
+                'live' => $live,
+                'shared' => $sharedWith,
+                // Mini graphs (loaded per visible card) and, for game servers, the address found by them.
+                'sparkline' => $this->sparklines->available($service),
+                'address_pending' => false,
+            ];
+
+            if (in_array($service->category, self::SERVERS, true)) {
+                $templateName = $templates[(int) ($service->remote['template_id'] ?? 0)] ?? null;
+                $os = OsLogo::detect([$templateName, $this->reinstallLabel($service), self::string($service->remote['template'] ?? null), self::string($service->config('ostemplate'))]);
+                $card['os'] = $os;
+                $card['os_name'] = $templateName ?? (OsLogo::NAMES[$os] ?? null);
+                if ($live) {
+                    $ipv4 = self::address($service->remote['ipv4'] ?? $service->remote['server_ip'] ?? null);
+                    $ipv6 = self::address($service->remote['ipv6'] ?? null);
+                    $hostname = self::string($service->option('hostname'));
+                    if ($ipv4 !== null) {
+                        $card['addresses'][] = ['label' => 'IPv4', 'value' => $ipv4];
+                    }
+                    if ($ipv6 !== null) {
+                        $card['addresses'][] = ['label' => 'IPv6', 'value' => $ipv6];
+                    }
+                    if ($hostname !== null && preg_match('/^[A-Za-z0-9.-]{1,253}$/', $hostname) === 1) {
+                        $card['addresses'][] = ['label' => 'Hostname', 'value' => $hostname];
+                    }
+                    if ($ipv4 !== null && $os !== 'windows') {
+                        $card['ssh'] = 'ssh ' . $this->sshUser($service, $templates) . '@' . $ipv4;
+                    }
+                }
+            } elseif ($service->category === ProductCategory::MINECRAFT && $live) {
+                // Primary allocation of the game server, stored once it is known (see Sparklines).
+                $address = self::string($service->remote['address'] ?? null);
+                if ($address !== null && preg_match('/^[A-Za-z0-9.:\[\]-]{1,120}:\d{1,5}$/', $address) === 1) {
+                    $card['addresses'][] = ['label' => 'Address', 'value' => $address];
+                } else {
+                    $card['address_pending'] = true;
+                }
+            } elseif ($service->category === ProductCategory::TEAMSPEAK && $live && isset($service->remote['port']) && $service->integrationId !== null) {
+                $voiceHosts[$service->integrationId] ??= self::string($this->integrations->find($service->integrationId)?->config('voice_host'));
+                if ($voiceHosts[$service->integrationId] !== null) {
+                    $card['addresses'][] = ['label' => 'Address', 'value' => $voiceHosts[$service->integrationId] . ':' . (int) $service->remote['port']];
+                }
+            } elseif ($service->category === ProductCategory::DOMAIN) {
+                $card['domain'] = $this->domain($service);
+            }
+            $card['search'] = mb_strtolower(implode(' ', array_filter([
+                '#' . $service->id, $service->name, $label['nickname'], $card['game_name'], $card['os_name'], $sharedWith['owner'] ?? null,
+                implode(' ', $label['tags']), implode(' ', array_column($card['addresses'], 'value')), $card['domain']['name'] ?? null,
+            ], static fn (mixed $v): bool => is_string($v) && $v !== '')));
+            $cards[] = $card;
+        }
+
+        return $cards;
+    }
+
+    /**
+     * Cards of the services shared with the user (team access).
+     *
+     * @param list<array{service: Service, owner: string, permissions: list<string>}> $shared
+     * @return list<array<string, mixed>>
+     */
+    public function buildShared(array $shared): array
+    {
+        $map = [];
+        foreach ($shared as $entry) {
+            $map[$entry['service']->id] = ['owner' => $entry['owner'], 'permissions' => $entry['permissions']];
+        }
+
+        return $this->build(array_map(static fn (array $entry): Service => $entry['service'], $shared), $map);
+    }
+
+    /**
+     * @return array{name: string, expires_at: string|null, days: int|null, warning: bool}
+     */
+    private function domain(Service $service): array
+    {
+        $name = self::string($service->option('domain')) ?? $service->name;
+        // The end of the paid term; a scheduled cancellation ends it earlier.
+        $expires = self::string($service->attributes['cancel_at'] ?? null) ?? $service->nextDueAt;
+        $days = null;
+        if ($expires !== null && in_array($service->status, [Service::STATUS_ACTIVE, Service::STATUS_SUSPENDED], true)) {
+            $today = $this->clock->now()->setTime(0, 0);
+            $days = (int) $today->diff(new DateTimeImmutable(substr($expires, 0, 10)))->format('%r%a');
+        }
+
+        return ['name' => $name, 'expires_at' => $expires, 'days' => $days, 'warning' => $days !== null && $days <= self::DOMAIN_WARNING_DAYS];
+    }
+
+    /**
+     * Name and cover image of the games of the services (active games only:
+     * covers of inactive games are not public).
+     *
+     * @param list<Service> $services
+     * @return array<int, array{name: string, image: string|null}>
+     */
+    private function games(array $services): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map(static fn (Service $s): int => (int) ($s->attributes['game_id'] ?? 0), $services))));
+        if ($ids === []) {
+            return [];
+        }
+        $games = [];
+        foreach ($this->db->fetchAll('SELECT `id`, `name`, `image`, `is_active` FROM `nx_games` WHERE `id` IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', $ids) as $row) {
+            $image = (int) $row['is_active'] === 1 && is_string($row['image']) && preg_match('/^[a-f0-9]{32}\.(?:png|jpg)$/', $row['image']) === 1 ? $row['image'] : null;
+            $games[(int) $row['id']] = ['name' => (string) $row['name'], 'image' => $image];
+        }
+
+        return $games;
+    }
+
+    /**
+     * Server templates of the services: ID => name (and the cloud-init user).
+     *
+     * @param list<Service> $services
+     * @return array<int|string, string>
+     */
+    private function templates(array $services): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map(static fn (Service $s): int => (int) ($s->remote['template_id'] ?? 0), $services))));
+        if ($ids === []) {
+            return [];
+        }
+        $templates = [];
+        foreach ($this->db->fetchAll('SELECT `id`, `name`, `type`, `cloud_init_user` FROM `nx_server_templates` WHERE `id` IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', $ids) as $row) {
+            $templates[(int) $row['id']] = (string) $row['name'];
+            $user = trim((string) ($row['cloud_init_user'] ?? ''));
+            if ($row['type'] === 'kvm' && preg_match('/^[a-z_][a-z0-9_-]{0,31}$/', $user) === 1) {
+                $templates['user:' . (int) $row['id']] = $user;
+            }
+        }
+
+        return $templates;
+    }
+
+    /**
+     * The login user of the SSH command: the cloud-init user of the server's
+     * template (KVM), otherwise root.
+     *
+     * @param array<int|string, string> $templates
+     */
+    private function sshUser(Service $service, array $templates): string
+    {
+        return $templates['user:' . (int) ($service->remote['template_id'] ?? 0)] ?? 'root';
+    }
+
+    /** Label of the image in the product's reinstall list ("9001|Ubuntu 24.04"). */
+    private function reinstallLabel(Service $service): ?string
+    {
+        $current = self::string($service->remote['template'] ?? null) ?? self::string((string) $service->config('template_vmid', '')) ?? self::string($service->config('ostemplate'));
+        if ($current === null) {
+            return null;
+        }
+        foreach (preg_split('/\R/', (string) $service->config('reinstall_templates', '')) ?: [] as $line) {
+            $parts = explode('|', $line, 2);
+            if (count($parts) === 2 && trim($parts[0]) === $current) {
+                return trim($parts[1]);
+            }
+        }
+
+        return null;
+    }
+
+    /** An IP address without the prefix length ("203.0.113.10/24"). */
+    private static function address(mixed $value): ?string
+    {
+        $address = self::string($value);
+        if ($address === null) {
+            return null;
+        }
+        $address = explode('/', $address, 2)[0];
+
+        return filter_var($address, FILTER_VALIDATE_IP) !== false ? $address : null;
+    }
+
+    private static function string(mixed $value): ?string
+    {
+        return is_scalar($value) && trim((string) $value) !== '' ? trim((string) $value) : null;
+    }
+}
