@@ -85,3 +85,14 @@ Customers open **Server console** on their game server page (`/services/{id}/gam
 4. Status events from Wings update the power state of the live status (`nx_service_live_state`).
 
 The page escapes all output (`textContent`); ANSI colour codes become CSS classes, other escape sequences are removed. **Tested against a mock only:** a fake Pterodactyl API (`FakeHttp`) and a fake Wings socket (`tests/Support/ws_wings_server.php`) – never against a real panel or node.
+
+## "Play now" (game servers)
+
+Active game servers get a **Play now** section at the top of their service page: the game's cover (while the game is active) and name, the **server address** (`<alias or IP>:<port>` of the server's primary allocation) with a copy button, and – when the game has a status query – the current status, players (`7 / 20`), version, ping and the message of the day. The console button lives in the same section.
+
+* **Address:** read once from Pterodactyl (Application API `GET /api/application/servers/{id}?include=allocations`, the allocation with the server's `allocation` ID) and kept in the service's remote state (`allocation_ip`, `allocation_alias`, `allocation_port`). A failed lookup is retried after 5 minutes at the earliest.
+* **Status query** (per game, **Admin → Games → Play now**): *Minecraft (Server List Ping)* over TCP (Java Edition 1.7+) or *Steam / Source (A2S_INFO)* over UDP including the challenge answer (Rust, ARK, Valheim, Counter-Strike, Garry's Mod, …; split answers are not supported). **Query port offset**: query port = game port + offset (e.g. `1` for Valheim, `0` for Minecraft). Games without a protocol show the address only.
+* **Safety:** the panel queries only the service's own allocation as recorded from Pterodactyl – never a host from the request (no SSRF). The IP (or, for `0.0.0.0` allocations, the alias) passes the URL guard: cloud metadata, link-local, multicast and unspecified ranges are refused, loopback only with `INTEGRATIONS_ALLOW_LOOPBACK`. Timeout 1.5 s for the whole exchange, answers are size-limited and parsed with bounds checks; results – also "not reachable" – are cached for 30 s (`nx_cache`), so page views and the 30-second refresh of the page do not multiply queries. Texts from the game server (version, MOTD) are stripped of formatting/control characters and escaped by the template.
+* **Requests:** the page renders the cached result; `public/assets/js/game-panel.js` loads `GET /services/{id}/play-status` (own and shared services with `services.view`, 60 requests per minute and user) and refreshes it every 30 s while the page is visible.
+
+**Tested against local fake servers only** (`tests/Support/game_query_server.php`: Minecraft TCP and A2S UDP with challenge, malformed, split, silent and oversized answers) and the Pterodactyl API fake.

@@ -75,7 +75,7 @@ final class GameController extends Controller
         if (array_key_exists('image', $extra) && $game['image'] !== null) {
             $this->images->delete((string) $game['image']);
         }
-        $this->audit($request, 'game.updated', 'game', $id, ['slug' => $data['slug'], 'active' => $data['is_active'], 'egg_id' => $data['egg_id'], 'nest_id' => $data['nest_id']]);
+        $this->audit($request, 'game.updated', 'game', $id, ['slug' => $data['slug'], 'active' => $data['is_active'], 'egg_id' => $data['egg_id'], 'nest_id' => $data['nest_id'], 'query' => $data['query_protocol']]);
         $this->flash($request, 'success', 'Game saved.');
         if ($this->games->productsBelowMinimum(['id' => $id] + $data) !== []) {
             $this->flash($request, 'warning', 'Some products of this game are below its minimum resources. They are listed on this page.');
@@ -138,10 +138,13 @@ final class GameController extends Controller
             'min_disk_gb' => 'nullable|int|min:0|max:10240',
             'min_cpu_cores' => 'nullable|int|min:0|max:128',
             'startup_notes' => 'nullable|string|max:2000',
+            'query_protocol' => 'nullable|in:minecraft,source',
+            'query_port_offset' => 'nullable|int|min:-1000|max:1000',
         ], [
             'slug' => 'Address', 'short_description' => 'Short description', 'description' => 'Description', 'nest_id' => 'Nest ID', 'egg_id' => 'Egg ID',
             'docker_image' => 'Docker image', 'environment' => 'Environment', 'min_memory_gb' => 'Minimum memory', 'min_disk_gb' => 'Minimum disk',
             'min_cpu_cores' => 'Minimum CPU cores', 'startup_notes' => 'Notes for the start',
+            'query_protocol' => 'Status query', 'query_port_offset' => 'Query port offset',
         ]);
         if ($this->games->slugExists((string) $data['slug'], $id)) {
             throw new ValidationException(['slug' => ['Another game already uses this address.']], Validator::safeInput($request->all()));
@@ -177,6 +180,8 @@ final class GameController extends Controller
             'min_disk_mb' => $positive($data['min_disk_gb'], 1024),
             'min_cpu_percent' => $positive($data['min_cpu_cores'], 100),
             'startup_notes' => $text($data['startup_notes']),
+            'query_protocol' => $text($data['query_protocol']),
+            'query_port_offset' => (int) ($data['query_port_offset'] ?? 0),
         ];
     }
 

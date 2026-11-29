@@ -11,6 +11,7 @@ use Nebrix\Http\Response;
 use Nebrix\Http\SecurityHeaders;
 use Nebrix\Integration\IntegrationException;
 use Nebrix\Live\GameConsole;
+use Nebrix\Live\GameServerPanel;
 use Nebrix\Live\ServiceAccess;
 use Nebrix\Security\RateLimiter;
 use Nebrix\Service\Service;
@@ -19,7 +20,8 @@ use Psr\Log\LoggerInterface;
 /**
  * Game server comfort for customers: the live console (log for everyone
  * with "services.view", commands and power signals with the manage
- * permission). Every lookup is scoped to own and shared services.
+ * permission) and the status query of the "Play now" section. Every
+ * lookup is scoped to own and shared services.
  */
 final class GameServerController extends Controller
 {
@@ -28,7 +30,27 @@ final class GameServerController extends Controller
         private readonly GameConsole $console,
         private readonly RateLimiter $limiter,
         private readonly LoggerInterface $logger,
+        private readonly GameServerPanel $panel,
     ) {
+    }
+
+    /**
+     * Players and version of the game server (JSON for the "Play now"
+     * section; server-side query of the service's own allocation, cached).
+     */
+    public function playStatus(Request $request, int $id): Response
+    {
+        $user = $this->user($request);
+        $service = $this->access->find($user, $id) ?? throw HttpException::notFound();
+        if (!$this->limiter->attempt('play-status:' . $user->id, 60, 60)) {
+            return Response::json(['error' => 'too_many_requests'], 429);
+        }
+        $status = $service->category === 'minecraft' ? $this->panel->status($service) : null;
+        if ($status === null) {
+            return Response::json(['error' => 'not_available'], 404);
+        }
+
+        return Response::json($status);
     }
 
     public function console(Request $request, int $id): Response

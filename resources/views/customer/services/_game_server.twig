@@ -1,11 +1,37 @@
-{# Game server section of the customer service page (live area). Parameters: service, game (GameServerPanel::forPage()). #}
-{% if game and game.console %}
-<div class="card game-panel">
-    <div class="card-header"><h2>{{ 'Game server'|t }}</h2></div>
-    <div class="card-body">
-        <div class="gap">
-            <a class="btn btn-outline" href="/services/{{ service.id }}/game-console">{{ game.can_command ? 'Open server console'|t : 'Show server log'|t }}</a>
+{# Game server section of the customer service page (live area): "Play now" and the console. Parameters: service, panel (GameServerPanel::forPage()). #}
+{% if panel and (panel.console or panel.address or panel.game) and service.status == 'active' %}
+{% set q = panel.query %}
+<section class="card game-panel" aria-labelledby="game-panel-title-{{ service.id }}">
+    <div class="game-panel-body">
+        {% if panel.game and panel.game.image %}<img class="game-panel-cover" src="/media/games/{{ panel.game.image }}" alt="">{% endif %}
+        <div class="game-panel-main">
+            <div class="game-panel-head">
+                <h2 id="game-panel-title-{{ service.id }}">{{ 'Play now'|t }}</h2>
+                {% if panel.game and panel.game.name %}<span class="badge badge-neutral badge-sentence">{{ panel.game.name }}</span>{% endif %}
+            </div>
+            {% if panel.address %}
+                <div class="game-address">
+                    <span class="game-address-label">{{ 'Server address'|t }}</span>
+                    <code class="game-address-value" id="game-address-{{ service.id }}">{{ panel.address.display }}</code>
+                    <button class="btn btn-sm btn-outline" type="button" data-copy="#game-address-{{ service.id }}" data-copied="{{ 'Copied'|t }}">{{ 'Copy'|t }}</button>
+                </div>
+            {% elseif service.status == 'active' %}
+                <p class="small muted">{{ 'The address appears here as soon as the server is ready.'|t }}</p>
+            {% endif %}
+            {% if panel.query_url %}
+                <dl class="game-stats" data-play-status="{{ panel.query_url }}" data-text-reachable="{{ 'Reachable'|t }}" data-text-unreachable="{{ 'Not reachable right now'|t }}">
+                    <div><dt>{{ 'Status'|t }}</dt><dd data-play-field="state">{% if q is null %}<span class="muted">{{ 'Checking …'|t }}</span>{% elseif q.reachable %}<span class="badge badge-success">{{ 'Reachable'|t }}</span>{% else %}<span class="badge badge-neutral">{{ 'Not reachable right now'|t }}</span>{% endif %}</dd></div>
+                    <div><dt>{{ 'Players'|t }}</dt><dd data-play-field="players">{{ q and q.reachable ? q.players ~ ' / ' ~ q.max_players : '–' }}</dd></div>
+                    <div><dt>{{ 'Version'|t }}</dt><dd data-play-field="version">{{ q and q.reachable and q.version ? q.version : '–' }}</dd></div>
+                    <div><dt>{{ 'Ping'|t }}</dt><dd data-play-field="latency">{{ q and q.reachable ? q.latency_ms ~ ' ms' : '–' }}</dd></div>
+                </dl>
+                <p class="small muted game-motd{{ q and q.reachable and (q.motd ?? q.name ?? '') ? '' : ' hidden' }}" data-play-field="motd">{{ q ? (q.motd ?? q.name ?? '') : '' }}</p>
+            {% endif %}
+            {% if panel.console %}
+                <div class="gap mt-1"><a class="btn btn-outline" href="/services/{{ service.id }}/game-console">{{ panel.can_command ? 'Open server console'|t : 'Show server log'|t }}</a></div>
+            {% endif %}
         </div>
     </div>
-</div>
+</section>
+{% if panel.query_url %}<script src="{{ asset('js/game-panel.js') }}" defer></script>{% endif %}
 {% endif %}

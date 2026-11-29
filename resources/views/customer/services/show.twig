@@ -14,7 +14,7 @@
 {% if package_change.open %}<div class="alert alert-info">{{ 'A package change to :package is in progress.'|t({package: package_change.open.to_name}) }} <a href="/services/{{ service.id }}/package">{{ 'Details'|t }}</a></div>{% endif %}
 {% if renewal and service.status == 'active' %}<div class="alert alert-warning">{{ 'A renewal invoice is open.'|t }} <a href="/invoices/{{ renewal.id }}">{{ 'Pay now'|t }} ({{ renewal.total|money(renewal.currency) }})</a></div>{% endif %}
 
-{% include 'customer/services/_game_server.twig' with {service: service, game: game_server|default(null)} only %}
+{% include 'customer/services/_game_server.twig' with {service: service, panel: game_server|default(null)} only %}
 <div class="grid grid-2">
     <div class="card">
         <div class="card-header"><h2>{{ 'Overview'|t }}</h2>{% if live.state is defined %}<span class="badge {{ live.state|status_class }}">{{ live.state|t }}</span>{% endif %}</div>

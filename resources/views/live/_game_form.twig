@@ -1,0 +1,12 @@
+{# Game form (Admin → Games): settings of the live area. Parameter: g (game row or null). #}
+{% import 'macros/forms.twig' as f %}
+<div class="card mt-2">
+    <div class="card-header"><h2>{{ 'Play now'|t }}</h2></div>
+    <div class="card-body">
+        <p class="small muted">{{ 'Customers see the address of their server on its page. With a status query the panel also shows players and version – it asks only the address of the server itself, at most every 30 seconds, with a timeout of 1.5 seconds.'|t }}</p>
+        <div class="form-grid">
+            {{ f.select('query_protocol', 'Status query', {'': 'No status query', 'minecraft': 'Minecraft (Server List Ping)', 'source': 'Steam / Source (A2S_INFO)'}, g.query_protocol|default(''), {help: 'Minecraft Java Edition: Server List Ping. Rust, ARK, Valheim, Counter-Strike and other Steam games: A2S_INFO over UDP.'}) }}
+            {{ f.input('query_port_offset', 'Query port offset', g.query_port_offset|default(0), 'number', {min: -1000, max: 1000, help: 'Query port = game port + offset, e.g. 1 for Valheim, 0 for Minecraft. Games with a separate query port need their own allocation.'}) }}
+        </div>
+    </div>
+</div>

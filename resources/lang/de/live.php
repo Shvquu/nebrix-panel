@@ -68,6 +68,25 @@ return [
     'Game server console: commands and power signals per user and minute' => 'Gameserver-Konsole: Befehle und Power-Signale pro Benutzer und Minute',
     'Read by the console proxy when it starts (restart bin/nebrix console:proxy after a change).' => 'Wird vom Konsolen-Proxy beim Start gelesen (nach einer Änderung bin/nebrix console:proxy neu starten).',
 
+    // "Play now"
+    'Play now' => 'Jetzt spielen',
+    'Server address' => 'Serveradresse',
+    'The address appears here as soon as the server is ready.' => 'Die Adresse erscheint hier, sobald der Server bereit ist.',
+    'Reachable' => 'Erreichbar',
+    'Not reachable right now' => 'Gerade nicht erreichbar',
+    'Checking …' => 'Wird abgefragt …',
+    'Players' => 'Spieler',
+    'Version' => 'Version',
+    'Ping' => 'Ping',
+    'Customers see the address of their server on its page. With a status query the panel also shows players and version – it asks only the address of the server itself, at most every 30 seconds, with a timeout of 1.5 seconds.' => 'Kunden sehen die Adresse ihres Servers auf dessen Seite. Mit einer Statusabfrage zeigt das Panel zusätzlich Spielerzahl und Version – es fragt nur die Adresse des Servers selbst ab, höchstens alle 30 Sekunden und mit einem Timeout von 1,5 Sekunden.',
+    'Status query' => 'Statusabfrage',
+    'No status query' => 'Keine Statusabfrage',
+    'Minecraft (Server List Ping)' => 'Minecraft (Server List Ping)',
+    'Steam / Source (A2S_INFO)' => 'Steam / Source (A2S_INFO)',
+    'Minecraft Java Edition: Server List Ping. Rust, ARK, Valheim, Counter-Strike and other Steam games: A2S_INFO over UDP.' => 'Minecraft Java Edition: Server List Ping. Rust, ARK, Valheim, Counter-Strike und andere Steam-Spiele: A2S_INFO über UDP.',
+    'Query port offset' => 'Versatz des Abfrage-Ports',
+    'Query port = game port + offset, e.g. 1 for Valheim, 0 for Minecraft. Games with a separate query port need their own allocation.' => 'Abfrage-Port = Spiel-Port + Versatz, z. B. 1 bei Valheim, 0 bei Minecraft. Spiele mit eigenem Abfrage-Port brauchen eine eigene Allocation.',
+
     // Settings
     'Live status & game servers' => 'Live-Status & Gameserver',
     'Live status via server-sent events' => 'Live-Status über Server-Sent Events',

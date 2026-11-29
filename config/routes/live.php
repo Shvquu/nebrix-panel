@@ -21,6 +21,7 @@ return static function (Router $r): void {
         // Own and shared services; the controller checks view/manage per service.
         $r->get('/services/{id:\d+}/game-console', [GameServerController::class, 'console']);
         $r->post('/services/{id:\d+}/game-console/session', [GameServerController::class, 'consoleSession']);
+        $r->get('/services/{id:\d+}/play-status', [GameServerController::class, 'playStatus']);
     });
 
     $r->group(['prefix' => '/admin', 'middleware' => ['auth', 'staff', 'permission:services.view']], static function (Router $r): void {

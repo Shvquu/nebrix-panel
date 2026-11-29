@@ -52,3 +52,23 @@
 .ansi-fg-blue { color: #60a5fa; } .ansi-fg-magenta { color: #e879f9; } .ansi-fg-cyan { color: #22d3ee; } .ansi-fg-white { color: #e5e7eb; }
 .ansi-fg-gray-bright { color: #9ca3af; } .ansi-fg-red-bright { color: #fca5a5; } .ansi-fg-green-bright { color: #86efac; } .ansi-fg-yellow-bright { color: #fde047; }
 .ansi-fg-blue-bright { color: #93c5fd; } .ansi-fg-magenta-bright { color: #f0abfc; } .ansi-fg-cyan-bright { color: #67e8f9; } .ansi-fg-white-bright { color: #ffffff; }
+
+/* "Play now" section of game servers (customer/services/_game_server.twig) */
+.game-panel-body { display: flex; gap: 1.5rem; padding: 1.25rem; align-items: flex-start; }
+.game-panel-cover { width: 240px; max-width: 34%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; flex: none; }
+.game-panel-main { flex: 1; min-width: 0; display: grid; gap: .85rem; }
+.game-panel-head { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.game-panel-head h2 { margin: 0; font-size: 1.15rem; }
+.game-address { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.game-address-label { color: var(--text-muted); font-size: .9rem; }
+.game-address-value { font-family: var(--mono); font-size: 1.05rem; font-weight: 600; padding: .35rem .7rem; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); user-select: all; }
+.game-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; margin: 0; }
+.game-stats div { padding: .6rem .75rem; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); }
+.game-stats dt { color: var(--text-muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; }
+.game-stats dd { margin: .15rem 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.game-motd { margin: 0; }
+@media (max-width: 760px) {
+  .game-panel-body { flex-direction: column; }
+  .game-panel-cover { width: 100%; max-width: none; }
+  .game-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
