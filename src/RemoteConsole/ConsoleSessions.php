@@ -63,6 +63,20 @@ class ConsoleSessions
         $password = $target['password'];
         unset($target['password']);
 
+        return ['url' => $this->issue($service, $user, $ip, $target)['url'], 'password' => $password, 'expires_in' => self::TTL_SECONDS];
+    }
+
+    /**
+     * Stores an upstream target (encrypted) under a new single-use token and
+     * returns the console proxy URL. Besides the VNC consoles this is used
+     * by relays that speak a message protocol ("protocol" with its
+     * "options", e.g. the game server console), which the proxy filters.
+     *
+     * @param array<string, mixed> $target scheme, host, ip, port, path, headers, verify_tls[, protocol, options]
+     * @return array{url: string, expires_in: int}
+     */
+    public function issue(Service $service, User $user, ?string $ip, array $target): array
+    {
         $token = bin2hex(random_bytes(32));
         $now = $this->clock->now();
         $id = $this->db->insert('nx_console_sessions', [
@@ -79,7 +93,6 @@ class ConsoleSessions
 
         return [
             'url' => $this->config->string('console.ws_url') . '?token=' . $token,
-            'password' => $password,
             'expires_in' => self::TTL_SECONDS,
         ];
     }
@@ -89,7 +102,7 @@ class ConsoleSessions
      * token is unknown, used, expired, or the service/user is no longer
      * active.
      *
-     * @return array{session_id: int, service_id: int, user_id: int, scheme: string, host: string, ip: string, port: int, path: string, headers: array<string, string>, verify_tls: bool}|null
+     * @return array{session_id: int, service_id: int, user_id: int, scheme: string, host: string, ip: string, port: int, path: string, headers: array<string, string>, verify_tls: bool, protocol: string, options: array<string, mixed>, client_ip: string|null}|null
      */
     public function redeem(string $token): ?array
     {
@@ -108,7 +121,7 @@ class ConsoleSessions
         }
 
         $row = $this->db->fetchOne(
-            "SELECT c.`id`, c.`service_id`, c.`user_id`, c.`target`, s.`status` AS service_status, u.`status` AS user_status
+            "SELECT c.`id`, c.`service_id`, c.`user_id`, c.`target`, c.`ip`, s.`status` AS service_status, u.`status` AS user_status
              FROM `nx_console_sessions` c JOIN `nx_services` s ON s.`id` = c.`service_id` JOIN `nx_users` u ON u.`id` = c.`user_id`
              WHERE c.`token_hash` = ?",
             [$hash],
@@ -133,6 +146,10 @@ class ConsoleSessions
             'path' => (string) $target['path'],
             'headers' => array_map('strval', is_array($target['headers'] ?? null) ? $target['headers'] : []),
             'verify_tls' => (bool) ($target['verify_tls'] ?? true),
+            // "raw" relays frames unchanged (VNC); other protocols need a filter in the proxy.
+            'protocol' => is_string($target['protocol'] ?? null) ? $target['protocol'] : 'raw',
+            'options' => is_array($target['options'] ?? null) ? $target['options'] : [],
+            'client_ip' => isset($row['ip']) ? (string) $row['ip'] : null,
         ];
     }
 

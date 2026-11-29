@@ -1,0 +1,11 @@
+{# Game server section of the customer service page (live area). Parameters: service, game (GameServerPanel::forPage()). #}
+{% if game and game.console %}
+<div class="card game-panel">
+    <div class="card-header"><h2>{{ 'Game server'|t }}</h2></div>
+    <div class="card-body">
+        <div class="gap">
+            <a class="btn btn-outline" href="/services/{{ service.id }}/game-console">{{ game.can_command ? 'Open server console'|t : 'Show server log'|t }}</a>
+        </div>
+    </div>
+</div>
+{% endif %}

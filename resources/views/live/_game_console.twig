@@ -1,0 +1,37 @@
+{# Game server console (Pterodactyl/Wings through the console proxy). Parameters: service, session_url, back_url, can_command. #}
+<div class="page-header"><div><h1>{{ 'Server console'|t }} – {{ service.name }}</h1><p class="muted"><a href="{{ back_url }}">&larr; {{ 'Back to the service'|t }}</a></p></div></div>
+<div class="card game-console" data-game-console data-session-url="{{ session_url }}" data-csrf="{{ csrf_token() }}" data-can-command="{{ can_command ? '1' : '0' }}"
+     data-text-connecting="{{ 'Connecting …'|t }}" data-text-connected="{{ 'Connected'|t }}" data-text-disconnected="{{ 'Disconnected'|t }}" data-text-disconnect="{{ 'Disconnect'|t }}" data-text-failed="{{ 'The console could not be opened. Please try again.'|t }}"
+     data-text-reconnecting="{{ 'Connection lost – reconnecting …'|t }}" data-text-read-only="{{ 'You can only read the log of this server.'|t }}" data-text-invalid="{{ 'The command was not sent (one line, at most 500 characters).'|t }}"
+     data-text-rate-limited="{{ 'Too many commands. Please wait a moment.'|t }}" data-text-auth-failed="{{ 'The console session has ended. Please reconnect.'|t }}"
+     data-text-state-running="{{ 'Online'|t }}" data-text-state-offline="{{ 'Offline'|t }}" data-text-state-starting="{{ 'Starting …'|t }}" data-text-state-stopping="{{ 'Stopping …'|t }}">
+    <div class="card-header">
+        <h2>{{ 'Log'|t }}</h2>
+        <div class="gap game-console-status">
+            <span class="badge badge-neutral" data-console-server hidden></span>
+            <span class="small muted" data-console-state role="status">{{ 'Not connected'|t }}</span>
+            <button class="btn btn-sm btn-outline" type="button" data-console-connect>{{ 'Connect'|t }}</button>
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="game-console-log" data-console-log role="log" aria-live="polite" aria-label="{{ 'Console output'|t }}" tabindex="0"></div>
+        <noscript><p class="small muted mt-1">{{ 'The console needs JavaScript.'|t }}</p></noscript>
+        {% if can_command %}
+            <form class="game-console-input mt-1" data-console-form autocomplete="off">
+                <label class="sr-only" for="console-command">{{ 'Command'|t }}</label>
+                <input id="console-command" type="text" maxlength="500" placeholder="{{ 'Enter a command, e.g. say Hello'|t }}" disabled spellcheck="false">
+                <button class="btn btn-primary" type="submit" disabled>{{ 'Send'|t }}</button>
+            </form>
+            <div class="gap mt-1" data-console-power>
+                <button class="btn btn-sm btn-outline" type="button" data-signal="start" disabled>{{ 'Start'|t }}</button>
+                <button class="btn btn-sm btn-outline" type="button" data-signal="restart" disabled>{{ 'Restart'|t }}</button>
+                <button class="btn btn-sm btn-outline" type="button" data-signal="stop" data-confirm-text="{{ 'Stop the server?'|t }}" disabled>{{ 'Stop'|t }}</button>
+                <button class="btn btn-sm btn-outline text-danger" type="button" data-signal="kill" data-confirm-text="{{ 'Kill the server process? Unsaved data is lost.'|t }}" disabled>{{ 'Kill'|t }}</button>
+            </div>
+            <p class="small muted mt-1">{{ 'Commands are sent to the server console and recorded in the activity log.'|t }}</p>
+        {% else %}
+            <p class="small muted mt-1">{{ 'You can read the log. Sending commands needs the permission to manage the service.'|t }}</p>
+        {% endif %}
+    </div>
+</div>
+<script type="module" src="{{ asset('js/game-console.js') }}"></script>

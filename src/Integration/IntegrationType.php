@@ -53,7 +53,7 @@ final class IntegrationType
                 ],
                 'secrets' => [
                     'application_api_key' => ['label' => 'Application API key (ptla_…)', 'rules' => 'regex:/^ptla_[A-Za-z0-9]{20,}$/', 'required' => true],
-                    'client_api_key' => ['label' => 'Client API key of a root admin (ptlc_…, optional)', 'rules' => 'regex:/^ptlc_[A-Za-z0-9]{20,}$/', 'help' => 'Enables live status and power actions in the customer panel.'],
+                    'client_api_key' => ['label' => 'Client API key of a root admin (ptlc_…, optional)', 'rules' => 'regex:/^ptlc_[A-Za-z0-9]{20,}$/', 'help' => 'Enables live status, power actions, backups, the server console and the mod installer in the customer panel. Works with Pterodactyl 1.x and 2.x; stored encrypted.'],
                 ],
             ],
             self::NEXTCLOUD => [

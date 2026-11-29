@@ -1,0 +1,5 @@
+{% extends 'layouts/customer.twig' %}
+{% block title %}{{ 'Server console'|t }}{% endblock %}
+{% block content %}
+{% include 'live/_game_console.twig' with {service: service, session_url: '/services/' ~ service.id ~ '/game-console/session', back_url: '/services/' ~ service.id, can_command: can_command} only %}
+{% endblock %}

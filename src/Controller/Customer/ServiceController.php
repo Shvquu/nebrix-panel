@@ -95,6 +95,8 @@ final class ServiceController extends Controller
             'may_manage' => $this->mayManage($request, $service),
             // Status, power state and open tasks, updated live by live.js (live area).
             'live_state' => $this->container->get(\Nebrix\Live\LiveStatus::class)->forService($service->id),
+            // Game servers: console, "Play now" and mod installer (live area).
+            'game_server' => $this->container->get(\Nebrix\Live\GameServerPanel::class)->forPage($service, $this->user($request)),
             // Game servers: the notes of the game for the first start (game catalog).
             'game_notes' => (int) ($service->attributes['game_id'] ?? 0) > 0
                 ? $this->container->get(\Nebrix\Game\GameRepository::class)->find((int) $service->attributes['game_id'])['startup_notes'] ?? null

@@ -255,6 +255,26 @@ class PterodactylClient
         return is_string($status) && $status !== '' ? mb_substr($status, 0, 40) : null;
     }
 
+    /**
+     * Console WebSocket of a server (Client API): the Wings socket URL and
+     * a short-lived token (JWT, about 10 minutes) for its "auth" message.
+     * Only the console proxy uses them; they never reach the browser.
+     *
+     * @return array{socket: string, token: string}
+     */
+    public function websocket(string $identifier): array
+    {
+        $json = $this->clientApi()->request('GET', '/api/client/servers/' . $this->identifier($identifier) . '/websocket', ['action' => 'client.websocket'])['json'];
+        $data = is_array($json) && is_array($json['data'] ?? null) ? $json['data'] : [];
+        $socket = is_string($data['socket'] ?? null) ? $data['socket'] : '';
+        $token = is_string($data['token'] ?? null) ? $data['token'] : '';
+        if (preg_match('#^wss?://[^\s/?\#@]+/api/servers/[a-f0-9-]{36}/ws$#i', $socket) !== 1 || preg_match('/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*$/', $token) !== 1) {
+            throw new IntegrationException('Pterodactyl did not return valid console credentials.');
+        }
+
+        return ['socket' => $socket, 'token' => $token];
+    }
+
     public function power(string $identifier, string $signal): void
     {
         if ($this->client === null) {

@@ -3,7 +3,7 @@
 {% block title %}{{ service.name }}{% endblock %}
 {% block content %}
 <div class="page-header"><div><h1>{{ service.name }} <span class="badge {{ service.status|status_class }}" data-live-service="{{ service.id }}" data-live-field="status">{{ service.status|t }}</span>{% include 'live/_power.twig' with {service_id: service.id, state: live_state|default(null)} only %}</h1><p class="muted">#{{ service.id }} · {{ include('partials/service_type.twig', {category: service.category, game: service.attributes.game_name ?? null}) }} · <a href="/admin/services">&larr; {{ 'Services'|t }}</a></p></div>
-    <div class="gap">{% if can('services.manage') and console %}<a class="btn btn-outline" href="/admin/services/{{ service.id }}/console">{{ 'Console'|t }}</a>{% endif %}
+    <div class="gap">{% if can('services.manage') and console %}<a class="btn btn-outline" href="/admin/services/{{ service.id }}/console">{{ 'Console'|t }}</a>{% endif %}{% if can('services.manage') and game_console|default(false) %}<a class="btn btn-outline" href="/admin/services/{{ service.id }}/game-console">{{ 'Server console'|t }}</a>{% endif %}
     {% if can('services.manage') and service.hasCredentials %}<a class="btn btn-outline" href="/admin/services/{{ service.id }}/credentials">{{ 'Access data'|t }}</a>{% endif %}</div>
 </div>
 <div hidden data-live-config data-live-stream="/admin/services/{{ service.id }}/live/stream" data-live-status="/admin/services/{{ service.id }}/live/status"></div>

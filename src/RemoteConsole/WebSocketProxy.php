@@ -10,7 +10,8 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Relays a browser console (noVNC) WebSocket to the hypervisor's console
- * WebSocket.
+ * WebSocket, and game server consoles (Pterodactyl/Wings) through a
+ * message filter (RelayFilter, see PterodactylConsoleFilter).
  *
  * Browsers cannot send the API token the hypervisor requires, so the panel
  * hands out single-use tokens (ConsoleSessions) and this process performs
@@ -45,7 +46,7 @@ final class WebSocketProxy
     private $server = null;
 
     /**
-     * @var array<int, array{client: resource, upstream: resource|null, state: string, in: string, to_client: string, to_upstream: string, since: int, service: int, user: int, peer: string, ip: string}>
+     * @var array<int, array{client: resource, upstream: resource|null, state: string, in: string, to_client: string, to_upstream: string, since: int, service: int, user: int, peer: string, ip: string, filter: RelayFilter|null}>
      */
     private array $connections = [];
 
@@ -55,10 +56,11 @@ final class WebSocketProxy
     private int $nextId = 1;
 
     /**
-     * @param \Closure(string): ?array{service_id: int, user_id: int, scheme: string, host: string, ip: string, port: int, path: string, headers: array<string, string>, verify_tls: bool} $redeem
+     * @param \Closure(string): ?array{service_id: int, user_id: int, scheme: string, host: string, ip: string, port: int, path: string, headers: array<string, string>, verify_tls: bool, protocol?: string} $redeem
      * @param list<string> $trustedProxies    peers whose X-Forwarded-For is used for the per-IP limit
      * @param int          $maxPerIp          connections per client IP (0 = unlimited)
      * @param int          $maxPerUser        console relays per panel user (0 = unlimited)
+     * @param (\Closure(array<string, mixed>): ?RelayFilter)|null $filters message filter for a redeemed target whose protocol is not "raw"
      */
     public function __construct(
         private readonly \Closure $redeem,
@@ -71,6 +73,7 @@ final class WebSocketProxy
         private readonly int $maxPerIp = 10,
         private readonly int $maxPerUser = 3,
         private readonly int $maxHandshakes = 32,
+        private readonly ?\Closure $filters = null,
     ) {
     }
 
@@ -192,7 +195,7 @@ final class WebSocketProxy
         }
         stream_set_blocking($client, false);
         $id = $this->nextId++;
-        $this->connections[$id] = ['client' => $client, 'upstream' => null, 'state' => 'handshake', 'in' => '', 'to_client' => '', 'to_upstream' => '', 'since' => time(), 'service' => 0, 'user' => 0, 'peer' => (string) $peer, 'ip' => $ip];
+        $this->connections[$id] = ['client' => $client, 'upstream' => null, 'state' => 'handshake', 'in' => '', 'to_client' => '', 'to_upstream' => '', 'since' => time(), 'service' => 0, 'user' => 0, 'peer' => (string) $peer, 'ip' => $ip, 'filter' => null];
         $this->sockets[get_resource_id($client)] = [$id, 'client'];
     }
 
@@ -213,7 +216,17 @@ final class WebSocketProxy
             return;
         }
 
-        if ($side === 'upstream') {
+        $filter = $this->connections[$id]['filter'];
+        if ($filter !== null && $this->connections[$id]['state'] === 'relay') {
+            $result = $side === 'upstream' ? $filter->fromUpstream($data) : $filter->fromClient($data);
+            $this->connections[$id]['to_client'] .= $result['client'];
+            $this->connections[$id]['to_upstream'] .= $result['upstream'];
+            if ($result['close']) {
+                $this->flushAndClose($id, $side . ' ended the session');
+
+                return;
+            }
+        } elseif ($side === 'upstream') {
             $this->connections[$id]['to_client'] .= $data;
         } elseif ($this->connections[$id]['state'] === 'handshake') {
             $this->connections[$id]['in'] .= $data;
@@ -339,6 +352,18 @@ final class WebSocketProxy
             return;
         }
 
+        // Message protocols (game server consoles) are only relayed through their filter.
+        $filter = null;
+        if (($target['protocol'] ?? 'raw') !== 'raw') {
+            $filter = $this->filters !== null ? ($this->filters)($target) : null;
+            if ($filter === null) {
+                $this->logger->warning('Console session refused: no filter for the protocol', ['service' => $target['service_id']]);
+                $this->reject($id, 502, 'Bad Gateway');
+
+                return;
+            }
+        }
+
         $offered = array_map('trim', explode(',', $headers['sec-websocket-protocol'] ?? ''));
         $upstream = $this->connectUpstream($target);
         if ($upstream === null) {
@@ -360,7 +385,16 @@ final class WebSocketProxy
         $this->connections[$id]['since'] = time();
         $this->connections[$id]['service'] = $target['service_id'];
         $this->connections[$id]['user'] = $target['user_id'];
-        $this->connections[$id]['to_client'] = $response . "\r\n" . $leftover;
+        $this->connections[$id]['to_client'] = $response . "\r\n";
+        $this->connections[$id]['filter'] = $filter;
+        if ($filter !== null) {
+            $this->connections[$id]['to_upstream'] = $filter->start();
+            $result = $filter->fromUpstream($leftover);
+            $this->connections[$id]['to_client'] .= $result['client'];
+            $this->connections[$id]['to_upstream'] .= $result['upstream'];
+        } else {
+            $this->connections[$id]['to_client'] .= $leftover;
+        }
         $this->sockets[get_resource_id($socket)] = [$id, 'upstream'];
         $this->logger->info('Console session started', ['service' => $target['service_id'], 'user' => $target['user_id'], 'ip' => $this->connections[$id]['ip']]);
     }
@@ -480,6 +514,25 @@ final class WebSocketProxy
         }
 
         return $count >= $limit;
+    }
+
+    /**
+     * Sends what is queued for both sides (best effort, non-blocking) and
+     * closes the connection, e.g. after a filter answered with a close frame.
+     */
+    private function flushAndClose(int $id, string $reason): void
+    {
+        $connection = $this->connections[$id] ?? null;
+        if ($connection === null) {
+            return;
+        }
+        if ($connection['to_client'] !== '') {
+            @fwrite($connection['client'], $connection['to_client']);
+        }
+        if ($connection['upstream'] !== null && $connection['to_upstream'] !== '') {
+            @fwrite($connection['upstream'], $connection['to_upstream']);
+        }
+        $this->close($id, $reason);
     }
 
     private function reject(int $id, int $status, string $reason): void

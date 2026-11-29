@@ -36,3 +36,19 @@
   .live-dot::after, .live-task-label::before, .live-progress:indeterminate { animation: none !important; }
   .live-progress::-webkit-progress-value { transition: none; }
 }
+
+/* Game server console (game-console.js) */
+.game-console-status { align-items: center; }
+.game-console-log { height: 55vh; min-height: 280px; overflow-y: auto; padding: .75rem 1rem; border-radius: 8px; background: #0b0f19; color: #d6deeb; font-family: var(--mono); font-size: .82rem; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+.game-console-log:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+.game-console-line { min-height: 1.2em; }
+.game-console-daemon { color: #fbbf24; }
+.game-console-error { color: #f87171; }
+.game-console-notice { color: #93c5fd; font-style: italic; }
+.game-console-input { display: flex; gap: .5rem; }
+.game-console-input input { flex: 1; font-family: var(--mono); }
+.ansi-bold { font-weight: 700; }
+.ansi-fg-black { color: #6b7280; } .ansi-fg-red { color: #f87171; } .ansi-fg-green { color: #4ade80; } .ansi-fg-yellow { color: #facc15; }
+.ansi-fg-blue { color: #60a5fa; } .ansi-fg-magenta { color: #e879f9; } .ansi-fg-cyan { color: #22d3ee; } .ansi-fg-white { color: #e5e7eb; }
+.ansi-fg-gray-bright { color: #9ca3af; } .ansi-fg-red-bright { color: #fca5a5; } .ansi-fg-green-bright { color: #86efac; } .ansi-fg-yellow-bright { color: #fde047; }
+.ansi-fg-blue-bright { color: #93c5fd; } .ansi-fg-magenta-bright { color: #f0abfc; } .ansi-fg-cyan-bright { color: #67e8f9; } .ansi-fg-white-bright { color: #ffffff; }

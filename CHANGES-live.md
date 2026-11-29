@@ -6,6 +6,7 @@ Documentation: `DOCUMENTATION/LIVE_AND_GAMES.md`.
 
 * **Live status** on the customer service page: status badge, pulsing power indicator and the box of open tasks update without a reload (server-sent events, polling fallback); the page reloads itself when a setup/reinstall/restore or another task ends.
 * **Task progress** (customer and admin service page): setup, reinstall, backup restore, snapshot create/rollback/delete, package changes and backups show a progress bar with phase and percentage where known (Proxmox steps, snapshot rollback phases), updated live.
+* **Game server console** (customers: `/services/{id}/game-console`, staff: `/admin/services/{id}/game-console`): live log with colours, commands and power buttons (manage permission; view = read-only), reconnect; relayed through the console proxy with the Pterodactyl client API (Wings token never reaches the browser).
 
 ## Migrations
 
@@ -14,17 +15,23 @@ Documentation: `DOCUMENTATION/LIVE_AND_GAMES.md`.
 
 ## Settings (`config/settings/live.php`, group `live`, page System)
 
-* `live.sse_enabled` (default on), `live.stream_seconds` (25), `live.poll_seconds` (30), `live.max_streams_per_user` (4).
+* `live.sse_enabled` (default on), `live.stream_seconds` (25), `live.poll_seconds` (30), `live.max_streams_per_user` (4), `live.console_commands_per_minute` (30, read by the console proxy at start).
 
 ## Routes (`config/routes/live.php`)
 
 * `GET /live/stream`, `GET /live/status` (auth, verified).
 * `GET /admin/services/{id}/live/stream`, `GET /admin/services/{id}/live/status` (auth, staff, permission:services.view).
+* `GET /services/{id}/game-console`, `POST /services/{id}/game-console/session` (auth, verified; controller checks own/shared + view/manage).
+* `GET /admin/services/{id}/game-console`, `POST /admin/services/{id}/game-console/session` (auth, staff, permission:services.manage).
 
 ## Scheduler tasks
 
 * `live.tasks` (every minute) – asks Proxmox/Pterodactyl whether followed backups/restores have finished.
 * `live.cleanup` (hourly) – removes expired stream slots and finished task rows older than 30 days.
+
+## Audit log actions
+
+* `service.game_console_opened`, `service.game_console_opened_by_staff`, `service.game_console_command`, `service.game_console_power`.
 
 ## Permissions
 
@@ -36,7 +43,11 @@ Documentation: `DOCUMENTATION/LIVE_AND_GAMES.md`.
 * `src/Http/Middleware/StartSession.php` – `GET` with `Accept: text/event-stream` is session-read-only (no flash aging, no save/touch).
 * `src/Provisioning/ServiceActionRunner.php` – records "starting"/"stopping" after power actions and starts following backups/restores (optional `PowerState`/`TrackedTasks` dependencies).
 * `src/Scheduler/Scheduler.php` – `LiveTasks` dependency and `...$this->live->tasks()`.
-* `src/Integration/Pterodactyl/PterodactylClient.php` – `serverStatus()` (Client API server state).
+* `src/Integration/Pterodactyl/PterodactylClient.php` – `serverStatus()` (Client API server state), `websocket()` (console socket + token).
+* `src/Integration/IntegrationType.php` – help text of the Pterodactyl client API key.
+* `src/RemoteConsole/ConsoleSessions.php` – generic `issue()`; `redeem()` also returns `protocol`, `options`, `client_ip` (VNC unchanged).
+* `src/RemoteConsole/WebSocketProxy.php` – optional message filters (`RelayFilter`) for non-raw protocols (VNC relay unchanged; a filtered protocol without filter is refused).
+* `src/Console/Command/ConsoleProxyCommand.php` – passes the game console filter factory.
 * `src/Controller/Admin/ServiceController.php` + `resources/views/admin/services/show.twig` – live badge, power indicator, progress box.
 * `src/Controller/Customer/ServiceController.php` – `live_state` for the page; records the power state read by `show()`.
 * `src/Controller/Admin/SettingsController.php` – settings group `live` on the System page.
@@ -46,7 +57,9 @@ Documentation: `DOCUMENTATION/LIVE_AND_GAMES.md`.
 ## Tested against fakes only
 
 * Following backups/restores (Proxmox task status, Pterodactyl backups list and server state).
+* Game server console: Pterodactyl client API (`FakeHttp`) and Wings console socket (`tests/Support/ws_wings_server.php`); checked end to end in a browser against the fakes and the real console proxy process.
 
 ## Limitations
 
 * Power states are only as fresh as the last page view, power action or open console (no remote polling).
+* Game console: the command rate limit lives in the console proxy process (per process, reset on restart); token renewal is a synchronous API call inside the proxy loop; Wings attributes commands to the admin account of the client API key.

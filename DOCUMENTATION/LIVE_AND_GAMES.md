@@ -59,3 +59,29 @@ States: `queued`, `running`, `finishing` (last phase), `waiting`, `scheduled`.
 ### Followed backups (`nx_service_tasks`)
 
 Backups and Pterodactyl restores have no local state machine. When one is started through the service actions (customer or staff), a row is recorded; the scheduler task **`live.tasks`** (every minute) asks the remote system whether it has finished: Proxmox – the status of the vzdump task (`remote.backup_upid`); Pterodactyl – whether a backup of the server is still incomplete, and whether the server still reports `restoring_backup` (Client API `GET /api/client/servers/{id}`). Rows end as `done`, `failed` or – after 6 hours or when the service is no longer active – `expired`; a remote error leaves the row running until the next check. **`live.cleanup`** (hourly) removes expired stream slots and finished rows older than 30 days. Tested against the Proxmox and Pterodactyl fakes only.
+
+## Game server console (Pterodactyl)
+
+Customers open **Server console** on their game server page (`/services/{id}/game-console`), staff on the admin service page (`/admin/services/{id}/game-console`, permission `services.manage`). The page shows the live log (with ANSI colours) and – with the manage permission – a command line, power buttons (start, restart, stop, kill) and reconnects automatically.
+
+| Who | Log | Commands and power signals |
+|---|---|---|
+| Owner (customer group may manage services) | yes | yes |
+| Team member with `services.view` | yes | no (read-only) |
+| Team member with `services.manage` | yes | yes, if the owner's customer group may manage services |
+| Staff with `services.manage` | yes | yes |
+
+### Requirements
+
+* The Pterodactyl integration needs the **client API key** of an admin account (`ptlc_…`, *Admin → Integrations → Pterodactyl*, stored encrypted; Pterodactyl 1.x and 2.x). Application keys cannot open console sockets. Treat the key like a root credential: Wings attributes console commands to that account in Pterodactyl's activity log (the panel's own audit log records the panel user).
+* The console proxy must run (`bin/nebrix console:proxy`, see INTEGRATIONS.md → *Console (noVNC)*); it serves VNC and game consoles on the same `CONSOLE_WS_URL`.
+* The panel host must reach the Wings nodes (port 8080 by default) – the browser does not. Wings does **not** need the panel's origin in `allowed_origins`: the proxy sends the Origin of the Pterodactyl panel itself.
+
+### Flow and security
+
+1. `POST /services/{id}/game-console/session` (own or shared service with `services.view`, 10 per 5 minutes per user, audit-logged as `service.game_console_opened`) fetches `GET /api/client/servers/{identifier}/websocket` with the client API key. The returned socket URL is checked (`wss://host:port/api/servers/<uuid>/ws`; host through the URL guard like every integration address, IP pinned, `ws://` only with `INTEGRATIONS_ALLOW_HTTP`), TLS verification follows the integration. Socket address and token are stored **encrypted** in a single-use console session (`nx_console_sessions`, 60 s); the browser only receives the proxy URL with a random 256-bit token.
+2. The proxy checks the `Origin` (must be `APP_URL`), redeems the token once, connects to Wings with `Origin: <Pterodactyl panel URL>` and authenticates with the token itself. All limits of the console proxy apply (connections per IP and user, lifetime, buffers).
+3. The proxy filters every message (`Nebrix\RemoteConsole\PterodactylConsoleFilter`): from the browser only `send logs`, `send stats` and – with the manage permission – `send command` (one line, ≤ 500 characters, no control characters) and `set state` (`start`, `stop`, `restart`, `kill`); `auth` messages from the browser are dropped. Commands and power signals are rate-limited (`live.console_commands_per_minute`, default 30 per user and minute in the proxy process) and audit-logged (`service.game_console_command` with the first 200 characters, `service.game_console_power`); without an audit entry nothing is sent. From Wings only console/install output, status, stats and daemon messages pass (re-encoded); token events are answered by the proxy with a fresh token (it calls the Pterodactyl API again – synchronously, like the VNC upstream connect). Fragmented, binary or oversized browser frames end the session.
+4. Status events from Wings update the power state of the live status (`nx_service_live_state`).
+
+The page escapes all output (`textContent`); ANSI colour codes become CSS classes, other escape sequences are removed. **Tested against a mock only:** a fake Pterodactyl API (`FakeHttp`) and a fake Wings socket (`tests/Support/ws_wings_server.php`) – never against a real panel or node.
