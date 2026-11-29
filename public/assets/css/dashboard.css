@@ -248,3 +248,6 @@
 @media (max-width: 640px) {
   .dash-bulk-actions { margin-left: 0; }
 }
+@media (max-width: 640px) {
+  .dash-bar-label { font-size: 26px; }
+}

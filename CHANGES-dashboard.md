@@ -63,7 +63,35 @@ Details: `DOCUMENTATION/DASHBOARD.md`.
 
 ## Audit log
 
-* `service.labels_updated` (customer or team member)
+* `service.labels_updated` (customer or team member); bulk service actions are
+  logged per service by the existing `ServiceActionRunner` (`service.action`)
+
+## Security notes (for SECURITY.md)
+
+* Every new endpoint looks services up through `TeamService` (own or shared with
+  the needed permission; others 404) and invoices with `findForUser` (own only).
+* Mini graphs: `services.view`; labels: owner or `services.manage` (view-only
+  members 403); bulk service actions: `services.manage` + the owner's customer
+  group switch + the per-service action limit + the existing action runner;
+  bulk credit payment: own invoices only, regular credit gateway per invoice.
+* Rate limits: mini graphs 240/5 min, label changes 60/10 min, layout changes
+  60/10 min, service bulk requests 10/5 min per user; invoice bulk payment counts
+  against the existing `payment-start` limit.
+* Labels are normalized (control/format/bidi characters removed, lengths limited,
+  tag character whitelist, color palette whitelist) and escaped by Twig.
+* No inline scripts/styles: charts are server-rendered SVG attributes or SVG
+  paths built with DOM APIs; texts for JavaScript come from `data-*` attributes.
+
+## Shared files touched (small hunks)
+
+* `src/Controller/Customer/ServiceController.php` – `index()` renders the cards
+  (`ServiceCards::listing()`) and the bulk results
+* `src/Controller/Customer/InvoiceController.php` – `index()` adds the spending
+  chart and the bulk payment results
+* `src/Controller/Admin/SettingsController.php` – settings group `dashboard` on the
+  "System" page
+* `src/Controller/Customer/DashboardController.php` – rewritten for the widgets
+  (support PIN action unchanged)
 
 ## Scheduler tasks / mail templates
 
@@ -77,3 +105,15 @@ Details: `DOCUMENTATION/DASHBOARD.md`.
 ## Limitations
 
 * The operating system marks are simplified shapes, not the official logos.
+* Game server mini graphs only exist while customers look at their cards
+  (Pterodactyl keeps no history): the first view shows "Values are being
+  collected …". Servers need the Proxmox graph data (`rrddata`).
+* The game server address is read from Pterodactyl when a card loads its mini
+  graph (at most once a day); before that the card shows no address.
+* Renewal amounts in the payments timeline are estimates (the renewal invoice can
+  differ, e.g. after a tax change or an ended bundle discount); they are marked.
+* Bulk actions and the spending chart only use the shop currency for credit and
+  sums; invoices in other currencies are not paid with credit (as before) and are
+  left out of the chart.
+* The card/table choice is stored per browser (`localStorage`), the dashboard
+  layout per user (server).

@@ -3,11 +3,17 @@
 This document describes the customer start page (`/dashboard`), the service
 list (`/services`) and the invoice overview (`/invoices`) features of the
 dashboard area. Code: `src/Dashboard/`, `src/Controller/Customer/DashboardController.php`,
-`src/Controller/Customer/ServiceCardController.php`, templates
-`resources/views/customer/dashboard.twig`, `resources/views/customer/services/index.twig`
-(+ `_card.twig`, `_table.twig`, `_macros.twig`), `resources/views/customer/invoices/index.twig`,
+`ServiceCardController.php` (mini graphs, labels) and `BulkController.php` in
+`src/Controller/Customer/`, the hooks in `ServiceController::index()` and
+`InvoiceController::index()`, routes `config/routes/dashboard.php`, settings
+`config/settings/dashboard.php`, templates `resources/views/customer/dashboard.twig`
+(+ widgets in `customer/dashboard/`), `resources/views/customer/services/index.twig`
+(+ `_card.twig`, `_table.twig`, `_macros.twig`, `_label_dialog.twig`,
+`_bulk_results.twig`), `resources/views/customer/invoices/index.twig` (+ `_spending.twig`),
 assets `public/assets/css/dashboard.css` and `public/assets/js/dashboard/*.js`
-(loaded by these pages only).
+(`cards.js`, `sparklines.js`, `labels.js`, `layout.js`, `bulk.js`; loaded by these
+pages only, no inline code, no libraries), German texts `resources/lang/de/dashboard.php`,
+tests `tests/Feature/Dashboard/`.
 
 ## Service cards
 
