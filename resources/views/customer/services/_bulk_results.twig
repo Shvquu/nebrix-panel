@@ -1,0 +1,22 @@
+{# Per-item results of a bulk action (services or invoices). Params: results, title. #}
+{% if results is not empty %}
+{% set done = results|filter(r => r.result == 'done')|length %}
+<section class="card dash-results" aria-labelledby="bulk-results-title" tabindex="-1" data-bulk-results>
+    <div class="card-header">
+        <h2 id="bulk-results-title">{{ title }}</h2>
+        <span class="small muted">{{ ':done of :total carried out'|t({done: done, total: results|length}) }}</span>
+    </div>
+    <ul class="dash-list dash-results-list">
+        {% for r in results %}
+        <li>
+            <div><strong>{{ r.name }}</strong><div class="small muted">{{ r.message|t }}</div></div>
+            <div class="dash-list-end">
+                {% if r.result == 'done' %}<span class="badge badge-success badge-sentence">{{ 'Done'|t }}</span>
+                {% elseif r.result == 'skipped' %}<span class="badge badge-neutral badge-sentence">{{ 'Skipped'|t }}</span>
+                {% else %}<span class="badge badge-danger badge-sentence">{{ 'Failed'|t }}</span>{% endif %}
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}

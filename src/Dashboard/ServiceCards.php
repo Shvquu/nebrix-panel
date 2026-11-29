@@ -39,6 +39,7 @@ class ServiceCards
         private readonly ServiceLabels $labels,
         private readonly ServiceRepository $services,
         private readonly TeamService $team,
+        private readonly \Nebrix\Provisioning\ProvisionerRegistry $provisioners,
     ) {
     }
 
@@ -127,6 +128,9 @@ class ServiceCards
                 'tags' => $label['tags'],
                 // Owner and team members with the manage permission may change the labels.
                 'can_label' => $sharedWith === null || in_array('services.manage', $sharedWith['permissions'], true),
+                // Offered for bulk start/stop/restart (checked again in full by BulkActions).
+                'selectable' => ($sharedWith === null || in_array('services.manage', $sharedWith['permissions'], true))
+                    && $service->isActive() && $this->provisioners->supportsService($service),
                 'category' => $service->category,
                 'group' => ProductCategory::groupOf($service->category),
                 'game_name' => $service->attributes['game_name'] ?? null,

@@ -1,10 +1,12 @@
 {# Table view of the service list. Params: cards, shared (bool: services of other accounts). #}
 {% import 'customer/services/_macros.twig' as m %}
 <div class="card"><div class="table-wrap"><table class="table dash-table">
-    <thead><tr><th>{{ 'Service'|t }}</th><th>{{ shared ? 'Account'|t : 'Type'|t }}</th><th>{{ 'Address'|t }}</th><th>{{ 'Status'|t }}</th><th>{{ 'Next due'|t }}</th><th class="text-right">{{ 'Price'|t }}</th><th></th></tr></thead>
+    <thead><tr><th class="dash-select-col"><span class="sr-only">{{ 'Selection'|t }}</span></th><th>{{ 'Service'|t }}</th><th>{{ shared ? 'Account'|t : 'Type'|t }}</th><th>{{ 'Address'|t }}</th><th>{{ 'Status'|t }}</th><th>{{ 'Next due'|t }}</th><th class="text-right">{{ 'Price'|t }}</th><th></th></tr></thead>
     <tbody>
     {% for card in cards %}{% set s = card.service %}
         <tr data-service-row="{{ s.id }}" data-search="{{ card.search }}">
+            {# Disabled while the table is hidden: only the visible view submits its selection (cards.js). #}
+            <td class="dash-select-col">{% if card.selectable %}<input type="checkbox" class="dash-select" name="services[]" value="{{ s.id }}" form="bulk-services" data-bulk-item data-view-field disabled aria-label="{{ 'Select :name'|t({name: card.name}) }}">{% endif %}</td>
             <td>{% if card.color %}<span class="dash-dot dash-color-{{ card.color }}" aria-hidden="true"></span>{% endif %}<a href="/services/{{ s.id }}"><strong>{{ card.name }}</strong></a>{% if card.nickname %} <span class="small muted">{{ card.product_name }}</span>{% endif %}{% for tag in card.tags %} <a class="dash-tag" href="/services?tag={{ tag|url_encode }}">{{ tag }}</a>{% endfor %}{% if shared %} <span class="small muted">{{ include('partials/service_type.twig', {category: s.category, game: card.game_name}) }}</span>{% endif %}</td>
             {% if shared %}<td>{{ card.shared.owner }}</td>{% else %}<td>{{ include('partials/service_type.twig', {category: s.category, game: card.game_name}) }}</td>{% endif %}
             <td>{% set first = card.addresses|first %}{% if first %}<span class="dash-inline-copy"><code>{{ first.value }}</code>{{ m.copy(first.value, first.label|t) }}</span>{% elseif card.domain %}<span class="dash-inline-copy"><code>{{ card.domain.name }}</code>{{ m.copy(card.domain.name, 'Domain'|t) }}</span>{% else %}<span class="muted">–</span>{% endif %}</td>

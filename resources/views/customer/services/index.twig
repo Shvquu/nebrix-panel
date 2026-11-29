@@ -35,10 +35,25 @@
 </form>
 {% endif %}
 
+{{ include('customer/services/_bulk_results.twig', {results: bulk_results, title: 'Results of the bulk action'|t}) }}
+{% if (cards|merge(shared_cards))|filter(c => c.selectable) is not empty %}
+{# Bulk start/stop/restart: the checkboxes of the cards and the table belong to this form (form="bulk-services"). #}
+<form id="bulk-services" class="p-card dash-bulkbar" method="post" action="/services/bulk" data-bulk-form>
+    {{ csrf_field() }}
+    <label class="dash-bulk-all" data-bulk-all-wrap hidden><input type="checkbox" data-bulk-all> {{ 'Select all'|t }}</label>
+    <span class="small muted" data-bulk-count data-none="{{ 'Select services to start, stop or restart them together.'|t }}" data-some="{{ ':count selected'|t }}" aria-live="polite">{{ 'Select services to start, stop or restart them together.'|t }}</span>
+    <div class="dash-bulk-actions">
+        <button type="submit" class="btn btn-sm btn-outline" name="action" value="start" data-bulk-action>{{ i.icon('zap') }} {{ 'Start'|t }}</button>
+        <button type="submit" class="btn btn-sm btn-outline" name="action" value="stop" data-bulk-action data-confirm-action="{{ 'Stop the selected services? Unsaved data in running applications may be lost.'|t }}">{{ i.icon('ban') }} {{ 'Stop'|t }}</button>
+        <button type="submit" class="btn btn-sm btn-outline" name="action" value="restart" data-bulk-action data-confirm-action="{{ 'Restart the selected services?'|t }}">{{ i.icon('refresh') }} {{ 'Restart'|t }}</button>
+    </div>
+</form>
+{% endif %}
+
 {% if cards is not empty %}
 <div data-view-panel="cards">
     <div class="dash-cards">
-        {% for card in cards %}{{ include('customer/services/_card.twig', {card: card}) }}{% endfor %}
+        {% for card in cards %}{{ include('customer/services/_card.twig', {card: card, bulk: true}) }}{% endfor %}
     </div>
 </div>
 <div data-view-panel="table" class="hidden">
@@ -61,7 +76,7 @@
 <h2 class="dash-section-title">{{ 'Shared with me'|t }}</h2>
 <div data-view-panel="cards">
     <div class="dash-cards">
-        {% for card in shared_cards %}{{ include('customer/services/_card.twig', {card: card}) }}{% endfor %}
+        {% for card in shared_cards %}{{ include('customer/services/_card.twig', {card: card, bulk: true}) }}{% endfor %}
     </div>
 </div>
 <div data-view-panel="table" class="hidden">
@@ -73,4 +88,5 @@
 <p class="sr-only" role="status" data-dash-live data-copied="{{ 'Copied to the clipboard.'|t }}" data-copy-failed="{{ 'Copying failed. Please select the text and copy it manually.'|t }}"></p>
 <script src="{{ asset('js/dashboard/cards.js') }}" defer></script>
 <script src="{{ asset('js/dashboard/sparklines.js') }}" defer></script>
+<script src="{{ asset('js/dashboard/bulk.js') }}" defer></script>
 {% endblock %}

@@ -203,3 +203,43 @@ each bar has a `<title>`), summarized in the caption (`role="img"`,
 not counted (invoices paid with that credit are), refunded invoices neither;
 invoices in other currencies are left out with a note. Only the customer's own
 invoices (team members see their own account's spending).
+
+## Bulk actions
+
+**Services** (`POST /services/bulk`, `services[]`, `action` = `start` | `stop` |
+`restart`): cards and table rows of active services with a provisioner get a
+checkbox when the user may manage them (owner, or team members with
+`services.manage`). `Nebrix\Dashboard\BulkActions` handles every selected service
+on its own, with the rules of the single action on the service page:
+
+1. access through `TeamService` with `services.manage` (others: "not found or no
+   permission"),
+2. the "manage services" switch of the owner's customer group (also for members),
+3. active service with a provisioner,
+4. the provisioner's own action: start → `start`; stop → `shutdown` (graceful) or
+   `stop` where that is not destructive (Pterodactyl, TeamSpeak); restart →
+   `restart`/`reboot`. Destructive actions (Proxmox "Force stop", kill, reset),
+   actions with input and queued actions are never used,
+5. the per-service rate limit of the service page (`service-action:<id>`, 10 per
+   5 minutes),
+6. `ServiceActionRunner::run()` (audit log `service.action` per service).
+
+**Invoices** (`POST /invoices/bulk-pay`, `invoices[]`): the overview's own unpaid
+invoices get a checkbox while credit payments are enabled (not top-ups and gift
+cards). Each invoice is looked up with `findForUser` (own invoices only – team
+members never pay another account's invoices with their own credit, like the
+single payment) and paid through the regular **credit gateway**
+(`GatewayRegistry::availableFor(...)['credit']` → `CreditGateway::start()`: invoice
+row lock, balance check and payment record in its own transaction), oldest due
+date first, with a fresh balance for every invoice. No external payment flow.
+
+Common rules: at most 25 items per request; unknown or invalid IDs are reported
+as skipped; one failing item never stops the others. The redirect shows a summary
+message (all / partly / nothing carried out) and the result of every item
+(done / skipped / failed with the reason; the result list receives focus). Limits:
+10 service bulk requests per user and 5 minutes; invoice bulk payments count as one
+attempt of the existing payment limit (`payment-start:<user>`, 20 per hour). With
+JavaScript (`public/assets/js/dashboard/bulk.js`): "select all", the number of
+selected items, the selected total and a warning when the credit does not cover
+it, confirmation for stop/restart/payment, card and table checkboxes in sync
+(only the visible view submits). Without JavaScript the forms work as plain posts.

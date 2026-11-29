@@ -231,3 +231,20 @@
 .dash-chart-table tbody th { text-transform: none; letter-spacing: 0; font-size: .9rem; color: var(--text); background: transparent; font-weight: 600; }
 .dash-chart-table .table .text-right { text-align: right; }
 .dash-chart-table tbody tr:last-child th { border-bottom: 0; }
+
+/* Bulk actions */
+.dash-bulkbar { display: flex; align-items: center; gap: .6rem 1rem; flex-wrap: wrap; padding: .7rem 1rem; margin-bottom: 1rem; }
+.dash-bulk-all { display: inline-flex; align-items: center; gap: .45rem; margin: 0; font-weight: 600; font-size: .88rem; cursor: pointer; }
+.dash-bulk-all[hidden] { display: none; }
+.dash-bulk-all input, .dash-select { width: 18px; height: 18px; margin: 0; accent-color: var(--brand-primary); cursor: pointer; flex-shrink: 0; }
+.dash-bulk-all input:focus-visible, .dash-select:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+.dash-bulk-actions { display: flex; gap: .4rem; margin-left: auto; flex-wrap: wrap; }
+.dash-bulk-actions .icon { width: 15px; height: 15px; }
+.dash-select-col { width: 2.5rem; }
+.dash-card-head .dash-select { align-self: flex-start; margin-top: .2rem; }
+.dash-results { outline: none; }
+.dash-results:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary) 30%, transparent); }
+.dash-results-list { padding: .4rem 1.25rem .6rem; }
+@media (max-width: 640px) {
+  .dash-bulk-actions { margin-left: 0; }
+}

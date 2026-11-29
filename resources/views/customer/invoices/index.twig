@@ -3,6 +3,9 @@
 {% block title %}{{ 'Invoices'|t }}{% endblock %}
 {% block content %}
 <link rel="stylesheet" href="{{ asset('css/dashboard.css') }}">
+{% import 'macros/icons.twig' as icons %}
+{# Own unpaid invoices that account credit may pay (bulk payment); the server checks every invoice again. #}
+{% set payable = setting('payments.credit.enabled') ? invoices|filter(x => x.status == 'unpaid' and x.total > 0 and x.type not in ['credit', 'gift_card']) : [] %}
 <div class="page-header"><div><h1>{{ 'Invoices'|t }}</h1><p class="muted">{{ 'Account credit'|t }}: <strong>{{ auth_user.creditBalance|money }}</strong></p></div>
     {% if setting('payments.credit.enabled') %}
     <form method="post" action="/invoices/top-up" class="filters" id="top-up" novalidate>
@@ -12,12 +15,25 @@
     </form>
     {% endif %}
 </div>
+{{ include('customer/services/_bulk_results.twig', {results: bulk_results, title: 'Results of the credit payment'|t}) }}
+{% if payable is not empty %}
+<form id="bulk-invoices" class="p-card dash-bulkbar" method="post" action="/invoices/bulk-pay" data-bulk-form data-balance="{{ auth_user.creditBalance }}" data-currency="{{ setting('general.default_currency') ?: 'EUR' }}">
+    {{ csrf_field() }}
+    <label class="dash-bulk-all" data-bulk-all-wrap hidden><input type="checkbox" data-bulk-all> {{ 'Select all open invoices'|t }}</label>
+    <span class="small muted" data-bulk-count data-none="{{ 'Select open invoices to pay them together with your account credit.'|t }}" data-some="{{ ':count selected'|t }}" aria-live="polite">{{ 'Select open invoices to pay them together with your account credit.'|t }}</span>
+    <span class="small">{{ 'Selected'|t }}: <strong data-bulk-total>–</strong> · {{ 'Account credit'|t }}: <strong>{{ auth_user.creditBalance|money }}</strong></span>
+    <span class="small text-danger hidden" data-bulk-warning>{{ 'Your credit does not cover all selected invoices; the oldest are paid first.'|t }}</span>
+    <div class="dash-bulk-actions">
+        <button type="submit" class="btn btn-sm btn-primary" data-bulk-action data-confirm-action="{{ 'Pay the selected invoices with your account credit?'|t }}">{{ icons.icon('wallet') }} {{ 'Pay selected with credit'|t }}</button>
+    </div>
+</form>
+{% endif %}
 {{ include('customer/invoices/_spending.twig', {spending: spending}) }}
 <div class="card"><div class="table-wrap"><table class="table">
-    <thead><tr><th>{{ 'Number'|t }}</th><th>{{ 'Type'|t }}</th><th>{{ 'Date'|t }}</th><th>{{ 'Due'|t }}</th><th class="text-right">{{ 'Total'|t }}</th><th>{{ 'Status'|t }}</th><th></th></tr></thead>
+    <thead><tr>{% if payable is not empty %}<th class="dash-select-col"><span class="sr-only">{{ 'Selection'|t }}</span></th>{% endif %}<th>{{ 'Number'|t }}</th><th>{{ 'Type'|t }}</th><th>{{ 'Date'|t }}</th><th>{{ 'Due'|t }}</th><th class="text-right">{{ 'Total'|t }}</th><th>{{ 'Status'|t }}</th><th></th></tr></thead>
     <tbody>
     {% for i in invoices %}
-        <tr><td class="mono">{{ i.number }}</td><td>{{ i.type|humanize|t }}</td><td>{{ i.created_at|d }}</td><td>{{ i.due_at|d }}</td><td class="text-right">{{ i.total|money(i.currency) }}</td>
+        <tr>{% if payable is not empty %}<td class="dash-select-col">{% if i in payable %}<input type="checkbox" class="dash-select" name="invoices[]" value="{{ i.id }}" form="bulk-invoices" data-bulk-item data-amount="{{ i.total }}" aria-label="{{ 'Select :name'|t({name: i.number}) }}">{% endif %}</td>{% endif %}<td class="mono">{{ i.number }}</td><td>{{ i.type|humanize|t }}</td><td>{{ i.created_at|d }}</td><td>{{ i.due_at|d }}</td><td class="text-right">{{ i.total|money(i.currency) }}</td>
             <td><span class="badge {{ i.status|status_class }}">{{ i.status|t }}</span></td>
             <td class="actions"><a class="btn btn-sm {{ i.status == 'unpaid' ? 'btn-primary' : 'btn-outline' }}" href="/invoices/{{ i.id }}">{{ i.status == 'unpaid' ? 'Pay now'|t : 'View'|t }}</a></td></tr>
     {% else %}<tr><td colspan="7" class="empty">{{ 'No invoices yet.'|t }}</td></tr>{% endfor %}
@@ -38,4 +54,5 @@
     </table></div>
 </div>
 {% endif %}
+{% if payable is not empty %}<script src="{{ asset('js/dashboard/bulk.js') }}" defer></script>{% endif %}
 {% endblock %}

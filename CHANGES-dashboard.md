@@ -26,6 +26,10 @@ Details: `DOCUMENTATION/DASHBOARD.md`.
   45 days with "Paid from credit" / "Charged to <saved method>" / "Payment by
   you") and a **monthly spending chart** (last 12 months, SVG bars + table) on the
   invoice overview.
+* **Bulk actions**: start / stop / restart several services (each checked
+  individually: team permission, customer group, state, per-service rate limit,
+  existing action runner) and pay several own open invoices with account credit
+  (each through the credit gateway in its own transaction); per-item results.
 
 ## Migrations, tables, columns
 
@@ -51,6 +55,7 @@ Details: `DOCUMENTATION/DASHBOARD.md`.
 
 * `GET /services/{id}/sparkline.json` (`config/routes/dashboard.php`; `auth`, `verified`)
 * `POST /services/{id}/labels`
+* `POST /services/bulk`, `POST /invoices/bulk-pay`
 * `POST /dashboard/layout`, `POST /dashboard/layout/reset`
 * `POST /dashboard/onboarding/dismiss`
 * `GET /dashboard?customize=1` opens the layout panel

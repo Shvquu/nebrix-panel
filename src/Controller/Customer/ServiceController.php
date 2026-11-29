@@ -47,12 +47,12 @@ final class ServiceController extends Controller
 
     public function index(Request $request): Response
     {
-        // Own and shared services as cards and table, with search and tag filter (dashboard area).
+        // Own and shared services as cards and table, with search, tag filter and bulk actions (dashboard area).
         return $this->render($request, 'customer/services/index.twig', $this->container->get(\Nebrix\Dashboard\ServiceCards::class)->listing(
             $this->user($request),
             is_string($request->query('q')) ? $request->query('q') : '',
             is_string($request->query('tag')) ? $request->query('tag') : '',
-        ));
+        ) + ['bulk_results' => $request->session()->getFlash(BulkController::SERVICE_RESULTS)]);
     }
 
     public function show(Request $request, int $id): Response

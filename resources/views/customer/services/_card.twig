@@ -1,4 +1,4 @@
-{# Service card (service list and dashboard). Params: card (Nebrix\Dashboard\ServiceCards), compact (bool). #}
+{# Service card (service list and dashboard). Params: card (Nebrix\Dashboard\ServiceCards), compact (bool), bulk (bool: checkbox for bulk actions). #}
 {% import 'macros/icons.twig' as i %}
 {% import 'customer/services/_macros.twig' as m %}
 {% set s = card.service %}
@@ -9,6 +9,7 @@
     {% endif %}
     <div class="dash-card-body">
         <header class="dash-card-head">
+            {% if bulk|default(false) and card.selectable %}<input type="checkbox" class="dash-select" name="services[]" value="{{ s.id }}" form="bulk-services" data-bulk-item data-view-field aria-label="{{ 'Select :name'|t({name: card.name}) }}">{% endif %}
             <span class="dash-card-logo" aria-hidden="true">{% if card.os %}{{ m.os_logo(card.os) }}{% else %}{{ i.icon(groups[card.group].icon|default('box')) }}{% endif %}</span>
             <div class="dash-card-title">
                 <h3><a href="/services/{{ s.id }}">{{ card.name }}</a></h3>
