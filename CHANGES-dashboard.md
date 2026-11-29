@@ -10,14 +10,19 @@ Details: `DOCUMENTATION/DASHBOARD.md`.
   hostname, `IP:Port`, TeamSpeak address) and the SSH command with copy buttons,
   domain expiry, next due date and price. Card/table toggle on the service list
   (remembered per browser).
+* **Mini graphs** (CPU/RAM of the last hour) on the cards of VPS/LXC and game
+  servers, loaded lazily per visible card. Game servers: the primary allocation
+  (`IP:Port`) is read once a day and stored with the service.
 
 ## Migrations, tables, columns
 
-* none so far
+* none so far. Game servers: new keys `address`, `address_at` in `nx_services.remote`;
+  cache keys `dash-sparkline:<id>`, `dash-samples:<id>` in `nx_cache`
 
 ## Settings
 
-* none so far
+* `dashboard.sparklines` (bool, default on) – new group `dashboard`
+  ("Customer dashboard") on Admin → Settings → System
 
 ## Permissions
 
@@ -25,7 +30,8 @@ Details: `DOCUMENTATION/DASHBOARD.md`.
 
 ## Routes
 
-* none so far (`GET /services` renders the new cards)
+* `GET /services/{id}/sparkline.json` (`config/routes/dashboard.php`; `auth`, `verified`)
+* `GET /services` renders the new cards
 
 ## Scheduler tasks / mail templates
 
@@ -33,7 +39,8 @@ Details: `DOCUMENTATION/DASHBOARD.md`.
 
 ## Tested only against fakes
 
-* –
+* Mini graphs: Proxmox `rrddata` (FakeProxmox), Pterodactyl Client API
+  `resources` and Application API `servers/{id}?include=allocations` (FakeHttp).
 
 ## Limitations
 

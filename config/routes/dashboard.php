@@ -1,0 +1,16 @@
+<?php
+
+declare(strict_types=1);
+
+use Nebrix\Controller\Customer\ServiceCardController;
+use Nebrix\Http\Router;
+
+/*
+ * Customer dashboard area: data of the service cards (mini graphs).
+ * Every lookup goes through TeamService (own services or shared ones).
+ */
+return static function (Router $r): void {
+    $r->group(['middleware' => ['auth', 'verified']], static function (Router $r): void {
+        $r->get('/services/{id:\d+}/sparkline.json', [ServiceCardController::class, 'sparkline']);
+    });
+};

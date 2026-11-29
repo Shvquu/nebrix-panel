@@ -31,6 +31,7 @@ class ServiceCards
         private readonly Connection $db,
         private readonly IntegrationRepository $integrations,
         private readonly Clock $clock,
+        private readonly Sparklines $sparklines,
     ) {
     }
 
@@ -67,6 +68,9 @@ class ServiceCards
                 'domain' => null,
                 'live' => $live,
                 'shared' => $shared[$service->id] ?? null,
+                // Mini graphs (loaded per visible card) and, for game servers, the address found by them.
+                'sparkline' => $this->sparklines->available($service),
+                'address_pending' => false,
             ];
 
             if (in_array($service->category, self::SERVERS, true)) {
@@ -96,6 +100,8 @@ class ServiceCards
                 $address = self::string($service->remote['address'] ?? null);
                 if ($address !== null && preg_match('/^[A-Za-z0-9.:\[\]-]{1,120}:\d{1,5}$/', $address) === 1) {
                     $card['addresses'][] = ['label' => 'Address', 'value' => $address];
+                } else {
+                    $card['address_pending'] = true;
                 }
             } elseif ($service->category === ProductCategory::TEAMSPEAK && $live && isset($service->remote['port']) && $service->integrationId !== null) {
                 $voiceHosts[$service->integrationId] ??= self::string($this->integrations->find($service->integrationId)?->config('voice_host'));

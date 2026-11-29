@@ -17,11 +17,16 @@
             <span class="badge {{ s.status|status_class }}">{{ s.status|t }}</span>
         </header>
         {% if card.shared %}<p class="dash-card-owner small muted">{{ i.icon('users') }} {{ 'Shared by :owner'|t({owner: card.shared.owner}) }}</p>{% endif %}
-        {% if card.addresses is not empty or card.ssh or card.domain %}
+        {% set address_slot = card.address_pending and card.sparkline %}
+        {% if card.addresses is not empty or card.ssh or card.domain or address_slot %}
         <dl class="dash-facts">
             {% for a in card.addresses %}
             <div class="dash-fact"><dt>{{ a.label|t }}</dt><dd><code>{{ a.value }}</code>{{ m.copy(a.value, a.label|t) }}</dd></div>
             {% endfor %}
+            {% if address_slot %}
+            {# Filled by the mini graph request once the game server's address is known. #}
+            <div class="dash-fact hidden" data-address-slot><dt>{{ 'Address'|t }}</dt><dd><code></code>{{ m.copy('', 'Address'|t) }}</dd></div>
+            {% endif %}
             {% if card.ssh %}
             <div class="dash-fact"><dt>{{ 'SSH'|t }}</dt><dd><code>{{ card.ssh }}</code>{{ m.copy(card.ssh, 'SSH command'|t) }}</dd></div>
             {% endif %}
@@ -32,6 +37,13 @@
             {% endif %}
             {% endif %}
         </dl>
+        {% endif %}
+        {% if card.sparkline %}
+        <div class="dash-spark" data-sparkline="/services/{{ s.id }}/sparkline.json" data-unavailable="{{ 'Live values are currently unavailable.'|t }}" data-collecting="{{ 'Values are being collected …'|t }}" data-summary="{{ ':what of the last hour: now :now %, maximum :max %'|t }}">
+            <div class="dash-spark-row" data-series="cpu" data-label="{{ 'CPU'|t }}"><span class="dash-spark-label">{{ 'CPU'|t }}</span><svg class="dash-spark-svg dash-spark-cpu" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="{{ 'CPU'|t }}"></svg><span class="dash-spark-value">–</span></div>
+            <div class="dash-spark-row" data-series="mem" data-label="{{ 'Memory'|t }}"><span class="dash-spark-label">{{ 'RAM'|t }}</span><svg class="dash-spark-svg dash-spark-mem" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="{{ 'Memory'|t }}"></svg><span class="dash-spark-value">–</span></div>
+            <p class="dash-spark-note small muted hidden" data-spark-note></p>
+        </div>
         {% endif %}
         <footer class="dash-card-foot small">
             <span>{% if s.nextDueAt %}{{ 'Next due date'|t }}: {{ s.nextDueAt|d }}{% endif %}</span>

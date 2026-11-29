@@ -40,3 +40,42 @@ rendering the list never contacts a remote system.
   and the toggle is hidden.
 * Services shared through team access are listed under "Shared with me" with the
   owner's name, with the same cards.
+
+## Mini graphs (sparklines)
+
+Cards of active VPS/LXC servers and game servers show CPU and memory of the last
+hour as two small SVG lines (`public/assets/js/dashboard/sparklines.js`, no chart
+library). The data is loaded per card when it scrolls into view
+(IntersectionObserver; without it all cards load at once) from
+`GET /services/{id}/sparkline.json`:
+
+```json
+{"points": 20, "cpu": [12.0, …], "mem": [25.0, …], "cpu_now": 68.0, "mem_now": 25.0, "address": null}
+```
+
+* **Servers** (`Nebrix\Dashboard\Sparklines`): the resource graph data of the
+  last hour (`ResourceGraphs`, cached per server for `server.graph_cache_seconds`,
+  guest marker checked before every Proxmox request) reduced to 20 averages; memory
+  as a share of the maximum.
+* **Game servers**: Pterodactyl keeps no history. The panel reads the live values
+  (Client API) at most every 3 minutes per server while a card is viewed and keeps
+  the samples of the last hour encrypted in `nx_cache` (`dash-samples:<id>`), so a
+  new server shows "Values are being collected …" at first. CPU is shown as a share
+  of the server's CPU limit.
+* **Game server address**: the first request also reads the primary allocation
+  (Application API, `include=allocations`) and stores `address` (`alias` or IP,
+  `:port`) and `address_at` in the service's remote state; it is refreshed at most
+  once a day and only stored when the server still carries the service's
+  identifier. From then on the card renders the address server-side.
+* Summaries are cached for 60 seconds per service (`dash-sparkline:<id>`).
+* **Access**: own services and services shared with the team permission
+  `services.view` (like the resource graphs); everything else answers 404. Only
+  active services; setting off → 404 and no graphs on the cards.
+* **Rate limit**: 240 requests per user and 5 minutes (429).
+* Failures of Proxmox/Pterodactyl answer 502 (`unavailable`, logged as notice);
+  the card then says "Live values are currently unavailable.".
+* Accessibility: each graph is an `role="img"` SVG whose label states the current
+  and the maximum value; the current values are also printed as text.
+
+Setting (Admin → Settings → System → Customer dashboard):
+`dashboard.sparklines` (default on).

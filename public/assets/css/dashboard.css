@@ -33,8 +33,8 @@
 .dash-card-owner .icon { width: 15px; height: 15px; }
 .dash-card-foot { margin-top: auto; display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; padding-top: .75rem; border-top: 1px solid var(--border); color: var(--text-muted); }
 
-.dash-facts { margin: 0; display: grid; gap: .3rem; }
-.dash-fact { display: grid; grid-template-columns: 5.2rem minmax(0, 1fr); gap: .5rem; align-items: center; font-size: .85rem; }
+.dash-facts { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .3rem .75rem; align-items: center; font-size: .85rem; }
+.dash-fact { display: contents; }
 .dash-fact dt { color: var(--text-muted); font-weight: 600; }
 .dash-fact dd { margin: 0; display: flex; align-items: center; gap: .25rem; min-width: 0; }
 .dash-fact code, .dash-inline-copy code { font-size: .8rem; overflow-wrap: anywhere; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: .08rem .4rem; min-width: 0; }
@@ -58,3 +58,18 @@
 @media (prefers-reduced-motion: reduce) {
   .dash-card { transition: none; }
 }
+
+/* Mini graphs (CPU / RAM of the last hour) */
+.dash-spark { display: grid; gap: .3rem; padding: .55rem .7rem; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
+.dash-spark-row { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) 3rem; gap: .5rem; align-items: center; font-size: .78rem; }
+.dash-spark-label { color: var(--text-muted); font-weight: 600; }
+.dash-spark-value { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.dash-spark-svg { width: 100%; height: 24px; display: block; overflow: visible; }
+.dash-spark-line { fill: none; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.dash-spark-area { stroke: none; opacity: .14; }
+.dash-spark-cpu .dash-spark-line { stroke: var(--brand-primary); }
+.dash-spark-cpu .dash-spark-area { fill: var(--brand-primary); }
+.dash-spark-mem .dash-spark-line { stroke: var(--info); }
+.dash-spark-mem .dash-spark-area { fill: var(--info); }
+.dash-spark-note { margin: 0; }
+.dash-spark.is-unavailable .dash-spark-row { opacity: .5; }
