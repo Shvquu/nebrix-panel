@@ -16,7 +16,8 @@ use Nebrix\Tests\Support\FakeHttp;
  * Game catalog and Pterodactyl (fake panel, tested against a mock only):
  * the order keeps the game, the service is created with it, and the
  * server is created with the game's egg, Docker image and environment
- * unless the product sets its own – on Pterodactyl 1.x (nests) and 2.x.
+ * unless the product sets its own (a product with its own egg gets none of
+ * the game's values) – on Pterodactyl 1.x (nests) and 2.x.
  */
 final class GameProvisioningTest extends IntegrationTestCase
 {
@@ -135,8 +136,18 @@ final class GameProvisioningTest extends IntegrationTestCase
         self::assertSame(5, $result['request']['egg']);
         self::assertSame([], $this->http->requests('GET', '/api/application/nests/3/eggs/12'), 'The egg of the game is not read.');
         self::assertSame('ghcr.io/pterodactyl/yolks:java_17', $result['request']['docker_image']);
-        // The game's values still fill variables the product does not set.
-        self::assertSame(['SERVER_JARFILE' => 'paper.jar', 'MAX_PLAYERS' => '60', 'SERVER_IDENTITY' => 'nebrix'], $result['request']['environment']);
+        // The game's variables belong to the game's egg: with another egg only the egg defaults and the product's values apply.
+        self::assertSame(['SERVER_JARFILE' => 'paper.jar'], $result['request']['environment']);
+
+        // Own egg without own image and variables: the egg's defaults – never the game's image (another egg's image).
+        $plain = $this->rustProduct($integration, $this->app->container()->get(GameRepository::class)->save(null, [
+            'name' => 'Rust 2', 'slug' => 'rust-2', 'is_active' => 1, 'sort_order' => 1, 'nest_id' => 3, 'egg_id' => 12,
+            'docker_image' => 'ghcr.io/parkervcp/games:rust-staging', 'environment' => '{"MAX_PLAYERS": "60"}',
+        ]), ['nest_id' => 1, 'egg_id' => 5, 'docker_image' => '', 'environment' => '']);
+        $result = $this->orderAndProvision($plain);
+        self::assertSame(5, $result['request']['egg']);
+        self::assertSame('ghcr.io/pterodactyl/yolks:java_21', $result['request']['docker_image']);
+        self::assertSame(['SERVER_JARFILE' => 'server.jar'], $result['request']['environment']);
     }
 
     public function testAChangedGameAppliesToServersSetUpLaterButKeepsTheOrderedName(): void

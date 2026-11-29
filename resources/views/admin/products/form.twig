@@ -75,7 +75,7 @@
             {% endif %}
             {% if games is not null %}
                 <div class="form-grid">
-                    {{ f.select('game_id', 'Game', games, p.game_id ?? '', {placeholder: '– no game –', help: 'The website and the store show the product on the page of this game. Its egg, Docker image and environment are used unless they are set below; the resources below must meet the minimum of the game.'}) }}
+                    {{ f.select('game_id', 'Game', games, p.game_id ?? '', {placeholder: '– no game –', help: 'The website and the store show the product on the page of this game. Its egg is used unless an egg is set below, its Docker image and environment only together with its egg (values set below win); the resources below must meet the minimum of the game.'}) }}
                 </div>
                 {% if games is empty and can('products.manage') %}<p class="small muted">{{ 'No games yet.'|t }} <a href="/admin/games/create">{{ 'Add a game'|t }}</a></p>{% endif %}
             {% endif %}

@@ -13,7 +13,7 @@ Game servers (Pterodactyl) are offered per game: visitors and customers first ch
 | Description (Markdown) | Shown on the game page. The safe Markdown renderer of the marketing area: everything is escaped, links only `http(s)`, `mailto`, site paths. |
 | Cover image | PNG/JPEG, max. 2 MB and 4096×4096 px, ideally 16:9. Same handling as marketing images (type by content, metadata removed, random name), stored under `storage/uploads/games` – include it in backups. Use only images you may publish (no publisher logos without permission). |
 | Sort order, active | Order of the cards. Inactive games and their products disappear from the website, the store, the cart and the REST API, and the products can no longer be ordered (see *Inactive games*). |
-| Nest ID (1.x), egg ID, Docker image, environment | Pterodactyl mapping, used for every product of the game that does not set its own value (see below). Environment = JSON object of egg variables. |
+| Nest ID (1.x), egg ID, Docker image, environment | Pterodactyl mapping, used for every product of the game that does not set its own value (see below); the Docker image and environment only for products that use the game's egg. Environment = JSON object of egg variables. |
 | Minimum memory / disk / CPU cores | Products of the game must include at least this much (the product form refuses less; a raised minimum lists the products below it on the game form). The game page shows them as "from …". |
 | Notes for the start | Plain text shown to customers on their game server (e.g. "The first start downloads the game files"). |
 
@@ -24,18 +24,20 @@ A game that products or services refer to cannot be deleted – deactivate it.
 The product category keeps its key `minecraft` (existing products, services, sales and add-ons continue to work) but is called **Game server** everywhere. The product form has a **Game** select. One product belongs to at most one game; a configurator product per game is possible (create one product with *Configurator* per game).
 
 * Without a game the product needs its own egg ID (as before).
-* With a game the egg ID may stay empty; an egg entered on the product overrides the game's egg (together with the product's nest ID).
+* With a game the egg ID may stay empty; an egg entered on the product overrides the game's egg (together with the product's nest ID) – and then the game's Docker image and environment are not used either (they belong to the game's egg).
 * The product's resources must meet the game's minimum.
 
 ## Provisioning
 
-`Nebrix\Game\GameServerSettings::resolve()` decides what `PterodactylProvisioner` sends when the server is created:
+`Nebrix\Game\GameServerSettings::resolve()` decides what `PterodactylProvisioner` sends when the server is created. The game's Docker image and environment are made for the game's egg, so they are used only when the server gets the game's egg:
 
-| Setting | Source |
-|---|---|
-| Egg (and nest for Pterodactyl 1.x) | the product's egg if set, otherwise the game's egg and nest |
-| Docker image | product → game → egg default |
-| Environment | egg defaults, overridden by the game's values, overridden by the product's values |
+| Setting | Product without its own egg (or with the game's egg ID) | Product with its own, different egg |
+|---|---|---|
+| Egg (and nest for Pterodactyl 1.x) | the game's egg and nest (a nest set on the product wins) | the product's egg and nest |
+| Docker image | product → game → egg default | product → egg default (never the game's image) |
+| Environment | egg defaults, overridden by the game's values, overridden by the product's values | egg defaults, overridden by the product's values (never the game's values) |
+
+Products without a game work as before (product → egg default).
 
 The game is read when the server is set up, so a corrected game mapping also helps services whose setup failed. Without any egg the provisioning stops with an error before anything is created. Package changes only change limits (as before) and only offer products of the same game.
 

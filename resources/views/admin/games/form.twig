@@ -46,7 +46,7 @@
     <div class="card mt-2">
         <div class="card-header"><h2>{{ 'Pterodactyl'|t }}</h2></div>
         <div class="card-body">
-            <p class="small muted">{{ 'Used for every product of the game that does not set its own value (Products → Provisioning). Products without a game keep their own egg.'|t }}</p>
+            <p class="small muted">{{ 'Used for every product of the game that does not set its own value (Products → Provisioning); the Docker image and environment only for products that use this egg. Products without a game keep their own egg.'|t }}</p>
             <div class="form-grid">
                 {{ f.input('nest_id', 'Nest ID (Pterodactyl 1.x only)', g.nest_id|default(''), 'number', {min: 1, help: 'Pterodactyl 2.x has no nests – leave empty there.'}) }}
                 {{ f.input('egg_id', 'Egg ID', g.egg_id|default(''), 'number', {min: 1, help: 'The integration page lists the eggs of the panel.'}) }}

@@ -10,7 +10,8 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Which Pterodactyl settings a game server gets: the product's own values
- * win, missing ones come from the game; products without a game unchanged.
+ * win, missing ones come from the game (its image and variables only with
+ * its egg); products without a game unchanged.
  */
 final class GameServerSettingsTest extends TestCase
 {
@@ -25,8 +26,19 @@ final class GameServerSettingsTest extends TestCase
         );
         // The product's egg comes with its own nest (never the game's nest with another egg).
         self::assertSame(
-            ['nest_id' => null, 'egg_id' => 5, 'docker_image' => 'img:product', 'environment' => ['A' => 'game', 'B' => 'game', 'C' => '1']],
+            ['nest_id' => null, 'egg_id' => 5, 'docker_image' => 'img:product', 'environment' => ['C' => '1']],
             GameServerSettings::resolve(['egg_id' => 5, 'docker_image' => 'img:product', 'environment' => ['C' => true]], self::GAME),
+        );
+        // Another egg never gets the game's image or variables (they belong to the game's egg): only the
+        // product's values, the rest are the defaults of the product's egg.
+        self::assertSame(
+            ['nest_id' => 2, 'egg_id' => 7, 'docker_image' => '', 'environment' => []],
+            GameServerSettings::resolve(['nest_id' => 2, 'egg_id' => 7, 'docker_image' => '', 'environment' => ''], self::GAME),
+        );
+        // The product names the game's egg: the game's nest, image and variables apply as without an egg.
+        self::assertSame(
+            ['nest_id' => 3, 'egg_id' => 12, 'docker_image' => 'img:game', 'environment' => ['A' => 'game', 'B' => 'product']],
+            GameServerSettings::resolve(['egg_id' => 12, 'environment' => '{"B": "product"}'], self::GAME),
         );
         // Without a game: exactly the product's values (as before the game catalog).
         self::assertSame(
