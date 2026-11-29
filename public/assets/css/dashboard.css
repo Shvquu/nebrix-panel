@@ -1,0 +1,60 @@
+/* Customer dashboard and service list: service cards, mini graphs, labels,
+   dashboard widgets and bulk actions. Loaded by the pages that use it. */
+
+.dash-header-actions { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
+.dash-section-title { font-size: 1.05rem; margin: 1.5rem 0 .75rem; }
+.dash-card :focus-visible, .dash-viewtoggle :focus-visible, .dash-copy:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+
+/* View toggle (cards / table) */
+.dash-viewtoggle { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.dash-viewtoggle[hidden] { display: none; }
+.dash-view-btn { display: inline-flex; align-items: center; gap: .35rem; border: 0; background: transparent; color: var(--text-muted); font: inherit; font-size: .85rem; font-weight: 600; padding: .42rem .7rem; border-radius: 8px; cursor: pointer; }
+.dash-view-btn:hover { color: var(--text); }
+.dash-view-btn[aria-pressed="true"] { background: var(--p-tint, var(--neutral-bg)); color: var(--brand-primary); }
+.dash-view-btn .icon { width: 16px; height: 16px; }
+
+/* Service cards */
+.dash-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+.dash-card { display: flex; flex-direction: column; overflow: hidden; min-width: 0; transition: border-color .15s ease, box-shadow .15s ease; }
+.dash-card:hover, .dash-card:focus-within { border-color: color-mix(in srgb, var(--brand-primary) 55%, var(--border)); }
+.dash-card-cover { aspect-ratio: 16 / 5; overflow: hidden; background: var(--surface-2); }
+.dash-card-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dash-card-body { padding: 1rem 1.15rem; display: flex; flex-direction: column; gap: .75rem; flex: 1; min-width: 0; }
+.dash-card-head { display: flex; gap: .8rem; align-items: center; min-width: 0; }
+.dash-card-logo { width: 44px; height: 44px; border-radius: 12px; background: var(--p-tint, var(--neutral-bg)); color: var(--brand-primary); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.dash-card-logo .icon { width: 24px; height: 24px; }
+.has-cover .dash-card-logo { margin-top: -2.3rem; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); }
+.dash-card-title { min-width: 0; flex: 1; }
+.dash-card-title h3 { margin: 0; font-size: 1rem; line-height: 1.3; overflow-wrap: anywhere; }
+.dash-card-title h3 a { color: var(--text); }
+.dash-card-title h3 a:hover { color: var(--brand-primary); }
+.dash-card-head .badge { margin-left: auto; align-self: flex-start; }
+.dash-card-owner { margin: 0; display: flex; gap: .35rem; align-items: center; }
+.dash-card-owner .icon { width: 15px; height: 15px; }
+.dash-card-foot { margin-top: auto; display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; padding-top: .75rem; border-top: 1px solid var(--border); color: var(--text-muted); }
+
+.dash-facts { margin: 0; display: grid; gap: .3rem; }
+.dash-fact { display: grid; grid-template-columns: 5.2rem minmax(0, 1fr); gap: .5rem; align-items: center; font-size: .85rem; }
+.dash-fact dt { color: var(--text-muted); font-weight: 600; }
+.dash-fact dd { margin: 0; display: flex; align-items: center; gap: .25rem; min-width: 0; }
+.dash-fact code, .dash-inline-copy code { font-size: .8rem; overflow-wrap: anywhere; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: .08rem .4rem; min-width: 0; }
+.dash-inline-copy { display: inline-flex; align-items: center; gap: .2rem; max-width: 100%; }
+
+/* Copy buttons */
+.dash-copy { border: 0; background: transparent; color: var(--text-muted); cursor: pointer; padding: .25rem; border-radius: 7px; display: inline-flex; flex-shrink: 0; }
+.dash-copy:hover { color: var(--brand-primary); background: var(--surface-2); }
+.dash-copy .icon { width: 15px; height: 15px; }
+.dash-copy-idle, .dash-copy-done { display: inline-flex; }
+.dash-copy-done, .dash-copy.is-copied .dash-copy-idle { display: none; }
+.dash-copy.is-copied .dash-copy-done { display: inline-flex; color: var(--success); }
+
+.dash-table code { font-size: .8rem; white-space: nowrap; overflow-wrap: normal; }
+
+@media (max-width: 640px) {
+  .dash-cards { grid-template-columns: minmax(0, 1fr); }
+  .dash-view-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-card { transition: none; }
+}

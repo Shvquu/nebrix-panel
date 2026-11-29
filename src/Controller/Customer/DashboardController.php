@@ -36,6 +36,7 @@ final class DashboardController extends Controller
         private readonly DiscordService $discord,
         private readonly RateLimiter $limiter,
         private readonly \Nebrix\Status\StatusService $status,
+        private readonly \Nebrix\Dashboard\ServiceCards $cards,
     ) {
     }
 
@@ -52,8 +53,8 @@ final class DashboardController extends Controller
         // Services by portal group; order buttons for the categories that can be ordered.
         $groups = ProductCategory::groups();
         $byGroup = array_fill_keys(array_keys($groups), []);
-        foreach ($services as $service) {
-            $byGroup[ProductCategory::groupOf($service->category)][] = $service;
+        foreach ($this->cards->build($services) as $card) {
+            $byGroup[$card['group']][] = $card;
         }
         $orderable = [];
         foreach ($this->products->orderable($user->customerGroupId) as $product) {

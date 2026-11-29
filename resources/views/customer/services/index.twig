@@ -1,26 +1,51 @@
 {% extends 'layouts/customer.twig' %}
+{% import 'macros/icons.twig' as i %}
 {% block title %}{{ 'My services'|t }}{% endblock %}
 {% block content %}
-<div class="page-header"><div><h1>{{ 'My services'|t }}</h1></div><a class="btn btn-primary" href="/store">{{ 'Order new service'|t }}</a></div>
-<div class="card"><div class="table-wrap"><table class="table">
-    <thead><tr><th>{{ 'Service'|t }}</th><th>{{ 'Type'|t }}</th><th>{{ 'Status'|t }}</th><th>{{ 'Next due'|t }}</th><th class="text-right">{{ 'Price'|t }}</th><th></th></tr></thead>
-    <tbody>
-    {% for s in services %}
-        <tr><td><a href="/services/{{ s.id }}"><strong>{{ s.name }}</strong></a></td><td>{{ include('partials/service_type.twig', {category: s.category, game: s.attributes.game_name ?? null}) }}</td><td><span class="badge {{ s.status|status_class }}">{{ s.status|t }}</span></td><td>{{ s.nextDueAt|d }}</td><td class="text-right">{% if s.recurringAmount > 0 %}{{ s.recurringAmount|money(s.currency) }} <span class="small muted">{{ 'net'|t }}</span>{% else %}–{% endif %}</td><td class="actions"><a class="btn btn-sm btn-outline" href="/services/{{ s.id }}">{{ 'Manage'|t }}</a></td></tr>
-    {% else %}<tr><td colspan="6" class="empty">{{ 'You have no services yet.'|t }} <a href="/store">{{ 'Order your first service'|t }}</a></td></tr>{% endfor %}
-    </tbody>
-</table></div></div>
-{% if shared is not empty %}
-<div class="card">
-    <div class="card-header"><h2>{{ 'Shared with me'|t }}</h2></div>
-    <div class="table-wrap"><table class="table">
-        <thead><tr><th>{{ 'Service'|t }}</th><th>{{ 'Account'|t }}</th><th>{{ 'Status'|t }}</th><th></th></tr></thead>
-        <tbody>
-        {% for entry in shared %}
-            <tr><td><a href="/services/{{ entry.service.id }}"><strong>{{ entry.service.name }}</strong></a> <span class="small muted">{{ include('partials/service_type.twig', {category: entry.service.category, game: entry.service.attributes.game_name ?? null}) }}</span></td><td>{{ entry.owner }}</td><td><span class="badge {{ entry.service.status|status_class }}">{{ entry.service.status|t }}</span></td><td class="actions"><a class="btn btn-sm btn-outline" href="/services/{{ entry.service.id }}">{{ 'Open'|t }}</a></td></tr>
-        {% endfor %}
-        </tbody>
-    </table></div>
+<link rel="stylesheet" href="{{ asset('css/dashboard.css') }}">
+<div class="page-header"><div><h1>{{ 'My services'|t }}</h1></div>
+    <div class="dash-header-actions">
+        {% if cards is not empty or shared_cards is not empty %}
+        <div class="dash-viewtoggle" role="group" aria-label="{{ 'Display'|t }}" data-view-toggle hidden>
+            <button type="button" class="dash-view-btn" data-view="cards" aria-pressed="true">{{ i.icon('grid') }}<span>{{ 'Cards'|t }}</span></button>
+            <button type="button" class="dash-view-btn" data-view="table" aria-pressed="false">{{ i.icon('list') }}<span>{{ 'Table'|t }}</span></button>
+        </div>
+        {% endif %}
+        <a class="btn btn-primary" href="/store">{{ 'Order new service'|t }}</a>
+    </div>
+</div>
+
+{% if cards is not empty %}
+<div data-view-panel="cards">
+    <div class="dash-cards">
+        {% for card in cards %}{{ include('customer/services/_card.twig', {card: card}) }}{% endfor %}
+    </div>
+</div>
+<div data-view-panel="table" class="hidden">
+    {{ include('customer/services/_table.twig', {cards: cards, shared: false}) }}
+</div>
+{% else %}
+<div class="p-card p-empty">
+    <div>
+        <strong>{{ 'You have no services yet.'|t }}</strong>
+        <div class="muted">{{ 'Order a product now to start your project.'|t }}</div>
+    </div>
+    <div class="p-empty-actions"><a class="btn btn-gradient" href="/store">{{ i.icon('cart') }} {{ 'Order your first service'|t }}</a></div>
 </div>
 {% endif %}
+
+{% if shared_cards is not empty %}
+<h2 class="dash-section-title">{{ 'Shared with me'|t }}</h2>
+<div data-view-panel="cards">
+    <div class="dash-cards">
+        {% for card in shared_cards %}{{ include('customer/services/_card.twig', {card: card}) }}{% endfor %}
+    </div>
+</div>
+<div data-view-panel="table" class="hidden">
+    {{ include('customer/services/_table.twig', {cards: shared_cards, shared: true}) }}
+</div>
+{% endif %}
+
+<p class="sr-only" role="status" data-dash-live data-copied="{{ 'Copied to the clipboard.'|t }}" data-copy-failed="{{ 'Copying failed. Please select the text and copy it manually.'|t }}"></p>
+<script src="{{ asset('js/dashboard/cards.js') }}" defer></script>
 {% endblock %}

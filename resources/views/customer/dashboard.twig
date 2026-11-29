@@ -2,6 +2,7 @@
 {% import 'macros/icons.twig' as i %}
 {% block title %}{{ 'Dashboard'|t }}{% endblock %}
 {% block content %}
+<link rel="stylesheet" href="{{ asset('css/dashboard.css') }}">
 <h1 class="p-title">{{ 'Dashboard'|t }}</h1>
 
 {% for n in status_notices %}
@@ -45,13 +46,8 @@
 {% for key, group in groups %}
 <section class="p-panel{{ loop.first ? '' : ' hidden' }}" id="panel-{{ key }}" role="tabpanel" aria-labelledby="tab-{{ key }}">
     {% if by_group[key]|length > 0 %}
-    <div class="p-services">
-        {% for s in by_group[key] %}
-        <a class="p-card p-service" href="/services/{{ s.id }}">
-            <div class="p-service-head"><span class="p-service-icon">{{ i.icon(group.icon) }}</span><div><strong>{{ s.name }}</strong><div class="small muted">{{ s.category|humanize|t }} · #{{ s.id }}</div></div><span class="badge {{ s.status|status_class }}">{{ s.status|t }}</span></div>
-            <div class="p-service-foot small"><span>{% if s.nextDueAt %}{{ 'Next due date'|t }}: {{ s.nextDueAt|d }}{% else %}&nbsp;{% endif %}</span><span>{{ s.recurringAmount|money(s.currency) }} {{ 'net'|t }}</span></div>
-        </a>
-        {% endfor %}
+    <div class="dash-cards">
+        {% for card in by_group[key] %}{{ include('customer/services/_card.twig', {card: card, compact: true}) }}{% endfor %}
     </div>
     {% else %}
     <div class="p-card p-empty">
@@ -118,4 +114,6 @@
     </section>
     {% endif %}
 </div>
+<p class="sr-only" role="status" data-dash-live data-copied="{{ 'Copied to the clipboard.'|t }}" data-copy-failed="{{ 'Copying failed. Please select the text and copy it manually.'|t }}"></p>
+<script src="{{ asset('js/dashboard/cards.js') }}" defer></script>
 {% endblock %}

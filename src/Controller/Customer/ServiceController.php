@@ -47,9 +47,16 @@ final class ServiceController extends Controller
 
     public function index(Request $request): Response
     {
+        $services = $this->services->forUser($this->user($request)->id);
+        $shared = $this->team()->sharedServices($this->user($request));
+        // Cards and table of the service list (dashboard area).
+        $cards = $this->container->get(\Nebrix\Dashboard\ServiceCards::class);
+
         return $this->render($request, 'customer/services/index.twig', [
-            'services' => $this->services->forUser($this->user($request)->id),
-            'shared' => $this->team()->sharedServices($this->user($request)),
+            'services' => $services,
+            'shared' => $shared,
+            'cards' => $cards->build($services),
+            'shared_cards' => $cards->buildShared($shared),
         ]);
     }
 
