@@ -7,14 +7,16 @@ namespace Nebrix\Controller\Admin;
 use Nebrix\Http\Controller;
 use Nebrix\Http\Request;
 use Nebrix\Http\Response;
+use Nebrix\Performance\ProductionChecks;
 use Nebrix\Performance\WebVitals;
 use Nebrix\Settings\SettingsRepository;
 use Nebrix\Website\CatalogCache;
 
 /**
  * Admin → Performance (permission settings.system): Web Vitals of real
- * visitors per page type (p75, share of good values, daily trend) and the
- * state of the catalog cache.
+ * visitors per page type (p75, share of good values, daily trend), the
+ * state of the catalog cache and the production checks of the runtime
+ * (OPcache, template cache, class map, cache driver, image formats).
  */
 final class PerformanceController extends Controller
 {
@@ -24,6 +26,7 @@ final class PerformanceController extends Controller
         private readonly WebVitals $vitals,
         private readonly CatalogCache $cache,
         private readonly SettingsRepository $settings,
+        private readonly ProductionChecks $checks,
     ) {
     }
 
@@ -61,6 +64,8 @@ final class PerformanceController extends Controller
                 'rate' => $this->settings->int('performance.rum_sample_percent'),
             ],
             'cache' => $this->cache->status(),
+            'checks' => $this->checks->run(),
+            'production' => $this->checks->production(),
         ]);
     }
 

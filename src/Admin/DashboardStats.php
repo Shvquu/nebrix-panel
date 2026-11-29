@@ -23,6 +23,7 @@ class DashboardStats
         private readonly ProductRepository $products,
         private readonly JobQueue $jobs,
         private readonly SettingsRepository $settings,
+        private readonly \Nebrix\Performance\ProductionChecks $checks,
     ) {
     }
 
@@ -111,6 +112,10 @@ class DashboardStats
         }
         if (!$this->settings->bool('payments.paypal.enabled') && !$this->settings->bool('payments.stripe.enabled')) {
             $notes[] = ['level' => 'info', 'message' => 'No online payment provider is enabled.', 'link' => '/admin/settings/payments'];
+        }
+
+        if ($this->checks->warnings() > 0) {
+            $notes[] = ['level' => 'warning', 'message' => 'The production checks found settings that slow the panel down (OPcache, template cache, class map).', 'link' => '/admin/performance'];
         }
 
         $lastRun = $this->db->fetchValue('SELECT MAX(`last_finished_at`) FROM `nx_scheduler_runs`');

@@ -41,6 +41,16 @@
     </table></div>
 </div>
 
+<div class="card">
+    <div class="card-header"><h2>{{ 'Production checks'|t }}</h2><span class="small muted">{{ production ? 'APP_ENV=production: problems are warnings.'|t : 'Not a production installation: problems are shown as information.'|t }}</span></div>
+    <div class="card-body"><ul class="perf-checks">
+        {% set levels = {'ok': ['badge-success', 'OK'], 'warning': ['badge-warning', 'Warning'], 'info': ['badge-info', 'Hint']} %}
+        {% for check in checks %}
+        <li><span class="badge {{ levels[check.status][0] }}">{{ levels[check.status][1]|t }}</span><div><strong>{{ check.label|t }}</strong><div class="small muted">{{ check.message|t(check.params) }}</div></div></li>
+        {% endfor %}
+    </ul></div>
+</div>
+
 <div class="grid grid-2">
     <div class="card">
         <div class="card-header"><h2>{{ 'Catalog cache'|t }}</h2>
