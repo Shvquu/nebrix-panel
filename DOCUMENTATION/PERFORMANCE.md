@@ -56,6 +56,28 @@ Before = the code base before this work (same data, same server, measured right 
 
 How to repeat the measurement: see "Measuring" below.
 
+## Web Vitals of real visitors (RUM)
+
+Lab numbers (above) say how fast the server is; real-user measurements say how fast pages feel on customers' devices and networks.
+
+| Part | What it does |
+|---|---|
+| `public/assets/js/rum.js` | 2 KB (≈ 1 KB with Brotli), no library, loaded with `defer`. For a sample of page views (`performance.rum_sample_percent`, default 10 %, decided in the browser) it observes **LCP**, **CLS** (largest session window), **INP** (98th percentile of the interactions; **FID** in browsers without INP) and **TTFB** with `PerformanceObserver` and sends them once with `navigator.sendBeacon` when the page is hidden. Automated browsers (`navigator.webdriver`) do not measure. |
+| What is sent | `{"p": "/services/{id}", "lcp": 1830, "cls": 40, "inp": 120, "ttfb": 210}` – the page type is the **route pattern** (never the URL with IDs or query), values in ms (CLS × 1000). |
+| `POST /rum` | Without CSRF token (beacons cannot send one; nothing of a user changes), but: `Origin` must be this installation when present (`Origin: null` is refused), body ≤ 1 KB, only known metrics as non-negative integers (anything else → 400), the page type must be a GET route that is measured (other names are dropped), bots/crawlers/monitoring/headless browsers (user agent) are ignored, values above 120 s are dropped, 60 beacons per client (IPv4 address / IPv6 /64) and 10 minutes plus 3,000 per minute in total (→ 429). Answers 204 with no cookie. |
+| Storage | `nx_web_vitals`: per day, page type and metric only the **number of measurements per value range** (27 ranges for times, 17 for CLS, with the "good"/"poor" thresholds as range bounds). Single measurements are never stored. Histograms older than 400 days are removed daily (`performance.cleanup`). |
+| Admin → Performance | Permission `settings.system`. p75 per metric (interpolated within its range), share of good values, number of measurements and a daily p75 trend line for the last 7/28/90 days; table per page type with good / needs improvement / poor ratings (thresholds of Google's Core Web Vitals: LCP 2.5/4 s, INP 200/500 ms, CLS 0.1/0.25, TTFB 0.8/1.8 s, FID 100/300 ms). Also the state of the catalog cache with a "Clear cache" button (audit log `performance.cache_cleared`). |
+
+Settings (Admin → Settings → System → Performance):
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `performance.rum_enabled` | on | Measure pages of signed-in users in the customer area and the administration. |
+| `performance.rum_website` | **off** | Also measure the public website (website and marketing pages) and every page of visitors who are not signed in. |
+| `performance.rum_sample_percent` | 10 | Share of page views that are measured. |
+
+**Privacy (design goal, not legal advice):** the measurement sets and reads no cookies or local storage, sends no identifier, user ID, URL or query string, and the server stores neither the IP address nor the user agent with the data – only daily counts per page type and value range, which cannot be related to a person. The beacon is an ordinary request, so the web server's access log and the short-lived rate-limit counter (SHA-256 of the client address, expires after 10 minutes, like every public form) see the address as for any page view; the browser sends existing session cookies with same-origin beacons, the endpoint does not use or store them (the session only decides whether the page belonged to a signed-in user). The intention is that no consent is needed because nothing is stored on or read from the device and no personal data is processed for the statistics; because this depends on the jurisdiction and the overall setup, **have it reviewed by your data protection officer or lawyer** and mention the measurement in the privacy policy before switching on `performance.rum_website`.
+
 ## Measuring
 
 * **Server time and statements per page**: serve a copy with `php -d opcache.enable_cli=1 -S 127.0.0.1:8080 -t public router.php`, where the router boots `Nebrix\Core\Application` like `public/index.php`, counts statements with `Connection::listen()` and adds the PHP time and the count as response headers. Request each page 3 times as warm-up, then 20 times, and take the median.

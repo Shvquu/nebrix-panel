@@ -1,0 +1,20 @@
+/* Admin → Performance: Web Vitals cards with a daily trend line, cache facts. */
+.perf-cards { margin-bottom: 1.25rem; }
+.perf-card { padding: 1rem 1.25rem; display: flex; flex-direction: column; gap: .35rem; }
+.perf-card-label { font-size: .8rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .03em; }
+.perf-card-value { font-size: 1.6rem; font-weight: 700; display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.perf-card-value .badge { font-size: .7rem; }
+.perf-spark { width: 100%; height: 36px; margin-top: .25rem; overflow: visible; }
+.perf-spark polyline { fill: none; stroke: var(--brand-primary); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.perf-spark-good polyline { stroke: var(--success); }
+.perf-spark-needs-improvement polyline { stroke: var(--warning); }
+.perf-spark-poor polyline { stroke: var(--danger); }
+.perf-spark-empty { height: 36px; display: flex; align-items: flex-end; }
+.perf-facts { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1rem; margin: 0 0 1rem; }
+.perf-facts dt { color: var(--text-muted); font-size: .9rem; }
+.perf-facts dd { margin: 0; }
+.perf-checks { list-style: none; margin: 0; padding: 0; }
+.perf-checks li { display: flex; gap: .75rem; align-items: flex-start; padding: .6rem 0; border-bottom: 1px solid var(--border); }
+.perf-checks li:last-child { border-bottom: 0; }
+.perf-checks .badge { flex-shrink: 0; margin-top: .1rem; }
+.perf-value { white-space: nowrap; }

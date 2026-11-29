@@ -62,6 +62,7 @@
             {% if can('mail_templates.manage') %}{{ m.link('/admin/mail-templates', 'E-mail templates', 'file') }}{% endif %}
             {% if can('payments.settings') %}{{ m.link('/admin/settings/payments', 'Payments', 'card') }}{% endif %}
             {% if can('settings.system') %}{{ m.link('/admin/settings/system', 'System', 'sliders') }}{% endif %}
+            {% if can('settings.system') %}{{ m.link('/admin/performance', 'Performance', 'pulse') }}{% endif %}
 
             {% if can('staff.view') or can('roles.manage') or can('audit.view') or can('api_tokens.manage') %}<div class="p-nav-section">{{ 'Staff & security'|t }}</div>{% endif %}
             {% if can('staff.view') %}{{ m.link('/admin/staff', 'Staff', 'user') }}{% endif %}

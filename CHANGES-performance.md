@@ -5,22 +5,26 @@
 * Website pages (start page, product pages, game pages, domains, sitemap, landing pages, blog layout) are served from a validated catalog cache: 92 → 3 SQL statements and about 4× less server time per page. Prices, stock, promotions, sales and games are never stale (fingerprint per request, expiry at every promotion/sale boundary).
 * Responsive images: uploaded marketing images and game covers get AVIF/WebP variants (480/960/1600 px) on upload and by the scheduler; the website, the blog and the shop show them with `<picture>`/`srcset`, explicit width/height and lazy loading below the fold. Variants are served immutable for a year under content-hashed names.
 * Compression and caching: the Docker image compresses text responses with Brotli (gzip as fallback), caches versioned assets and branding uploads for a year as immutable, answers repeat views of public website pages by guests, sitemap, feed, brand stylesheet and public images with 304 (ETag). Signed-in users' pages stay `no-store`. CSRF tokens are masked per response (BREACH). Public images are cached for a year (random names).
+* Web Vitals of real visitors: `rum.js` measures LCP, CLS, INP (FID fallback) and TTFB of 10 % of the page views (signed-in users; the public website only when switched on) and sends them without cookies or identifiers; daily histograms per page type; Admin → Performance shows p75, good share and trend per metric and page type, and the catalog cache state.
 * Customer shop: 55 → 8 statements (running sales read once per page). Admin dashboard: 26 → 20 statements, revenue from a covering index. Admin service list: the total no longer joins every service.
 
 ## Migrations, tables, columns
 
 * `2026_11_30_000130_create_public_cache`: table `nx_public_cache` (`cache_key` CHAR(64) PK, `payload` MEDIUMBLOB, `expires_at`) – database driver of the public-data cache.
+* `2026_11_30_000132_create_web_vitals`: table `nx_web_vitals` (`day`, `page`, `metric`, `bucket`, `samples`; PK over the first four) – aggregates only.
 * `2026_11_30_000131_add_performance_indexes`: index `idx_nx_transactions_revenue` (`status`, `currency`, `created_at`, `gateway`, `type`, `amount`) on `nx_transactions`.
 
 ## Settings
 
 * `performance.catalog_cache_seconds` (group `performance`, Admin → Settings → System → Performance), default 300, 0 = off.
+* `performance.rum_enabled` (default on), `performance.rum_website` (default off), `performance.rum_sample_percent` (default 10).
 * `.env`: `CACHE_DRIVER` = `auto` (default) | `apcu` | `redis` | `database` | `none`.
 
 ## Permissions, routes, scheduler tasks, mail templates
 
-* Routes (`config/routes/performance.php`): `GET /media/v/{variant}`, `GET /media/games/v/{variant}` (same visibility as the originals).
-* Scheduler task `media.variants` (every 15 minutes): creates missing variants (20 images per run).
+* Routes (`config/routes/performance.php`): `GET /media/v/{variant}`, `GET /media/games/v/{variant}` (same visibility as the originals); `POST /rum` (CSRF-exempt beacon endpoint: origin check, rate limits, validation); `GET /admin/performance` and `POST /admin/performance/cache/clear` (permission `settings.system`, existing).
+* Scheduler tasks (`Nebrix\Performance\PerformanceTasks`, one line in `Scheduler`): `media.variants` (every 15 minutes, 20 images per run), `performance.cleanup` (daily: Web Vitals older than 400 days, expired `nx_public_cache` rows).
+* Admin navigation: "Performance" under Configuration (`layouts/admin.twig`, one line).
 * No new permissions or mail templates.
 
 ## Shared files touched
@@ -41,8 +45,12 @@
 
 * The Apache configuration (Brotli preferred over gzip, immutable assets, 304 through compression) was checked manually in a container of the PHP 8.4 Apache image with the new configuration and GD build against the demo database; it is not part of the automated suite (a test checks that every asset URL matches the immutable rule of `performance.conf`).
 
+* `rum.js` was checked end-to-end in headless Chromium against the demo (beacons recorded; HeadlessChrome itself is ignored as a bot, so the check used a regular user agent).
+
 ## Limitations
 
 * The fingerprint is a CRC32-based checksum (count, XOR and sum per table): an accidental collision after a change is theoretically possible (≈ 1 : 2^64 per change); the entry then still ends after `performance.catalog_cache_seconds`.
 * The consistency of the fingerprint and the cached data relies on InnoDB's default isolation level REPEATABLE READ.
 * Public originals and variants may stay in browser and proxy caches after a post is unpublished or a game deactivated (they were public before); the server answers 404 from then on.
+* RUM p75 values are interpolated within value ranges (about 10–25 % wide); INP is approximated like the web-vitals library (98th percentile of the page's interactions, one beacon per page view when it is first hidden – interactions after the visitor returns to the tab are not counted).
+* Browsers without `PerformanceObserver.supportedEntryTypes` or `sendBeacon` are not measured; browsers that lack an entry type (e.g. layout shifts or event timing) send fewer metrics.

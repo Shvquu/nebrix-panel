@@ -1,3 +1,5 @@
-{# Performance additions of every layout (DOCUMENTATION/PERFORMANCE.md): preload of critical self-hosted fonts (public/assets/fonts/critical/*.woff2 – none are shipped). #}
+{# Performance additions of every layout (DOCUMENTATION/PERFORMANCE.md): preload of critical self-hosted fonts (public/assets/fonts/critical/*.woff2 – none are shipped) and the Web Vitals measurement of a sample of page views when it is switched on (Admin → Settings → System → Performance). #}
 {% for font in preload_fonts() %}<link rel="preload" href="{{ font }}" as="font" type="font/woff2" crossorigin>
 {% endfor %}
+{% set rum_config = rum() %}
+{% if rum_config %}<script src="{{ asset('js/rum.js') }}" defer data-endpoint="/rum" data-page="{{ rum_config.page }}" data-rate="{{ rum_config.rate }}"></script>{% endif %}

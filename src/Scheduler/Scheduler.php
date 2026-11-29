@@ -70,7 +70,7 @@ class Scheduler
         private readonly \Nebrix\Service\Addon\AddonService $addons,
         private readonly \Nebrix\Billing\Cart\CartService $carts,
         private readonly \Nebrix\Finance\FinanceTasks $finance,
-        private readonly \Nebrix\Marketing\ImageVariantBackfill $imageVariants,
+        private readonly \Nebrix\Performance\PerformanceTasks $performance,
     ) {
     }
 
@@ -133,7 +133,7 @@ class Scheduler
                 return sprintf('%d add-on(s) ended, %d unpaid add-on booking(s) cancelled', $result['ended'], $result['expired']);
             }],
             'carts.prune' => [1440, fn (): string => sprintf('%d abandoned cart(s) removed', $this->carts->prune())],
-            'media.variants' => [15, fn (): string => sprintf('%d image(s) prepared in responsive sizes', $this->imageVariants->run())],
+            ...$this->performance->tasks(),
             ...$this->finance->tasks(),
             'maintenance.cleanup' => [1440, $this->cleanup(...)],
         ];

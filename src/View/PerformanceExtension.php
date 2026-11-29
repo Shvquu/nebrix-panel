@@ -38,7 +38,19 @@ final class PerformanceExtension extends AbstractExtension
         return [
             new TwigFunction('picture', $this->picture(...), ['is_safe' => ['html']]),
             new TwigFunction('preload_fonts', $this->preloadFonts(...)),
+            new TwigFunction('rum', $this->rum(...)),
         ];
+    }
+
+    /**
+     * Attributes of the Web Vitals script for the page being rendered
+     * (null = not measured), see RealUserMonitoring.
+     *
+     * @return array{page: string, rate: int}|null
+     */
+    public function rum(): ?array
+    {
+        return $this->container->get(\Nebrix\Performance\RealUserMonitoring::class)->forPage($this->container->get(View::class)->currentRequest());
     }
 
     /**
