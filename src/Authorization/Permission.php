@@ -63,6 +63,7 @@ final class Permission
     public const NEWSLETTER_VIEW = 'newsletter.view';
     public const NEWSLETTER_MANAGE = 'newsletter.manage';
     public const NEWSLETTER_EXPORT = 'newsletter.export';
+    public const AI_USE = 'ai.use';
     public const ACCOUNTING_EXPORT = 'accounting.export';
     public const BANK_IMPORT = 'bank.import';
     public const GIFT_CARDS_MANAGE = 'gift_cards.manage';
@@ -139,6 +140,7 @@ final class Permission
                 self::NEWSLETTER_VIEW => 'View newsletter subscribers and campaigns',
                 self::NEWSLETTER_MANAGE => 'Write and send newsletter campaigns, delete subscribers',
                 self::NEWSLETTER_EXPORT => 'Export the newsletter subscriber list (CSV)',
+                self::AI_USE => 'Generate text drafts with AI (OpenAI)',
             ],
             'Finance' => [
                 self::ACCOUNTING_EXPORT => 'Export accounting data (DATEV, CSV) and sync invoices to lexoffice',

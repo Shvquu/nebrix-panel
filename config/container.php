@@ -140,6 +140,9 @@ return static function (Container $c, Config $config, string $basePath): void {
         $c->get(Nebrix\Integration\Proxmox\ProxmoxIpv4Addon::class),
     ]));
 
+    // AI texts for staff: text provider (OpenAI Responses API).
+    $c->set(Nebrix\Ai\TextProvider::class, static fn (Container $c): Nebrix\Ai\TextProvider => $c->get(Nebrix\Ai\OpenAiProvider::class));
+
     $extra = $basePath . '/config/services.php';
     if (is_file($extra)) {
         (require $extra)($c, $config, $basePath);
