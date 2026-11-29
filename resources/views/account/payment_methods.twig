@@ -1,7 +1,7 @@
 {% extends 'layouts/customer.twig' %}
 {% import 'macros/forms.twig' as f %}
 {% block title %}{{ 'Payment methods'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 <div class="page-header"><div><h1>{{ 'Payment methods'|t }}</h1><p class="muted">{{ 'Save a payment method to have renewal invoices paid automatically. Card details are stored by our payment provider Stripe, not by us.'|t }}</p></div></div>
 
 {% if app_query('cancelled') %}
@@ -44,7 +44,7 @@
                     </td>
                 </tr>
             {% else %}
-                <tr><td colspan="4" class="muted">{{ 'You have not saved a payment method yet.'|t }}</td></tr>
+                {{ nxe.row(4, {icon: 'card', title: 'You have not saved a payment method yet.'|t}) }}
             {% endfor %}
             </tbody>
         </table>

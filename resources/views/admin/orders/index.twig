@@ -1,7 +1,7 @@
 {% extends 'layouts/admin.twig' %}
 {% import 'macros/forms.twig' as f %}
 {% block title %}{{ 'Orders'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 <div class="page-header"><div><h1>{{ 'Orders'|t }}</h1></div></div>
 <div class="card">
     <div class="card-body"><form method="get" class="filters">
@@ -14,7 +14,7 @@
         <tbody>
         {% for o in result.items %}
             <tr><td><a href="/admin/orders/{{ o.id }}" class="mono">{{ o.number }}</a></td><td>{{ o.email }}</td><td>{{ o.created_at|dt }}</td><td>{{ o.item_count }}</td><td class="text-right">{{ o.total|money(o.currency) }}</td><td><span class="badge {{ o.status|status_class }}">{{ o.status|t }}</span></td></tr>
-        {% else %}<tr><td colspan="6" class="empty">{{ 'No orders.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(6, {icon: 'cart', title: 'No orders.'|t}) }}{% endfor %}
         </tbody>
     </table></div>
     {% include 'partials/pagination.twig' with {total: result.total, per_page: 25} %}

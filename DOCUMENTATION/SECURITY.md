@@ -194,6 +194,11 @@ Report vulnerabilities privately to the repository owner. Do not open public iss
 * No inline scripts/styles: charts are server-rendered SVG attributes or SVG
   paths built with DOM APIs; texts for JavaScript come from `data-*` attributes.
 
+### Interface frame
+* The Content-Security-Policy allows `'inline-speculation-rules'` in `script-src`: only inline speculation rules (JSON prefetch rules) – never inline JavaScript. Prefetching is limited to an allow-list of read-only paths (no downloads, exports, actions, sign-out or service pages that call integrations).
+* Command palette searches are authorization-scoped (customers: own objects and team-shared services/invoices; staff: only groups their permissions allow), rate-limited (60/min) and return plain text rendered with `textContent`.
+* Notifications are scoped to the user and area; marking as read is a POST with CSRF.
+
 ## Security review
 
 After implementation an independent review of the new code base was performed (read-only, all files). It reported no critical issues; one high, five medium and five low findings were verified and fixed with regression tests (see CHANGELOG.md, "Security"). Areas confirmed as correct included CSRF enforcement, parameterised SQL, output escaping/CSP, customer data scoping, redirect handling, webhook verification, payment binding, admin route permissions, upload handling and secret storage.

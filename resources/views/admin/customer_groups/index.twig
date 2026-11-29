@@ -1,7 +1,7 @@
 {% extends 'layouts/admin.twig' %}
 {% import 'macros/forms.twig' as f %}
 {% block title %}{{ 'Customer groups'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 <div class="page-header"><div><h1>{{ 'Customer groups'|t }}</h1><p class="muted">{{ 'Groups grant discounts, restrict ordering and can limit products to members.'|t }}</p></div></div>
 <div class="grid grid-2">
     <div class="card"><div class="table-wrap"><table class="table">
@@ -12,7 +12,7 @@
                 <td class="small">{{ g.can_order ? 'may order'|t : 'no ordering'|t }} · {{ g.can_manage_services ? 'self-service'|t : 'no self-service'|t }}</td>
                 <td class="actions"><a class="btn btn-sm btn-outline" href="/admin/customer-groups/{{ g.id }}">{{ 'Edit'|t }}</a>
                     <form method="post" action="/admin/customer-groups/{{ g.id }}/delete" class="inline" data-confirm="{{ 'Delete this group? Members keep their accounts.'|t }}">{{ csrf_field() }}<button class="btn btn-sm btn-outline" type="submit">{{ 'Delete'|t }}</button></form></td></tr>
-        {% else %}<tr><td colspan="5" class="empty">{{ 'No groups yet.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(5, {icon: 'grid', title: 'No groups yet.'|t}) }}{% endfor %}
         </tbody>
     </table></div></div>
     <form method="post" action="{{ editing ? '/admin/customer-groups/' ~ editing.id : '/admin/customer-groups' }}" novalidate>

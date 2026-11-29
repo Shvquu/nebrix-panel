@@ -1,0 +1,38 @@
+{#
+  Empty states. Usage:
+    {% import 'macros/empty.twig' as nxe %}
+    nxe.state({icon: 'cart', title: <translated title>, text: <translated text>, action: {label: <translated label>, href: '/store'}})
+    nxe.row(5, {icon: 'cart', title: <translated title>})   – a table row spanning 5 columns (compact)
+  Options: icon (name from macros/icons.twig), title, text, action {label, href}, secondary {label, href}, compact.
+  The illustration is inline SVG (colours from CSS classes, no inline styles).
+#}
+{% macro state(o) %}
+{% import 'macros/icons.twig' as i %}
+<div class="nx-empty{{ o.compact|default(false) ? ' is-compact' : '' }}">
+    <div class="nx-empty-art" aria-hidden="true">
+        <svg class="nx-empty-bg" viewBox="0 0 120 96" width="120" height="96" focusable="false">
+            <ellipse class="nx-empty-shadow" cx="60" cy="86" rx="34" ry="5"/>
+            <circle class="nx-empty-halo" cx="60" cy="44" r="40"/>
+            <circle class="nx-empty-ring" cx="60" cy="44" r="30"/>
+            <circle class="nx-empty-spark" cx="17" cy="22" r="3"/>
+            <circle class="nx-empty-spark" cx="104" cy="30" r="2.5"/>
+            <circle class="nx-empty-spark" cx="98" cy="70" r="2"/>
+            <path class="nx-empty-spark" d="M24 66l2 4 4 2-4 2-2 4-2-4-4-2 4-2z"/>
+        </svg>
+        <span class="nx-empty-icon">{{ i.icon(o.icon|default('box')) }}</span>
+    </div>
+    <p class="nx-empty-title">{{ o.title }}</p>
+    {% if o.text|default('') != '' %}<p class="nx-empty-text">{{ o.text }}</p>{% endif %}
+    {% if o.action|default(null) or o.secondary|default(null) %}
+    <div class="nx-empty-actions">
+        {% if o.action|default(null) %}<a class="btn btn-primary{{ o.compact|default(false) ? ' btn-sm' : '' }}" href="{{ o.action.href }}">{{ o.action.label }}</a>{% endif %}
+        {% if o.secondary|default(null) %}<a class="btn btn-outline{{ o.compact|default(false) ? ' btn-sm' : '' }}" href="{{ o.secondary.href }}">{{ o.secondary.label }}</a>{% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endmacro %}
+
+{% macro row(colspan, o) %}
+{% import _self as nxe %}
+<tr class="nx-empty-row"><td colspan="{{ colspan }}">{{ nxe.state(o|merge({compact: true})) }}</td></tr>
+{% endmacro %}

@@ -1,0 +1,24 @@
+{#
+  Bottom navigation of the customer area on small screens (≤ 768 px). "Menu" opens the
+  side menu as a sheet (public/assets/js/shell/mobile.js); without JavaScript it is an
+  anchor to the menu, which CSS shows with :target.
+#}
+{% import 'macros/icons.twig' as i %}
+{% set support_href = setting('system.tickets_enabled') ? '/tickets' : (setting('support.help_center_enabled') ? '/help' : '/status') %}
+{% set items = [
+    {href: '/dashboard', label: 'Dashboard', icon: 'dashboard', active: active('/dashboard')},
+    {href: '/services', label: 'Services', icon: 'services', active: active('/services')},
+    {href: '/invoices', label: 'Invoices', icon: 'invoice', active: active('/invoices')},
+    {href: support_href, label: 'Support', icon: 'support', active: active('/tickets') ?: active('/help')}
+] %}
+<nav class="nx-bottom-nav" aria-label="{{ 'Quick navigation'|t }}" data-bottom-nav>
+    {% for item in items %}
+    <a href="{{ item.href }}" class="nx-bottom-link{{ item.active ? ' is-active' : '' }}"{% if item.active %} aria-current="page"{% endif %}>
+        {{ i.icon(item.icon) }}<span>{{ item.label|t }}</span>
+    </a>
+    {% endfor %}
+    <a href="#portal-sidebar" class="nx-bottom-link" data-sheet-toggle aria-controls="portal-sidebar">
+        {{ i.icon('menu') }}<span>{{ 'Menu'|t }}</span>
+    </a>
+</nav>
+<div class="nx-sheet-backdrop" data-sheet-backdrop hidden></div>

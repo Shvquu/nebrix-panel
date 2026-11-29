@@ -77,15 +77,21 @@ return static function (Container $c, Config $config, string $basePath): void {
 
     $c->set(Translator::class, static fn (): Translator => new Translator($config->string('paths.lang')));
 
-    $c->set(View::class, static fn (Container $c): View => new View(
-        $config->string('paths.views'),
-        $config->bool('app.debug') ? null : $config->string('paths.cache') . '/twig',
-        $config->bool('app.debug'),
-        $c->get(SettingsRepository::class),
-        $c->get(Nebrix\Authorization\Gate::class),
-        $c->get(Translator::class),
-        $config->string('paths.public') . '/assets',
-    ));
+    $c->set(View::class, static function (Container $c) use ($config): View {
+        $view = new View(
+            $config->string('paths.views'),
+            $config->bool('app.debug') ? null : $config->string('paths.cache') . '/twig',
+            $config->bool('app.debug'),
+            $c->get(SettingsRepository::class),
+            $c->get(Nebrix\Authorization\Gate::class),
+            $c->get(Translator::class),
+            $config->string('paths.public') . '/assets',
+        );
+        // Interface frame: unread notifications of the bell (resolved on first use).
+        $view->setUnreadCounter(static fn (int $userId, string $audience): int => $c->get(Nebrix\Shell\InAppNotifications::class)->unreadBadge($userId, $audience));
+
+        return $view;
+    });
 
     $c->set(Migrator::class, static fn (Container $c): Migrator => new Migrator(
         $c->get(Connection::class),

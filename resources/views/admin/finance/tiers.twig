@@ -1,7 +1,7 @@
 {% extends 'layouts/admin.twig' %}
 {% import 'macros/forms.twig' as f %}
 {% block title %}{{ 'Reseller tiers'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 {% set metrics = {revenue_12m: 'Paid net revenue of the last 12 months', active_services: 'Number of active services'} %}
 <div class="page-header"><div><h1>{{ 'Reseller tiers'|t }}</h1><p class="muted">{{ 'Rules move customers into customer groups (and their discounts). Evaluated daily: upgrades at once, at most one downgrade per :days days. Customers in other groups assigned by hand are not changed.'|t({days: period}) }}</p></div>
     <div>
@@ -39,7 +39,7 @@
                     <button class="btn btn-outline" type="submit">{{ 'Save'|t }}</button>
                 </form></details>
             </td></tr>
-        {% else %}<tr><td colspan="7" class="empty">{{ 'No tier rules yet.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(7, {icon: 'trend', title: 'No tier rules yet.'|t}) }}{% endfor %}
         </tbody>
     </table></div>
 </div>
@@ -71,7 +71,7 @@
             <tr><td>{% if can('customers.view') %}<a href="/admin/customers/{{ c.user_id }}">{{ c.company ?: (c.first_name ~ ' ' ~ c.last_name) }}</a>{% else %}{{ c.company ?: (c.first_name ~ ' ' ~ c.last_name) }}{% endif %}<div class="small muted">{{ c.email }}</div></td>
                 <td>{{ c.rule_name ?: '–' }}</td><td>{{ c.group_name ?: '–' }}</td><td class="text-right">{{ c.revenue_12m|money(currency) }}</td><td class="text-right">{{ c.active_services }}</td>
                 <td>{{ c.changed_at ? c.changed_at|dt : '–' }}</td><td>{{ c.last_downgrade_at ? c.last_downgrade_at|dt : '–' }}</td></tr>
-        {% else %}<tr><td colspan="7" class="empty">{{ 'No customer has been placed in a tier yet.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(7, {icon: 'trend', title: 'No customer has been placed in a tier yet.'|t}) }}{% endfor %}
         </tbody>
     </table></div>
 </div>

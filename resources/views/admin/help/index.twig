@@ -1,6 +1,6 @@
 {% extends 'layouts/admin.twig' %}
 {% block title %}{{ 'Help center'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 <div class="page-header"><div><h1>{{ 'Help center'|t }}</h1><p class="muted">{{ 'Articles answer frequent questions before customers open a ticket. Only published articles in published categories are public.'|t }} <a href="/help" target="_blank" rel="noopener">/help</a></p></div>
     <div><a class="btn btn-outline" href="/admin/help/categories/create">{{ 'New category'|t }}</a> {% if categories is not empty %}<a class="btn btn-primary" href="/admin/help/articles/create{{ filter_category ? '?category=' ~ filter_category : '' }}">{{ 'New article'|t }}</a>{% endif %}</div></div>
 
@@ -18,7 +18,7 @@
                 <td>{% if c.is_published %}<span class="badge badge-success">{{ 'published'|t }}</span>{% else %}<span class="badge badge-neutral">{{ 'hidden'|t }}</span>{% endif %}</td>
                 <td class="actions"><a class="btn btn-sm btn-outline" href="/admin/help/categories/{{ c.id }}">{{ 'Edit'|t }}</a></td>
             </tr>
-        {% else %}<tr><td colspan="6" class="empty">{{ 'No categories yet. Create a category first, then add articles to it.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(6, {icon: 'info', title: 'No categories yet. Create a category first, then add articles to it.'|t}) }}{% endfor %}
         </tbody>
     </table></div>
 </div>
@@ -45,7 +45,7 @@
                 <td class="nowrap">{{ a.updated_at|dt }}</td>
                 <td class="actions"><a class="btn btn-sm btn-outline" href="/admin/help/articles/{{ a.id }}">{{ 'Edit'|t }}</a></td>
             </tr>
-        {% else %}<tr><td colspan="6" class="empty">{{ 'No articles.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(6, {icon: 'info', title: 'No articles.'|t}) }}{% endfor %}
         </tbody>
     </table></div>
 </div>

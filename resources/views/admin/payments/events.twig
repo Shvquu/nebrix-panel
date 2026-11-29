@@ -1,7 +1,7 @@
 {% extends 'layouts/admin.twig' %}
 {% import 'macros/forms.twig' as f %}
 {% block title %}{{ 'Payment events'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 <div class="page-header"><div><h1>{{ 'Payment events'|t }}</h1><p class="muted">{{ 'Verified provider webhooks and the immutable payment history.'|t }}</p></div></div>
 <div class="card">
     <div class="card-header"><h2>{{ 'Webhooks'|t }}</h2>
@@ -15,7 +15,7 @@
         <tbody>
         {% for w in webhooks.items %}
             <tr><td class="nowrap">{{ w.received_at|dt }}</td><td>{{ w.gateway }}</td><td><code>{{ w.event_type }}</code></td><td class="mono small">{{ w.event_id }}</td><td><span class="badge {{ w.status|status_class }}">{{ w.status }}</span></td><td class="small">{{ w.error }}</td></tr>
-        {% else %}<tr><td colspan="6" class="empty">{{ 'No webhooks received yet.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(6, {icon: 'bell', title: 'No webhooks received yet.'|t}) }}{% endfor %}
         </tbody>
     </table></div>
     {% include 'partials/pagination.twig' with {total: webhooks.total, per_page: 50} %}
@@ -27,7 +27,7 @@
         <tbody>
         {% for e in events %}
             <tr><td class="nowrap">{{ e.created_at|dt }}</td><td>{{ e.gateway }}</td><td><code>{{ e.event_type }}</code></td><td class="mono small">{{ e.reference }}</td><td>{% if e.invoice_id %}<a href="/admin/invoices/{{ e.invoice_id }}">#{{ e.invoice_id }}</a>{% endif %}</td><td>{{ e.email }}</td><td class="text-right">{% if e.amount is not null %}{{ e.amount|money(e.currency) }}{% endif %}</td></tr>
-        {% else %}<tr><td colspan="7" class="empty">{{ 'No payment events yet.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(7, {icon: 'bell', title: 'No payment events yet.'|t}) }}{% endfor %}
         </tbody>
     </table></div>
 </div>

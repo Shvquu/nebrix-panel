@@ -1,6 +1,6 @@
 {% extends 'layouts/admin.twig' %}
 {% block title %}{{ 'Add-ons to set up'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 <div class="page-header"><div><h1>{{ 'Add-ons to set up'|t }}</h1><p class="muted">{{ 'Paid add-ons without an automatic provisioner (or whose automatic set-up failed) and ended add-ons to remove by hand.'|t }}</p></div></div>
 <div class="card">
     <div class="table-wrap"><table class="table">
@@ -34,7 +34,7 @@
                     {% endif %}
                 </td>
             </tr>
-        {% else %}<tr><td colspan="5" class="empty">{{ 'Nothing to do.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(5, {icon: 'check', title: 'Nothing to do.'|t}) }}{% endfor %}
         </tbody>
     </table></div>
 </div>

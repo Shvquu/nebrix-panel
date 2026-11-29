@@ -1,7 +1,7 @@
 {% extends 'layouts/admin.twig' %}
 {% import 'macros/forms.twig' as f %}
 {% block title %}{{ 'Transactions'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 <div class="page-header"><div><h1>{{ 'Transactions'|t }}</h1></div></div>
 <div class="card">
     <div class="card-body">
@@ -29,7 +29,7 @@
                         <input type="text" name="reason" placeholder="{{ 'Reason'|t }}" aria-label="{{ 'Reason'|t }}" size="12">
                         <button class="btn btn-sm btn-outline" type="submit">{{ 'Refund'|t }}</button>
                     </form>{% endif %}</td></tr>
-        {% else %}<tr><td colspan="9" class="empty">{{ 'No transactions.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(9, {icon: 'transactions', title: 'No transactions.'|t}) }}{% endfor %}
         </tbody>
     </table></div>
     {% include 'partials/pagination.twig' with {total: total, per_page: 50} %}

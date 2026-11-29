@@ -1,7 +1,7 @@
 {% extends 'layouts/admin.twig' %}
 {% import 'macros/forms.twig' as f %}
 {% block title %}{{ 'Newsletter subscribers'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 {% set states = {pending: 'Waiting for confirmation', confirmed: 'Confirmed', unsubscribed: 'Unsubscribed'} %}
 <div class="page-header">
     <div><h1>{{ 'Newsletter subscribers'|t }}</h1><p class="muted"><a href="/admin/newsletter">&larr; {{ 'Newsletter'|t }}</a> · {{ 'Proof of consent: time and shortened IP address of the sign-up and of the confirmation.'|t }}</p></div>
@@ -26,7 +26,7 @@
                 <td class="small nowrap">{{ s.unsubscribed_at|dt }}</td>
                 <td class="actions">{% if can('newsletter.manage') %}<form method="post" action="/admin/newsletter/subscribers/{{ s.id }}/delete" data-confirm="{{ 'Delete this address and its proof of consent permanently?'|t }}">{{ csrf_field() }}<button class="btn btn-sm btn-outline text-danger" type="submit">{{ 'Delete'|t }}</button></form>{% endif %}</td>
             </tr>
-        {% else %}<tr><td colspan="7" class="empty">{{ 'No subscribers found.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(7, {icon: 'users', title: 'No subscribers found.'|t}) }}{% endfor %}
         </tbody>
     </table></div>
 </div>

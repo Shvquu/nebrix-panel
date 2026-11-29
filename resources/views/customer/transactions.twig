@@ -1,0 +1,23 @@
+{% extends 'layouts/customer.twig' %}
+{% block title %}{{ 'Transactions'|t }}{% endblock %}
+{% block content %}
+{% import 'macros/empty.twig' as nxe %}
+<div class="page-header"><div><h1>{{ 'Transactions'|t }}</h1><p class="muted">{{ 'Payments and refunds of your account.'|t }}</p></div></div>
+<div class="card"><div class="table-wrap"><table class="table">
+    <thead><tr><th>{{ 'Date'|t }}</th><th>{{ 'Payment method'|t }}</th><th>{{ 'Invoice'|t }}</th><th>{{ 'Status'|t }}</th><th class="text-right">{{ 'Amount'|t }}</th></tr></thead>
+    <tbody>
+    {% for t in transactions %}
+        <tr>
+            <td>{{ t.created_at|dt }}</td>
+            <td>{{ t.gateway|humanize|t }}{% if t.type == 'refund' %} <span class="badge badge-info">{{ 'refund'|t }}</span>{% endif %}</td>
+            <td>{% if t.invoice_number %}<a class="mono" href="/invoices/{{ t.invoice_id }}">{{ t.invoice_number }}</a>{% else %}–{% endif %}</td>
+            <td><span class="badge {{ t.status|status_class }}">{{ t.status|t }}</span></td>
+            <td class="text-right">{{ t.type == 'refund' ? '−' : '' }}{{ t.amount|money(t.currency) }}</td>
+        </tr>
+    {% else %}
+        {{ nxe.row(5, {icon: 'transactions', title: 'No transactions yet.'|t, text: 'Payments and refunds appear here as soon as you pay an invoice.'|t, action: {label: 'Show invoices'|t, href: '/invoices'}}) }}
+    {% endfor %}
+    </tbody>
+</table></div></div>
+{% include 'partials/pagination.twig' %}
+{% endblock %}

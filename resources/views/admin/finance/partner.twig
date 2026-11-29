@@ -1,7 +1,7 @@
 {% extends 'layouts/admin.twig' %}
 {% import 'macros/forms.twig' as f %}
 {% block title %}{{ 'Partner'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 {% set statuses = {pending: 'In the holding period', payable: 'Payable', requested: 'Payout requested', paid: 'Paid out', reversed: 'Reversed'} %}
 {% set payout_statuses = {requested: 'Requested', approved: 'Approved', paid: 'Paid out', rejected: 'Rejected'} %}
 <div class="page-header"><div><h1>{{ customer.displayName }}</h1><p class="muted"><a href="/admin/partners">&larr; {{ 'Partners'|t }}</a>{% if can('customers.view') %} · <a href="/admin/customers/{{ customer.id }}">{{ customer.email }}</a>{% endif %}</p></div></div>
@@ -37,7 +37,7 @@
             <tbody>
             {% for p in payouts %}
                 <tr><td>{{ p.requested_at|d }}</td><td class="mono">{{ p.reference }}</td><td class="text-right">{{ p.amount|money(p.currency) }}</td><td>{{ payout_statuses[p.status]|default(p.status)|t }}</td></tr>
-            {% else %}<tr><td colspan="4" class="empty">{{ 'No payouts yet.'|t }}</td></tr>{% endfor %}
+            {% else %}{{ nxe.row(4, {icon: 'coins', title: 'No payouts yet.'|t}) }}{% endfor %}
             </tbody>
         </table></div>
     </div>
@@ -51,7 +51,7 @@
         {% for c in commissions %}
             <tr><td>{{ c.created_at|d }}</td><td>{% if c.invoice_id is defined %}<a href="/admin/invoices/{{ c.invoice_id }}">#{{ c.invoice_id }}</a>{% else %}–{% endif %}</td><td class="text-right">{{ c.kind == 'accrual' ? c.basis|money(c.currency) : '–' }}</td><td class="text-right">{{ c.amount|money(c.currency) }}</td>
                 <td>{{ statuses[c.status]|default(c.status)|t }}{% if c.note %}<div class="small muted">{{ c.note|t }}</div>{% endif %}</td></tr>
-        {% else %}<tr><td colspan="5" class="empty">{{ 'No commissions yet.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(5, {icon: 'coins', title: 'No commissions yet.'|t}) }}{% endfor %}
         </tbody>
     </table></div>
 </div>

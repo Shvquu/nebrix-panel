@@ -1,7 +1,7 @@
 {% extends 'layouts/customer.twig' %}
 {% import 'macros/forms.twig' as f %}
 {% block title %}{{ 'SSH keys'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 <div class="page-header"><div><h1>{{ 'SSH keys'|t }}</h1><p class="muted">{{ 'Public keys you can install on new and reinstalled servers. Only the public part of a key is stored.'|t }}</p></div></div>
 
 <div class="card">
@@ -25,7 +25,7 @@
                     </td>
                 </tr>
             {% else %}
-                <tr><td colspan="6" class="muted">{{ 'You have not added any SSH keys yet.'|t }}</td></tr>
+                {{ nxe.row(6, {icon: 'key', title: 'You have not added any SSH keys yet.'|t, text: 'Add a public key below; new servers can be set up with it.'|t}) }}
             {% endfor %}
             </tbody>
         </table>

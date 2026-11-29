@@ -1,6 +1,6 @@
 {% extends 'layouts/admin.twig' %}
 {% block title %}{{ 'Coupons'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 <div class="page-header"><div><h1>{{ 'Coupons'|t }}</h1><p class="muted">{{ 'Codes customers enter when ordering. A use counts when the order is placed and is released if the unpaid order is cancelled.'|t }}</p></div>{% if can('products.manage') %}<a class="btn btn-primary" href="/admin/coupons/create">{{ 'New coupon'|t }}</a>{% endif %}</div>
 <div class="card">
     <div class="table-wrap"><table class="table">
@@ -16,7 +16,7 @@
                 <td>{% if not c.is_active %}<span class="badge badge-neutral">{{ 'inactive'|t }}</span>{% elseif c.valid_until and c.valid_until < 'now'|date('Y-m-d H:i:s') %}<span class="badge badge-warning">{{ 'expired'|t }}</span>{% else %}<span class="badge badge-success">{{ 'active'|t }}</span>{% endif %}</td>
                 <td class="actions"><a class="btn btn-sm btn-outline" href="/admin/coupons/{{ c.id }}">{{ can('products.manage') ? 'Edit'|t : 'View'|t }}</a></td>
             </tr>
-        {% else %}<tr><td colspan="7" class="empty">{{ 'No coupons yet.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(7, {icon: 'tag', title: 'No coupons yet.'|t, action: can('products.manage') ? {label: 'New coupon'|t, href: '/admin/coupons/create'} : null}) }}{% endfor %}
         </tbody>
     </table></div>
 </div>

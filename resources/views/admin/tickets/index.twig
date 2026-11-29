@@ -1,6 +1,6 @@
 {% extends 'layouts/admin.twig' %}
 {% block title %}{{ 'Support tickets'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 <div class="page-header"><div><h1>{{ 'Support tickets'|t }}</h1>{% if ratings.count > 0 %}<p class="muted">{{ 'Customer satisfaction'|t }}: <strong>{{ ratings.average }} / 5</strong> ({{ ':n ratings'|t({n: ratings.count}) }}){% if ratings.count_30 > 0 %} · {{ 'last 30 days'|t }}: <strong>{{ ratings.average_30 }} / 5</strong> ({{ ':n ratings'|t({n: ratings.count_30}) }}){% endif %}</p>{% endif %}</div>{% if can('canned_responses.manage') %}<a class="btn btn-outline" href="/admin/canned-responses">{{ 'Canned responses'|t }}</a>{% endif %}</div>
 <div class="tabs">
     {% for s, label in {active: 'Needs attention', open: 'Open', customer_reply: 'Customer reply', answered: 'Answered', closed: 'Closed', '': 'All'} %}
@@ -13,7 +13,7 @@
     <tbody>
     {% for t in result.items %}
         <tr><td class="mono">{{ t.id }}</td><td><a href="/admin/tickets/{{ t.id }}">{{ t.subject }}</a></td><td>{{ t.email }}</td><td><span class="badge {{ t.priority == 'high' ? 'badge-danger' : 'badge-neutral' }}">{{ t.priority|t }}</span></td><td><span class="badge {{ t.status|status_class }}">{{ t.status|humanize|t }}</span></td><td class="small">{{ t.assignee_email|default('–') }}</td><td>{{ t.rating ? t.rating ~ ' / 5' : '–' }}</td><td class="nowrap">{{ t.updated_at|dt }}</td></tr>
-    {% else %}<tr><td colspan="8" class="empty">{{ 'No tickets.'|t }}</td></tr>{% endfor %}
+    {% else %}{{ nxe.row(8, {icon: 'support', title: 'No tickets.'|t}) }}{% endfor %}
     </tbody>
 </table></div>
 {% include 'partials/pagination.twig' with {total: result.total, per_page: 25} %}

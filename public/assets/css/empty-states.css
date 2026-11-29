@@ -1,0 +1,31 @@
+/*
+ * Nebrix – empty states (macros/empty.twig). Loaded by layouts/base.twig and by
+ * pages of the website layout that use the macro. Colours come from the theme
+ * tokens; the illustration is inline SVG coloured through these classes.
+ */
+.nx-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .35rem; padding: 2.5rem 1.5rem; color: var(--text-muted, #5f6b85); }
+.nx-empty.is-compact { padding: 1.6rem 1rem; }
+.nx-empty-art { position: relative; width: 120px; height: 96px; margin-bottom: .4rem; }
+.nx-empty.is-compact .nx-empty-art { width: 90px; height: 72px; }
+.nx-empty-bg { display: block; width: 100%; height: 100%; }
+.nx-empty-halo { fill: color-mix(in srgb, var(--brand-primary, #6d28d9) 9%, transparent); }
+.nx-empty-ring { fill: var(--surface, #fff); stroke: color-mix(in srgb, var(--brand-primary, #6d28d9) 28%, transparent); stroke-width: 1.5; stroke-dasharray: 4 5; }
+.nx-empty-spark { fill: color-mix(in srgb, var(--brand-accent, #22d3ee) 70%, transparent); }
+.nx-empty-shadow { fill: color-mix(in srgb, var(--text, #172033) 8%, transparent); }
+.nx-empty-icon { position: absolute; left: 50%; top: 45.8%; transform: translate(-50%, -50%); width: 40px; height: 40px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, var(--brand-primary, #6d28d9), var(--brand-accent, #22d3ee)); color: #fff; box-shadow: 0 8px 20px color-mix(in srgb, var(--brand-primary, #6d28d9) 35%, transparent); }
+.nx-empty.is-compact .nx-empty-icon { width: 32px; height: 32px; border-radius: 10px; }
+.nx-empty-icon .icon { width: 20px; height: 20px; }
+.nx-empty.is-compact .nx-empty-icon .icon { width: 16px; height: 16px; }
+.nx-empty-title { margin: 0; color: var(--text, #172033); font-weight: 700; font-size: 1.02rem; }
+.nx-empty.is-compact .nx-empty-title { font-size: .95rem; }
+.nx-empty-text { margin: 0; max-width: 46ch; font-size: .9rem; }
+.nx-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin-top: .6rem; }
+.table tbody tr.nx-empty-row:hover, .portal .table tbody tr.nx-empty-row:hover, .table tr.nx-empty-row td { background: transparent; }
+.table tr.nx-empty-row td { padding: 0; white-space: normal; }
+
+/* Public website (help center search): website tokens instead of the panel's. */
+.site-body .nx-empty { color: var(--s-muted, #a1a1aa); }
+.site-body .nx-empty-title { color: var(--s-text, #f4f4f5); }
+.site-body .nx-empty-ring { fill: var(--s-surface, #19191e); }
+.site-body .nx-empty-shadow { fill: rgba(255, 255, 255, .06); }

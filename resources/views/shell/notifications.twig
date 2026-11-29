@@ -1,0 +1,50 @@
+{#
+  Notification center (list page) of the customer area and the administration.
+  Opening an entry is a POST (marks it as read, then leads to its page).
+#}
+{% extends layout %}
+{% import 'macros/icons.twig' as i %}
+
+{% block title %}{{ 'Notifications'|t }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>{{ 'Notifications'|t }}</h1>
+        <p class="muted">{{ 'Notifications are kept for :days days.'|t({days: setting('shell.notification_days')}) }}{% if audience == 'customer' %} {{ 'They appear here even if you switched the e-mail off.'|t }}{% endif %}</p>
+    </div>
+    <div class="header-actions">
+        {% if unread > 0 %}
+        <form method="post" action="{{ base }}/read-all">{{ csrf_field() }}<button class="btn btn-outline" type="submit">{{ 'Mark all as read'|t }}</button></form>
+        {% endif %}
+        {% if audience == 'customer' %}<a class="btn btn-outline" href="/account/notifications">{{ 'E-mail settings'|t }}</a>{% endif %}
+    </div>
+</div>
+
+<div class="card">
+    {% if items|length == 0 %}
+        {% import 'macros/empty.twig' as nxe %}
+        {{ nxe.state({icon: 'bell', title: 'No notifications yet.'|t, text: audience == 'staff' ? 'New tickets, orders held for review and add-ons to set up appear here.'|t : 'We let you know here when something happens with your invoices, services or tickets.'|t}) }}
+    {% else %}
+    <ul class="nx-notices">
+        {% for n in items %}
+        <li class="nx-notice{{ n.read ? '' : ' is-unread' }}">
+            <span class="nx-notice-icon">{{ i.icon(n.icon) }}</span>
+            <div class="nx-notice-body">
+                {% if n.href %}
+                <form method="post" action="{{ base }}/{{ n.id }}/open">{{ csrf_field() }}<button type="submit" class="nx-notice-title">{{ n.title }}</button></form>
+                {% else %}
+                <span class="nx-notice-title">{{ n.title }}</span>
+                {% endif %}
+                <span class="nx-notice-meta"><time datetime="{{ n.created_at }}">{{ n.ago }}</time>{% if not n.read %} <span class="badge badge-info">{{ 'New'|t }}</span>{% endif %}</span>
+            </div>
+            {% if not n.read %}
+            <form method="post" action="{{ base }}/{{ n.id }}/read" class="nx-notice-action">{{ csrf_field() }}<button class="btn btn-sm btn-outline" type="submit">{{ 'Mark as read'|t }}</button></form>
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+</div>
+{% include 'partials/pagination.twig' %}
+{% endblock %}

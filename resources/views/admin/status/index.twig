@@ -1,6 +1,6 @@
 {% extends 'layouts/admin.twig' %}
 {% block title %}{{ 'Status page'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 {% set component_labels = {operational: 'Operational', maintenance: 'Maintenance', degraded: 'Degraded performance', partial_outage: 'Partial outage', major_outage: 'Major outage'} %}
 {% set component_classes = {operational: 'badge-success', maintenance: 'badge-info', degraded: 'badge-warning', partial_outage: 'badge-warning', major_outage: 'badge-danger'} %}
 <div class="page-header">
@@ -25,7 +25,7 @@
                 <td class="small">{{ i.components|map(c => c.name)|join(', ') ?: '–' }}</td>
                 <td class="actions"><a class="btn btn-sm btn-outline" href="/admin/status/incidents/{{ i.id }}">{{ 'Open'|t }}</a></td>
             </tr>
-        {% else %}<tr><td colspan="6" class="empty">{{ 'No incidents or maintenance yet.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(6, {icon: 'pulse', title: 'No incidents or maintenance yet.'|t}) }}{% endfor %}
         </tbody>
     </table></div>
 </div>
@@ -43,7 +43,7 @@
                 <td class="small">{{ c.integration_name ?? '–' }}</td>
                 <td class="actions"><a class="btn btn-sm btn-outline" href="/admin/status/components/{{ c.id }}">{{ 'Edit'|t }}</a></td>
             </tr>
-        {% else %}<tr><td colspan="5" class="empty">{{ 'No components yet. Add the parts of your offer customers care about, e.g. "Cloud servers Falkenstein", "Webhosting", "Customer area".'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(5, {icon: 'pulse', title: 'No components yet. Add the parts of your offer customers care about, e.g. "Cloud servers Falkenstein", "Webhosting", "Customer area".'|t}) }}{% endfor %}
         </tbody>
     </table></div>
 </div>

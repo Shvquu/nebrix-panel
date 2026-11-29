@@ -1,0 +1,26 @@
+{#
+  Notification bell of the top bars. Parameters: base (/notifications or /admin/notifications),
+  audience (customer or staff). Without JavaScript the bell is a link to the list page;
+  public/assets/js/shell/notifications.js turns it into a dropdown.
+#}
+{% import 'macros/icons.twig' as i %}
+{% set unread = notifications_unread(audience) %}
+<div class="nx-bell" data-bell data-base="{{ base }}" data-csrf="{{ csrf_token() }}"
+     data-texts="{{ {empty: 'No notifications yet.'|t, failed: 'The notifications could not be loaded.'|t, label: 'Notifications'|t, unread: ':n unread'|t}|json_encode }}">
+    <a class="p-icon-btn nx-bell-btn" href="{{ base }}" data-bell-toggle aria-controls="nx-bell-panel" title="{{ 'Notifications'|t }}">
+        {{ i.icon('bell') }}
+        <span class="sr-only" data-bell-label>{{ 'Notifications'|t }}{% if unread > 0 %} ({{ ':n unread'|t({n: unread}) }}){% endif %}</span>
+        <span class="nx-bell-badge" data-bell-badge aria-hidden="true"{% if unread == 0 %} hidden{% endif %}>{{ unread > 99 ? '99+' : unread }}</span>
+    </a>
+    <div class="nx-bell-panel" id="nx-bell-panel" role="region" aria-labelledby="nx-bell-title" data-bell-panel hidden>
+        <div class="nx-bell-head">
+            <h2 id="nx-bell-title">{{ 'Notifications'|t }}</h2>
+            <button type="button" class="btn-link small" data-bell-read-all>{{ 'Mark all as read'|t }}</button>
+        </div>
+        <div class="nx-bell-list" data-bell-list aria-busy="true"></div>
+        <a class="nx-bell-foot" href="{{ base }}">{{ 'Show all notifications'|t }}</a>
+    </div>
+    {% for name in ['bell', 'invoice', 'wallet', 'services', 'alert', 'support', 'clock', 'pulse', 'cart', 'users', 'shield', 'plug'] %}
+    <template data-bell-icon="{{ name }}">{{ i.icon(name) }}</template>
+    {% endfor %}
+</div>

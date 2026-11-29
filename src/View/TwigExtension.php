@@ -209,7 +209,9 @@ final class TwigExtension extends AbstractExtension
     private function statusClass(?string $status): string
     {
         return match ($status) {
-            'active', 'paid', 'completed', 'healthy', 'processed', 'answered', 'success', 'running' => 'badge-success',
+            // badge-live: dot that pulses (shell.css; static with reduced motion)
+            'active', 'running', 'online' => 'badge-success badge-live',
+            'paid', 'completed', 'healthy', 'processed', 'answered', 'success' => 'badge-success',
             'pending', 'unpaid', 'provisioning', 'open', 'customer_reply', 'received', 'degraded', 'reserved' => 'badge-warning',
             'suspended', 'failed', 'down', 'cancelled', 'refunded', 'terminated', 'closed', 'error', 'stopped' => 'badge-danger',
             default => 'badge-neutral',
