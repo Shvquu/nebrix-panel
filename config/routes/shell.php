@@ -4,16 +4,19 @@ declare(strict_types=1);
 
 use Nebrix\Controller\Shell\NotificationController;
 use Nebrix\Controller\Shell\SearchController;
+use Nebrix\Controller\Shell\TransactionController;
 use Nebrix\Http\Router;
 
 /*
  * Interface frame of the customer and admin areas: command palette search,
- * notification center (bell).
+ * notification center (bell), the customer's transaction list of the menu.
  */
 return static function (Router $r): void {
     // Customer area
     $r->group(['middleware' => ['auth', 'verified']], static function (Router $r): void {
         $r->get('/search', [SearchController::class, 'customer']);
+        // Payments and refunds of the account (menu entry "Transactions").
+        $r->get('/transactions', [TransactionController::class, 'index']);
 
         $r->get('/notifications', [NotificationController::class, 'customerIndex']);
         $r->get('/notifications/feed', [NotificationController::class, 'customerFeed']);

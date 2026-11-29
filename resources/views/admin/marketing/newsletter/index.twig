@@ -1,6 +1,6 @@
 {% extends 'layouts/admin.twig' %}
 {% block title %}{{ 'Newsletter'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 {% set states = {draft: 'draft', sending: 'sending', sent: 'sent', cancelled: 'cancelled'} %}
 <div class="page-header">
     <div><h1>{{ 'Newsletter'|t }}</h1><p class="muted">{{ 'Campaigns go to confirmed subscribers only (double opt-in). Every newsletter contains an unsubscribe link and one-click unsubscribe headers.'|t }}</p></div>
@@ -31,7 +31,7 @@
                 <td class="text-right">{{ c.mails ? c.mails.failed : '–' }}</td>
                 <td class="nowrap small">{{ c.started_at|dt }}</td>
             </tr>
-        {% else %}<tr><td colspan="7" class="empty">{{ 'No campaigns yet.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(7, {icon: 'mail', title: 'No campaigns yet.'|t}) }}{% endfor %}
         </tbody>
     </table></div>
 </div>

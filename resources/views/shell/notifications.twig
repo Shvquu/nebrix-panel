@@ -23,7 +23,8 @@
 
 <div class="card">
     {% if items|length == 0 %}
-        <p class="empty">{{ 'No notifications yet.'|t }}</p>
+        {% import 'macros/empty.twig' as nxe %}
+        {{ nxe.state({icon: 'bell', title: 'No notifications yet.'|t, text: audience == 'staff' ? 'New tickets, orders held for review and add-ons to set up appear here.'|t : 'We let you know here when something happens with your invoices, services or tickets.'|t}) }}
     {% else %}
     <ul class="nx-notices">
         {% for n in items %}

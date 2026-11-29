@@ -1,6 +1,6 @@
 {% extends 'layouts/admin.twig' %}
 {% block title %}{{ 'Order review'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 <div class="page-header"><div><h1>{{ 'Order review'|t }}</h1><p class="muted">{{ 'Paid orders held by the fraud check. Approved orders are set up immediately; rejected orders are not set up.'|t }}</p></div></div>
 <div class="card"><div class="table-wrap"><table class="table">
     <thead><tr><th>{{ 'Order'|t }}</th><th>{{ 'Customer'|t }}</th><th class="text-right">{{ 'Total'|t }}</th><th>{{ 'Score'|t }}</th><th>{{ 'Reasons'|t }}</th><th>{{ 'Status'|t }}</th><th></th></tr></thead>
@@ -21,7 +21,7 @@
             </td>
         </tr>
     {% else %}
-        <tr><td colspan="7" class="empty">{{ 'No orders are waiting for review.'|t }}</td></tr>
+        {{ nxe.row(7, {icon: 'shield', title: 'No orders are waiting for review.'|t}) }}
     {% endfor %}
     </tbody>
 </table></div></div>
@@ -47,7 +47,7 @@
             </td>
         </tr>
     {% else %}
-        <tr><td colspan="7" class="empty">{{ 'No gift card purchases are waiting for review.'|t }}</td></tr>
+        {{ nxe.row(7, {icon: 'shield', title: 'No gift card purchases are waiting for review.'|t}) }}
     {% endfor %}
     </tbody>
 </table></div></div>

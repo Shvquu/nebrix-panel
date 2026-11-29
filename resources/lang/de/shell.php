@@ -95,4 +95,15 @@ return [
 
     // Bottom navigation (small screens)
     'Quick navigation' => 'Schnellnavigation',
+
+    // Empty states, transactions
+    'Payments and refunds of your account.' => 'Zahlungen und Erstattungen Ihres Kontos.',
+    'Payments and refunds appear here as soon as you pay an invoice.' => 'Zahlungen und Erstattungen erscheinen hier, sobald Sie eine Rechnung bezahlen.',
+    'Show invoices' => 'Rechnungen anzeigen',
+    'Our support team is happy to help with questions about your services and invoices.' => 'Unser Support-Team hilft Ihnen gern bei Fragen zu Ihren Diensten und Rechnungen.',
+    'Your orders appear here after you have ordered a service.' => 'Ihre Bestellungen erscheinen hier, sobald Sie einen Dienst bestellt haben.',
+    'Invite colleagues below and choose which services they may see and manage.' => 'Laden Sie unten Kolleginnen und Kollegen ein und legen Sie fest, welche Dienste sie sehen und verwalten dürfen.',
+    'Add a public key below; new servers can be set up with it.' => 'Fügen Sie unten einen öffentlichen Schlüssel hinzu; neue Server können damit eingerichtet werden.',
+    'New tickets, orders held for review and add-ons to set up appear here.' => 'Neue Tickets, Bestellungen in Prüfung und einzurichtende Zusatzoptionen erscheinen hier.',
+    'We let you know here when something happens with your invoices, services or tickets.' => 'Hier erfahren Sie, wenn sich bei Ihren Rechnungen, Diensten oder Tickets etwas tut.',
 ];

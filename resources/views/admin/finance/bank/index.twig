@@ -1,7 +1,7 @@
 {% extends 'layouts/admin.twig' %}
 {% import 'macros/forms.twig' as f %}
 {% block title %}{{ 'Bank transfers'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 <div class="page-header"><div><h1>{{ 'Bank transfers'|t }}</h1><p class="muted">{{ 'Import bank statements: incoming transfers with exactly one open invoice number and exactly the open amount are booked as payment, everything else is listed for review. Outgoing payments are never booked.'|t }}</p></div>
     <a class="btn btn-outline" href="/admin/bank/profiles">{{ 'CSV profiles'|t }}</a>
 </div>
@@ -46,7 +46,7 @@
                 <td>{% if e.invoice_number %}<a class="mono" href="/admin/invoices/{{ e.invoice_id }}">{{ e.invoice_number }}</a>{% else %}–{% endif %}</td>
                 <td class="actions"><a class="btn btn-sm {{ e.status == 'review' ? 'btn-primary' : 'btn-outline' }}" href="/admin/bank/entries/{{ e.id }}">{{ e.status == 'review' ? 'Review'|t : 'View'|t }}</a></td>
             </tr>
-        {% else %}<tr><td colspan="7" class="empty">{{ 'No entries.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(7, {icon: 'wallet', title: 'No entries.'|t}) }}{% endfor %}
         </tbody>
     </table></div>
     {% include 'partials/pagination.twig' with {total: result.total, per_page: 50} %}
@@ -59,7 +59,7 @@
         <tbody>
         {% for i in imports %}
             <tr><td>{{ i.created_at|dt }}</td><td>{{ i.filename }}<div class="small muted">{{ i.format == 'camt053' ? 'CAMT.053' : 'CSV' }}{% if i.profile %} · {{ i.profile }}{% endif %}</div></td><td class="mono small">{{ i.account_iban ?: '–' }}</td><td class="text-right">{{ i.entries }}</td><td class="text-right">{{ i.duplicates }}</td><td class="text-right">{{ i.matched }}</td><td class="text-right">{{ i.review }}</td><td class="small">{{ i.email }}</td></tr>
-        {% else %}<tr><td colspan="8" class="empty">{{ 'No statements imported yet.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(8, {icon: 'wallet', title: 'No statements imported yet.'|t}) }}{% endfor %}
         </tbody>
     </table></div>
 </div>

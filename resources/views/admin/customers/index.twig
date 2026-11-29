@@ -1,7 +1,7 @@
 {% extends 'layouts/admin.twig' %}
 {% import 'macros/forms.twig' as f %}
 {% block title %}{{ 'Customers'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 <div class="page-header"><div><h1>{{ 'Customers'|t }}</h1></div>{% if can('customers.manage') %}<a class="btn btn-primary" href="/admin/customers/create">{{ 'New customer'|t }}</a>{% endif %}</div>
 <div class="card">
     <div class="card-body">
@@ -25,7 +25,7 @@
                 <td>{{ c.created_at|d }}</td>
                 <td class="actions"><a class="btn btn-sm btn-outline" href="/admin/customers/{{ c.id }}">{{ 'Open'|t }}</a></td>
             </tr>
-        {% else %}<tr><td colspan="7" class="empty">{{ 'No customers found.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(7, {icon: 'users', title: 'No customers found.'|t, action: can('customers.manage') ? {label: 'Create customer'|t, href: '/admin/customers/create'} : null}) }}{% endfor %}
         </tbody>
     </table></div>
     {% include 'partials/pagination.twig' with {total: result.total, per_page: 25} %}

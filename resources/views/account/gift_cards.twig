@@ -1,7 +1,7 @@
 {% extends 'layouts/customer.twig' %}
 {% import 'macros/forms.twig' as f %}
 {% block title %}{{ 'Gift cards'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 <div class="page-header"><div><h1>{{ 'Gift cards'|t }}</h1><p class="muted">{{ 'Redeem a gift card: its value is added to your account credit and used for your next invoices.'|t }} {{ 'Account credit'|t }}: <strong>{{ auth_user.creditBalance|money }}</strong></p></div></div>
 
 <div class="grid grid-2">
@@ -43,7 +43,7 @@
                 <td><span class="badge {{ c.status == 'active' ? 'badge-success' : 'badge-neutral' }}">{{ c.status|t }}</span>{% if c.redeemed_at %}<div class="small muted">{{ c.redeemed_at|d }}</div>{% endif %}</td>
                 <td>{{ c.expires_at ? c.expires_at|d : '–' }}</td>
                 <td>{% if c.invoice_id and c.purchased_by == auth_user.id %}<a class="mono" href="/invoices/{{ c.invoice_id }}">{{ c.invoice_number }}</a>{% else %}–{% endif %}</td></tr>
-        {% else %}<tr><td colspan="5" class="empty">{{ 'No gift cards yet.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(5, {icon: 'gift', title: 'No gift cards yet.'|t}) }}{% endfor %}
         </tbody>
     </table></div>
 </div>

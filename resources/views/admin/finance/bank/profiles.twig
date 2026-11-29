@@ -1,7 +1,7 @@
 {% extends 'layouts/admin.twig' %}
 {% import 'macros/forms.twig' as f %}
 {% block title %}{{ 'CSV profiles'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 <div class="page-header"><div><h1>{{ 'CSV profiles'|t }}</h1><p class="muted"><a href="/admin/bank">&larr; {{ 'Bank transfers'|t }}</a> · {{ 'Column mappings for CSV exports of your bank. Column names are compared without regard to case; the header row is found automatically.'|t }}</p></div></div>
 
 <div class="grid grid-2">
@@ -39,7 +39,7 @@
                     {% set m = p.columns %}
                     <tr><td>{{ p.name }}</td><td class="small mono">{{ m.booking_date|default('') }} · {{ m.amount|default('') }} · {{ m.remittance|default('') }}</td>
                         <td class="actions"><form method="post" action="/admin/bank/profiles/{{ p.id }}/delete" class="inline" data-confirm="{{ 'Delete this profile?'|t }}">{{ csrf_field() }}<button class="btn btn-sm btn-outline" type="submit">{{ 'Delete'|t }}</button></form></td></tr>
-                {% else %}<tr><td colspan="3" class="empty">{{ 'No profiles saved yet.'|t }}</td></tr>{% endfor %}
+                {% else %}{{ nxe.row(3, {icon: 'sliders', title: 'No profiles saved yet.'|t}) }}{% endfor %}
                 </tbody>
             </table></div>
         </div>

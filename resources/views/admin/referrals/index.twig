@@ -1,7 +1,7 @@
 {% extends 'layouts/admin.twig' %}
 {% import 'macros/forms.twig' as f %}
 {% block title %}{{ 'Referrals'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 <div class="page-header"><div><h1>{{ 'Referrals'|t }}</h1><p class="muted">{{ 'Customers who registered through a referral link. A referral is rewarded after the referred customer has paid with real money and the holding period has passed. Sign-ups from the referrer\'s own address are held for review.'|t }}</p></div>{% if can('settings.general') %}<a class="btn btn-outline" href="/admin/settings/general#settings-referral">{{ 'Settings'|t }}</a>{% endif %}</div>
 {% if not enabled %}<div class="alert alert-info">{{ '"Refer a friend" is switched off. Existing referrals are kept but not processed.'|t }}</div>{% endif %}
 {% set labels = {pending: 'Waiting for payment', review: 'Review', qualified: 'Qualified', rewarded: 'Rewarded', rejected: 'Rejected'} %}
@@ -33,7 +33,7 @@
                     {% endif %}
                 </td>
             </tr>
-        {% else %}<tr><td colspan="7" class="empty">{{ 'No referrals yet.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(7, {icon: 'gift', title: 'No referrals yet.'|t}) }}{% endfor %}
         </tbody>
     </table></div>
 </div>

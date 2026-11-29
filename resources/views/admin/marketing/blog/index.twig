@@ -1,6 +1,6 @@
 {% extends 'layouts/admin.twig' %}
 {% block title %}{{ 'Blog'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 <div class="page-header">
     <div><h1>{{ 'Blog'|t }}</h1><p class="muted">{{ 'News and articles on the website (/blog) with an Atom feed. A publication date in the future schedules a post.'|t }}</p></div>
     {% if can('content.manage') %}<div class="actions"><a class="btn btn-primary" href="/admin/blog/create">{{ 'New post'|t }}</a></div>{% endif %}
@@ -21,7 +21,7 @@
                     {% if p.public and blog_enabled %}<a class="btn btn-sm btn-outline" href="/blog/{{ p.slug }}" target="_blank" rel="noopener">{{ 'Open'|t }}</a>{% endif %}
                 </td>
             </tr>
-        {% else %}<tr><td colspan="5" class="empty">{{ 'No posts yet.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(5, {icon: 'file', title: 'No posts yet.'|t, action: can('content.manage') ? {label: 'New post'|t, href: '/admin/blog/create'} : null}) }}{% endfor %}
         </tbody>
     </table></div>
 </div>

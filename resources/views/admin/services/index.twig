@@ -1,7 +1,7 @@
 {% extends 'layouts/admin.twig' %}
 {% import 'macros/forms.twig' as f %}
 {% block title %}{{ 'Services'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 <div class="page-header"><div><h1>{{ 'Services'|t }}</h1></div></div>
 <div class="card">
     <div class="card-body"><form method="get" class="filters">
@@ -16,7 +16,7 @@
         {% for s in result.items %}
             <tr><td class="mono">{{ s.id }}</td><td><a href="/admin/services/{{ s.id }}">{{ s.name }}</a><div class="small muted">{{ include('partials/service_type.twig', {category: s.category, game: s.game_name ?? null}) }}</div></td><td>{{ s.email }}</td><td>{{ s.product_name|default('–') }}</td><td>{{ s.integration_name|default('manual') }}</td>
                 <td><span class="badge {{ s.status|status_class }}" title="{{ s.last_error }}">{{ s.status|t }}</span></td><td>{{ s.next_due_at|d }}</td></tr>
-        {% else %}<tr><td colspan="7" class="empty">{{ 'No services.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(7, {icon: 'services', title: 'No services.'|t}) }}{% endfor %}
         </tbody>
     </table></div>
     {% include 'partials/pagination.twig' with {total: result.total, per_page: 25} %}

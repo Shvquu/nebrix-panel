@@ -121,3 +121,23 @@ All motion uses `transform`, `opacity`, colours or shadows – never properties 
 | Status badges | the `status_class` filter adds `badge-live` for `active`, `running` and `online`: a dot in front of the text that pulses softly (static with reduced motion) |
 | `<details>` | opens and closes smoothly in browsers that support `::details-content` (others open instantly) |
 | Focus | buttons, icon buttons, chips, tabs and menu entries have a visible 2 px focus outline for keyboard users |
+
+## Empty states and skeletons
+
+`resources/views/macros/empty.twig` renders empty states with an inline SVG illustration (colours from CSS classes in `public/assets/css/empty-states.css`, no inline styles), an icon from `macros/icons.twig`, a title, an optional text and optional primary/secondary actions:
+
+```twig
+{% import 'macros/empty.twig' as nxe %}
+{{ nxe.state({icon: 'cart', title: 'No orders yet.'|t, text: 'Your orders appear here after you have ordered a service.'|t, action: {label: 'Order now'|t, href: '/store'}}) }}
+{{ nxe.row(5, {icon: 'cart', title: 'No orders.'|t}) }}   {# compact, as a table row over 5 columns #}
+```
+
+Texts are passed already translated (`|t`), so the translation coverage test finds them. The alias `nxe` avoids clashes with loop variables such as `e`.
+
+Used on: orders, support tickets, transactions, SSH keys, team, API tokens, payment methods, gift cards, referrals and partner lists of the customer area, the notification center, the help center search (website layout) and the administration lists (customers, services, invoices, orders, tickets, transactions, payment events, products, coupons, sales, bundles, add-ons, add-on queue, fraud review, cancellations, customer groups, integrations, IP pools, server templates, jobs, audit log, login history, API tokens, canned responses, help center, status page, landing pages, blog, newsletter, subscribers, referrals, partners, gift cards, bank import, reseller tiers). Admin lists offer the "create" action only when the role may create (e.g. `products.manage` for coupons). The customer dashboard, service list and invoice list are left to their owners; they can use the same macro.
+
+Content loaded by JavaScript shows skeleton placeholders (`.nx-skeleton*` in `shell.css`, shimmer off with reduced motion): the server results of the command palette and the notification dropdown.
+
+### Transactions (customer area)
+
+The menu entry **Transactions** of the customer area pointed to a page that did not exist (404). `GET /transactions` (signed-in, verified) now lists the account's own payments and refunds (date, payment method, invoice link, status, amount; refunds negative; 25 per page) – only rows of the signed-in account (`nx_transactions.user_id`).

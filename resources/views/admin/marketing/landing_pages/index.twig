@@ -1,6 +1,6 @@
 {% extends 'layouts/admin.twig' %}
 {% block title %}{{ 'Landing pages'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 <div class="page-header">
     <div><h1>{{ 'Landing pages'|t }}</h1><p class="muted">{{ 'Pages for search engines and campaigns, e.g. /minecraft-server-mieten, with your packages, advantages and frequently asked questions.'|t }}</p></div>
     {% if can('content.manage') %}<div class="actions"><a class="btn btn-primary" href="/admin/landing-pages/create">{{ 'New landing page'|t }}</a></div>{% endif %}
@@ -22,7 +22,7 @@
                     {% if p.status == 'published' %}<a class="btn btn-sm btn-outline" href="/{{ p.slug }}" target="_blank" rel="noopener">{{ 'Open'|t }}</a>{% endif %}
                 </td>
             </tr>
-        {% else %}<tr><td colspan="6" class="empty">{{ 'No landing pages yet.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(6, {icon: 'layers', title: 'No landing pages yet.'|t, action: can('content.manage') ? {label: 'New landing page'|t, href: '/admin/landing-pages/create'} : null}) }}{% endfor %}
         </tbody>
     </table></div>
 </div>

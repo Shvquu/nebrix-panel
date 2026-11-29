@@ -27,6 +27,9 @@ class View
 
     private ?Request $request = null;
 
+    /** @var (\Closure(int, string): int)|null unread notifications of a user and area (bell badge) */
+    private ?\Closure $unreadCounter = null;
+
     public function __construct(
         private readonly string $templatePath,
         private readonly ?string $cachePath,
@@ -48,6 +51,7 @@ class View
                 'auto_reload' => true,
             ]);
             $twig->addExtension(new TwigExtension($this));
+            $twig->addExtension(new \Nebrix\Shell\ShellTwigExtension($this, fn (int $userId, string $audience): int => $this->unreadCounter !== null ? ($this->unreadCounter)($userId, $audience) : 0));
             $this->twig = $twig;
         }
 
@@ -134,6 +138,12 @@ class View
             return ['name' => 'Nebrix', 'logo' => '', 'favicon' => '', 'theme' => 'system', 'login_headline' => '', 'login_subtitle' => '',
                 'terms_url' => '', 'privacy_url' => '', 'imprint_url' => '', 'support_email' => ''];
         }
+    }
+
+    /** @param \Closure(int, string): int $counter */
+    public function setUnreadCounter(\Closure $counter): void
+    {
+        $this->unreadCounter = $counter;
     }
 
     public function currentRequest(): ?Request

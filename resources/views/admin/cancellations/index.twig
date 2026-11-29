@@ -1,7 +1,7 @@
 {% extends 'layouts/admin.twig' %}
 {% import 'macros/forms.twig' as f %}
 {% block title %}{{ 'Cancellations'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 <div class="page-header"><div><h1>{{ 'Cancellations and withdrawals'|t }}</h1><p class="muted">{{ 'Declarations from the cancellation and withdrawal pages. Ordinary cancellations of signed-in customers are scheduled automatically.'|t }}</p></div></div>
 <div class="card">
     <div class="card-body">
@@ -22,7 +22,7 @@
                 <td class="nowrap">{{ c.effective_at ? c.effective_at|d : '–' }}</td>
                 <td><span class="badge {{ c.status|status_class }}">{{ c.status|humanize|t }}</span></td>
             </tr>
-        {% else %}<tr><td colspan="7" class="empty">{{ 'No declarations.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(7, {icon: 'x-circle', title: 'No declarations.'|t}) }}{% endfor %}
         </tbody>
     </table></div>
     {% include 'partials/pagination.twig' with {total: result.total, per_page: 25} %}

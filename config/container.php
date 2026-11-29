@@ -87,8 +87,8 @@ return static function (Container $c, Config $config, string $basePath): void {
             $c->get(Translator::class),
             $config->string('paths.public') . '/assets',
         );
-        // Interface frame: unread notifications of the bell (resolved lazily, see ShellTwigExtension).
-        $view->twig()->addExtension(new Nebrix\Shell\ShellTwigExtension($view, static fn (): Nebrix\Shell\InAppNotifications => $c->get(Nebrix\Shell\InAppNotifications::class)));
+        // Interface frame: unread notifications of the bell (resolved on first use).
+        $view->setUnreadCounter(static fn (int $userId, string $audience): int => $c->get(Nebrix\Shell\InAppNotifications::class)->unreadBadge($userId, $audience));
 
         return $view;
     });

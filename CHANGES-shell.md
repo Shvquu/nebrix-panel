@@ -11,6 +11,8 @@ Details: [DOCUMENTATION/INTERFACE.md](DOCUMENTATION/INTERFACE.md).
 * **Notification center (bell)** in the customer and admin top bars: unread badge, dropdown with the latest entries, list pages `/notifications` and `/admin/notifications`, mark read / all read. Customers: invoice created, payment received, service ready/suspended, ticket reply/closed, maintenance/incident (when staff send the status e-mails), order under review, team invitation accepted. Staff: new ticket, order held for fraud review, add-on waiting for manual setup, ticket assigned. In-app entries are created even when the e-mail is switched off. The customer menu entry "Notifications" now opens the notification center (its page and the palette link to the e-mail settings).
 * **Mobile bottom navigation** in the customer area (≤ 768 px): Dashboard, Services, Invoices, Support, Menu with large touch targets and safe-area insets; "Menu" opens the side menu as a bottom sheet (modal, focus handling; `:target` fallback without JavaScript). The top bar hides the menu button and the dark-mode toggle there.
 * **Micro-animations**: hover/press states for buttons and link cards, KPI values count up (`data-count-to`, admin dashboard), a pulsing dot on active/running/online status badges, smooth `<details>`; visible focus outlines; everything off with reduced motion and without layout shift.
+* **Empty states**: reusable macro `macros/empty.twig` (inline SVG illustration, title, text, action) on the customer and admin list pages (see INTERFACE.md for the list), skeleton placeholders for the palette results and the notification dropdown.
+* **Transactions page** for customers (`/transactions`): the existing menu entry led to a 404; it now lists the account's payments and refunds.
 
 ## Migrations, tables, columns
 
@@ -21,6 +23,7 @@ Details: [DOCUMENTATION/INTERFACE.md](DOCUMENTATION/INTERFACE.md).
 
 * `GET /search` (auth, verified) – palette search of the customer area (`?pick=servers` lists servers for "Restart server").
 * `GET /admin/search` (auth, staff) – palette search of the administration.
+* `GET /transactions` (auth, verified) – the customer's payments and refunds (menu entry "Transactions", previously 404).
 * `GET /notifications`, `GET /notifications/feed`, `POST /notifications/read-all`, `POST /notifications/{id}/read`, `POST /notifications/{id}/open` (auth, verified).
 * `GET /admin/notifications`, `GET /admin/notifications/feed`, `POST /admin/notifications/read-all`, `POST /admin/notifications/{id}/read`, `POST /admin/notifications/{id}/open` (auth, staff).
 
@@ -46,7 +49,9 @@ Details: [DOCUMENTATION/INTERFACE.md](DOCUMENTATION/INTERFACE.md).
 
 * `resources/views/layouts/base.twig` (`shell.css`, block `head_extra`, `viewport-fit=cover` in the viewport meta tag), `layouts/customer.twig`, `layouts/admin.twig` (palette trigger, palette partial, scripts, toasts instead of `partials/flash.twig`, `data-shell`/`data-prefetch` on `.app`).
 * `src/Http/SecurityHeaders.php` (CSP keyword, see above), `src/Controller/Admin/SettingsController.php` (group `shell` => "Interface" on the system page).
-* `src/Notification/NotificationRouter.php` (optional `InAppNotifications` dependency; `route()` gets the optional `$uniqueKey` and calls `fromMail()`), `src/Mail/Mailer.php` (passes its idempotency key to `route()`), `src/Scheduler/Scheduler.php` (`ShellTasks` dependency and `...$this->shell->tasks()`), `config/container.php` (View factory registers `ShellTwigExtension` for the unread badge).
+* `src/Notification/NotificationRouter.php` (optional `InAppNotifications` dependency; `route()` gets the optional `$uniqueKey` and calls `fromMail()`), `src/Mail/Mailer.php` (passes its idempotency key to `route()`), `src/Scheduler/Scheduler.php` (`ShellTasks` dependency and `...$this->shell->tasks()`), `config/container.php` (View factory sets the unread counter of the bell).
+* `src/View/View.php` (registers `ShellTwigExtension`; `setUnreadCounter()` – views built without the container show no badge instead of failing), `public/assets/css/empty-states.css` included in `layouts/base.twig` and `help/search.twig`.
+* List templates of other areas: the empty table row / message replaced by `nxe.row()` / `nxe.state()` (one line each plus the import) in `customer/orders.twig`, `customer/tickets/index.twig`, `account/{ssh_keys,api_tokens,payment_methods,team,gift_cards,referrals,partner}.twig`, `help/search.twig` and the admin list templates named in INTERFACE.md.
 * `src/View/TwigExtension.php` (`status_class`: `active`, `running`, `online` → `badge-success badge-live`), `resources/views/admin/dashboard.twig` (`data-count-to` on the four KPI values).
 * `layouts/customer.twig`: the menu entry "Notifications" points to `/notifications`; `layouts/admin.twig`: status page and customer area icons are hidden in the top bar below 600 px (still in menu and palette).
 

@@ -1,7 +1,7 @@
 {% extends 'layouts/admin.twig' %}
 {% import 'macros/forms.twig' as f %}
 {% block title %}{{ 'Partners'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 {% set payout_statuses = {requested: 'Requested', approved: 'Approved', paid: 'Paid out', rejected: 'Rejected'} %}
 <div class="page-header"><div><h1>{{ 'Partners'|t }}</h1><p class="muted">{{ 'Customers in the partner program earn cash commissions on the paid invoices of the customers they referred. Payouts are approved here, transferred by you and then marked as paid.'|t }}</p></div>
     {% if can('finance.settings') %}<a class="btn btn-outline" href="/admin/settings/finance">{{ 'Finance settings'|t }}</a>{% endif %}
@@ -38,7 +38,7 @@
                     {% endif %}
                 </td>
             </tr>
-        {% else %}<tr><td colspan="7" class="empty">{{ 'No payouts yet.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(7, {icon: 'coins', title: 'No payouts yet.'|t}) }}{% endfor %}
         </tbody>
     </table></div>
 </div>
@@ -53,7 +53,7 @@
                 <td><span class="badge {{ p.status == 'active' ? 'badge-success' : 'badge-warning' }}">{{ p.status|t }}</span></td>
                 <td class="text-right">{{ p.pending|money }}</td><td class="text-right">{{ p.payable|money }}</td><td class="text-right">{{ p.paid|money }}</td>
                 <td class="actions"><a class="btn btn-sm btn-outline" href="/admin/partners/{{ p.user_id }}">{{ 'View'|t }}</a></td></tr>
-        {% else %}<tr><td colspan="7" class="empty">{{ 'No partners yet.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(7, {icon: 'coins', title: 'No partners yet.'|t}) }}{% endfor %}
         </tbody>
     </table></div>
 </div>

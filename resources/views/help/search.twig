@@ -1,6 +1,7 @@
 {% extends 'layouts/website.twig' %}
 {% block title %}{{ 'Search'|t }} · {{ 'Help center'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
+<link rel="stylesheet" href="{{ asset('css/empty-states.css') }}">
 <link rel="stylesheet" href="{{ asset('css/support.css') }}">
 <section class="site-banner help-banner-small">
     <div class="site-container">
@@ -18,7 +19,7 @@
                 {% for a in results %}
                 <li><a href="/help/{{ a.category_slug }}/{{ a.slug }}"><strong>{{ a.title }}</strong><span class="site-muted site-small">{{ a.category_title }} · {{ a.snippet }}</span></a></li>
                 {% else %}
-                <li class="site-muted">{{ 'No articles match your search. Try other words or contact our support.'|t }}</li>
+                <li class="help-empty">{{ nxe.state({icon: 'search', title: 'No articles match your search. Try other words or contact our support.'|t, compact: true}) }}</li>
                 {% endfor %}
             </ul>
         {% endif %}

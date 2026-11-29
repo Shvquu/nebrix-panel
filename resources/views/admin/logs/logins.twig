@@ -1,7 +1,7 @@
 {% extends 'layouts/admin.twig' %}
 {% import 'macros/forms.twig' as f %}
 {% block title %}{{ 'Login history'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 <div class="page-header"><div><h1>{{ 'Login history'|t }}</h1></div></div>
 <div class="card">
     <div class="card-body">
@@ -19,7 +19,7 @@
             <tr><td class="nowrap">{{ l.created_at|dt }}</td><td>{{ l.user_email|default(l.identifier) }}{% if l.role_name %} <span class="badge badge-neutral">{{ l.role_name }}</span>{% endif %}</td>
                 <td>{% if l.success %}<span class="badge badge-success">{{ 'success'|t }}</span>{% else %}<span class="badge badge-danger">{{ l.reason|humanize|t }}</span>{% endif %}</td>
                 <td class="mono small">{{ l.ip }}</td><td class="small">{{ l.user_agent }}</td></tr>
-        {% else %}<tr><td colspan="5" class="empty">{{ 'No entries.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(5, {icon: 'clock', title: 'No entries.'|t}) }}{% endfor %}
         </tbody>
     </table></div>
     {% include 'partials/pagination.twig' with {total: result.total, per_page: 50} %}

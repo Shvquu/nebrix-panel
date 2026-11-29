@@ -1,7 +1,7 @@
 {% extends 'layouts/customer.twig' %}
 {% import 'macros/forms.twig' as f %}
 {% block title %}{{ 'API tokens'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 <div class="page-header"><div><h1>{{ 'API tokens'|t }}</h1><p class="muted">{{ 'Personal access tokens for the REST API. Send a token as "Authorization: Bearer …". Documentation:'|t }} <a href="/api/v1/openapi.json">/api/v1/openapi.json</a></p></div></div>
 
 {% if unavailable %}
@@ -44,7 +44,7 @@
                     </td>
                 </tr>
             {% else %}
-                <tr><td colspan="7" class="muted">{{ 'You have not created any API tokens yet.'|t }}</td></tr>
+                {{ nxe.row(7, {icon: 'code', title: 'You have not created any API tokens yet.'|t}) }}
             {% endfor %}
             </tbody>
         </table>

@@ -2,7 +2,7 @@
 {% import 'macros/forms.twig' as f %}
 {% import 'macros/icons.twig' as i %}
 {% block title %}{{ 'Partner program'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 {% set statuses = {pending: 'In the holding period', payable: 'Payable', requested: 'Payout requested', paid: 'Paid out', reversed: 'Reversed'} %}
 {% set payout_statuses = {requested: 'Requested', approved: 'Approved', paid: 'Paid out', rejected: 'Rejected'} %}
 <div class="page-header"><div><h1>{{ 'Partner program'|t }}</h1><p class="muted">{{ 'Recommend us and receive :rate % of the net amount of every invoice your referred customers pay in the first :months months – paid out by bank transfer.'|t({rate: (rate / 100)|number_format(2, ',', '.'), months: months}) }}</p></div></div>
@@ -75,7 +75,7 @@
         {% for c in commissions %}
             <tr><td>{{ c.created_at|d }}</td><td class="text-right">{{ c.kind == 'accrual' ? c.basis|money(c.currency) : '–' }}</td><td class="text-right">{{ c.kind == 'accrual' ? c.rate_bp|percent : '–' }}</td><td class="text-right">{{ c.amount|money(c.currency) }}</td>
                 <td><span class="badge {{ c.status == 'payable' ? 'badge-success' : (c.status == 'reversed' ? 'badge-danger' : 'badge-neutral') }}">{{ statuses[c.status]|default(c.status)|t }}</span>{% if c.status == 'pending' %}<div class="small muted">{{ 'from'|t }} {{ c.payable_at|d }}</div>{% endif %}{% if c.note %}<div class="small muted">{{ c.note|t }}</div>{% endif %}</td></tr>
-        {% else %}<tr><td colspan="5" class="empty">{{ 'No commissions yet.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(5, {icon: 'coins', title: 'No commissions yet.'|t}) }}{% endfor %}
         </tbody>
     </table></div>
 </div>
@@ -88,7 +88,7 @@
         {% for p in payouts %}
             <tr><td>{{ p.requested_at|d }}</td><td class="mono">{{ p.reference }}</td><td class="text-right">{{ p.amount|money(p.currency) }}</td><td class="mono">**** {{ p.iban_last4 }}</td>
                 <td><span class="badge {{ p.status == 'paid' ? 'badge-success' : (p.status == 'rejected' ? 'badge-danger' : 'badge-warning') }}">{{ payout_statuses[p.status]|default(p.status)|t }}</span>{% if p.paid_at %}<div class="small muted">{{ p.paid_at|d }}</div>{% endif %}{% if p.status == 'rejected' and p.note %}<div class="small muted">{{ p.note|t }}</div>{% endif %}</td></tr>
-        {% else %}<tr><td colspan="5" class="empty">{{ 'No payouts yet.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(5, {icon: 'coins', title: 'No payouts yet.'|t}) }}{% endfor %}
         </tbody>
     </table></div>
 </div>

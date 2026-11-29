@@ -1,6 +1,6 @@
 {% extends 'layouts/admin.twig' %}
 {% block title %}{{ 'Add-ons'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 <div class="page-header"><div><h1>{{ 'Add-ons'|t }}</h1><p class="muted">{{ 'Extras customers book for a service, with the order or later: billed with the service in its billing cycle.'|t }} <a href="/admin/addon-queue">{{ 'Add-ons to set up'|t }}</a></p></div>{% if can('products.manage') %}<a class="btn btn-primary" href="/admin/addons/create">{{ 'New add-on'|t }}</a>{% endif %}</div>
 <div class="card">
     <div class="table-wrap"><table class="table">
@@ -16,7 +16,7 @@
                 <td class="text-right">{{ a.booked }}</td>
                 <td class="actions"><a class="btn btn-sm btn-outline" href="/admin/addons/{{ a.id }}">{{ can('products.manage') ? 'Edit'|t : 'View'|t }}</a></td>
             </tr>
-        {% else %}<tr><td colspan="7" class="empty">{{ 'No add-ons yet.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(7, {icon: 'plug', title: 'No add-ons yet.'|t, action: can('products.manage') ? {label: 'New add-on'|t, href: '/admin/addons/create'} : null}) }}{% endfor %}
         </tbody>
     </table></div>
 </div>

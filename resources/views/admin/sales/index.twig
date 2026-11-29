@@ -1,6 +1,6 @@
 {% extends 'layouts/admin.twig' %}
 {% block title %}{{ 'Sales campaigns'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 <div class="page-header"><div><h1>{{ 'Sales campaigns'|t }}</h1><p class="muted">{{ 'Time-limited discounts for all products, categories or selected products, with a banner on the website.'|t }}</p></div>{% if can('products.manage') %}<a class="btn btn-primary" href="/admin/sales/create">{{ 'New sale'|t }}</a>{% endif %}</div>
 <div class="card">
     <div class="table-wrap"><table class="table">
@@ -16,7 +16,7 @@
                 <td class="text-right">{{ s.orders }}</td>
                 <td class="actions"><a class="btn btn-sm btn-outline" href="/admin/sales/{{ s.id }}">{{ can('products.manage') ? 'Edit'|t : 'View'|t }}</a></td>
             </tr>
-        {% else %}<tr><td colspan="7" class="empty">{{ 'No sales yet.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(7, {icon: 'percent', title: 'No sales yet.'|t, action: can('products.manage') ? {label: 'New sale'|t, href: '/admin/sales/create'} : null}) }}{% endfor %}
         </tbody>
     </table></div>
 </div>

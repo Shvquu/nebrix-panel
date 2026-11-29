@@ -1,7 +1,7 @@
 {% extends 'layouts/admin.twig' %}
 {% import 'macros/forms.twig' as f %}
 {% block title %}{{ 'API tokens'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 <div class="page-header"><div><h1>{{ 'API tokens'|t }}</h1><p class="muted">{{ 'Personal access tokens of all users. Users create tokens under Account → API tokens.'|t }}</p></div></div>
 <div class="card">
     <div class="card-body">
@@ -31,7 +31,7 @@
                     {% endif %}
                 </td>
             </tr>
-        {% else %}<tr><td colspan="8" class="empty">{{ 'No API tokens.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(8, {icon: 'code', title: 'No API tokens.'|t}) }}{% endfor %}
         </tbody>
     </table></div>
     {% include 'partials/pagination.twig' with {total: result.total, per_page: 50} %}

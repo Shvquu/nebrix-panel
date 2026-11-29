@@ -1,7 +1,7 @@
 {% extends 'layouts/admin.twig' %}
 {% import 'macros/icons.twig' as i %}
 {% block title %}{{ 'Server templates'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 <div class="page-header"><div><h1>{{ 'Server templates'|t }}</h1><p class="muted">{{ 'Operating systems and applications customers choose when ordering or reinstalling a Proxmox server. The template of the product and its reinstall list stay available as before.'|t }}</p></div>{% if can('products.manage') %}<a class="btn btn-primary" href="/admin/server-templates/create">{{ 'Add template'|t }}</a>{% endif %}</div>
 <div class="card"><div class="table-wrap"><table class="table">
     <thead><tr><th>{{ 'Name'|t }}</th><th>{{ 'Integration'|t }}</th><th>{{ 'Type'|t }}</th><th>{{ 'Template'|t }}</th><th>{{ 'SSH keys'|t }}</th><th>{{ 'Products'|t }}</th><th>{{ 'Status'|t }}</th><th></th></tr></thead>
@@ -16,6 +16,6 @@
             <td><span class="badge {{ t.is_active ? 'badge-success' : 'badge-neutral' }}">{{ t.is_active ? 'active'|t : 'inactive'|t }}</span></td>
             <td>{% if can('products.manage') %}<a class="btn btn-sm btn-outline" href="/admin/server-templates/{{ t.id }}">{{ 'Edit'|t }}</a>{% endif %}</td>
         </tr>
-    {% else %}<tr><td colspan="8" class="empty">{{ 'No server templates yet.'|t }}</td></tr>{% endfor %}</tbody>
+    {% else %}{{ nxe.row(8, {icon: 'layers', title: 'No server templates yet.'|t}) }}{% endfor %}</tbody>
 </table></div></div>
 {% endblock %}

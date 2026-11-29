@@ -1,6 +1,6 @@
 {% extends 'layouts/admin.twig' %}
 {% block title %}{{ 'Audit log'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 <div class="page-header"><div><h1>{{ 'Audit log'|t }}</h1><p class="muted">{{ 'Append-only record of administrative and security-relevant actions.'|t }}</p></div></div>
 <div class="card">
     <div class="card-body">
@@ -16,7 +16,7 @@
         <tbody>
         {% for e in result.items %}
             <tr><td class="nowrap">{{ e.created_at|dt }}</td><td>{{ e.actor_email|default('system') }}</td><td><code>{{ e.action }}</code></td><td>{{ e.target_type }}{% if e.target_id %} #{{ e.target_id }}{% endif %}</td><td class="small mono">{{ e.details }}</td><td class="mono small">{{ e.ip }}</td></tr>
-        {% else %}<tr><td colspan="6" class="empty">{{ 'No entries.'|t }}</td></tr>{% endfor %}
+        {% else %}{{ nxe.row(6, {icon: 'list', title: 'No entries.'|t}) }}{% endfor %}
         </tbody>
     </table></div>
     {% include 'partials/pagination.twig' with {total: result.total, per_page: 50} %}

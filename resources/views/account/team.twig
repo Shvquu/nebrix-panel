@@ -1,7 +1,7 @@
 {% extends 'layouts/customer.twig' %}
 {% import 'macros/forms.twig' as f %}
 {% block title %}{{ 'Team'|t }}{% endblock %}
-{% block content %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
 <div class="page-header"><div><h1>{{ 'Team'|t }}</h1><p class="muted">{{ 'Give colleagues access to your services without sharing your password. Cancellations, orders, payment methods and account settings stay with you.'|t }}</p></div></div>
 
 <div class="card">
@@ -38,7 +38,7 @@
                     </td>
                 </tr>
             {% else %}
-                <tr><td colspan="5" class="muted">{{ 'You have not invited anyone yet.'|t }}</td></tr>
+                {{ nxe.row(5, {icon: 'users', title: 'You have not invited anyone yet.'|t, text: 'Invite colleagues below and choose which services they may see and manage.'|t}) }}
             {% endfor %}
             </tbody>
         </table>
