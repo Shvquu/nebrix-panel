@@ -29,6 +29,10 @@ final class AiException extends \RuntimeException
 
     /**
      * @param array<string, string|int> $params placeholders of the message
+     * @param bool $notProcessed the provider certainly did not process the request (it was never
+     *        sent, or every attempt was rejected with an error answer): its token reservation is
+     *        released. False (the default) when it may have been processed and billed, e.g. after
+     *        a timeout while waiting for the answer – the reservation then keeps counting.
      */
     public function __construct(
         string $message,
@@ -37,6 +41,7 @@ final class AiException extends \RuntimeException
         public readonly int $inputTokens = 0,
         public readonly int $outputTokens = 0,
         public readonly ?string $requestId = null,
+        public readonly bool $notProcessed = false,
     ) {
         parent::__construct($message);
     }

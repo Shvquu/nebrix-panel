@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Nebrix\Marketing;
 
+use Nebrix\View\MarkdownEmphasis;
+
 /**
  * Safe Markdown subset for landing pages, blog posts and newsletters.
  *
@@ -110,10 +112,11 @@ final class Markdown
                 $this->flush();
             }
 
-            if (preg_match('/^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/', $line, $match) === 1) {
+            $heading = self::heading($line);
+            if ($heading !== null) {
                 $this->flush();
-                $level = max(2, min(4, strlen($match[1])));
-                $this->out[] = sprintf('<h%d>%s</h%1$d>', $level, $this->inline($match[2]));
+                $level = max(2, min(4, strlen($heading[0])));
+                $this->out[] = sprintf('<h%d>%s</h%1$d>', $level, $this->inline($heading[1]));
                 continue;
             }
 
@@ -152,6 +155,26 @@ final class Markdown
         $this->flush();
 
         return implode("\n", $this->out);
+    }
+
+    /**
+     * A heading line ("## Title ##"): its marks and its text without the
+     * closing marks, or null. Same result as
+     * preg_match('/^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/'), but the closing
+     * sequence is removed afterwards, in linear time (the lazy pattern was
+     * quadratic on a long run of "#").
+     *
+     * @return array{0: string, 1: string}|null
+     */
+    private static function heading(string $line): ?array
+    {
+        if (preg_match('/^\s{0,3}(#{1,6})\s+(.+)$/', $line, $match) !== 1) {
+            return null;
+        }
+        $space = " \t\n\x0B\x0C\r"; // \s without the u flag
+        $text = rtrim(rtrim(rtrim($match[2], $space), '#'), $space);
+
+        return [$match[1], $text !== '' ? $text : $match[2][0]];
     }
 
     /** Closes the open paragraph, list or quote. */
@@ -211,11 +234,13 @@ final class Markdown
         }
 
         $html = self::escape($text);
-        // Emphasis never spans a tag, so the produced tags always nest properly.
-        $html = (string) preg_replace('/\*\*(?=[^\s<])([^<]+?)(?<=[^\s<])\*\*/u', '<strong>$1</strong>', $html);
-        $html = (string) preg_replace('/(?<![\p{L}\p{N}_])__(?=[^\s<])([^<]+?)(?<=[^\s<])__(?![\p{L}\p{N}_])/u', '<strong>$1</strong>', $html);
-        $html = (string) preg_replace('/(?<!\*)\*(?=[^\s*<])([^<]+?)(?<=[^\s*<])\*(?!\*)/u', '<em>$1</em>', $html);
-        $html = (string) preg_replace('/(?<![\p{L}\p{N}_])_(?=[^\s_<])([^<]+?)(?<=[^\s_<])_(?![\p{L}\p{N}_])/u', '<em>$1</em>', $html);
+        // Emphasis never spans a tag ("<" stops it), so the produced tags always nest properly. Linear
+        // time (MarkdownEmphasis); same result as preg_replace('/\*\*(?=[^\s<])([^<]+?)(?<=[^\s<])\*\*/u', …)
+        // and the like, which were quadratic on unclosed delimiters.
+        $html = MarkdownEmphasis::wrap($html, '**', '/(?=\*\*[^\s<])/u', '/(?<=[^\s<])(?=\*\*)/u', 'strong', '<');
+        $html = MarkdownEmphasis::wrap($html, '__', '/(?<![\p{L}\p{N}_])(?=__[^\s<])/u', '/(?<=[^\s<])(?=__(?![\p{L}\p{N}_]))/u', 'strong', '<');
+        $html = MarkdownEmphasis::wrap($html, '*', '/(?<!\*)(?=\*[^\s*<])/u', '/(?<=[^\s*<])(?=\*(?!\*))/u', 'em', '<');
+        $html = MarkdownEmphasis::wrap($html, '_', '/(?<![\p{L}\p{N}_])(?=_[^\s_<])/u', '/(?<=[^\s_<])(?=_(?![\p{L}\p{N}_]))/u', 'em', '<');
 
         // Restore the held fragments (nested tokens of link labels resolve in turn).
         for ($pass = 0; $pass < 3 && str_contains($html, "\x02"); $pass++) {

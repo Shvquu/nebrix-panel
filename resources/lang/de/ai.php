@@ -157,4 +157,6 @@ return [
     'Please enter a topic or keywords.' => 'Bitte geben Sie ein Thema oder Stichworte ein.',
     'You are not allowed to use product data.' => 'Sie dürfen keine Produktdaten verwenden.',
     'The preview could not be created.' => 'Die Vorschau konnte nicht erstellt werden.',
+    'The preview is limited to :max characters.' => 'Die Vorschau ist auf :max Zeichen begrenzt.',
+    'Too many previews. Please wait a minute.' => 'Zu viele Vorschauen. Bitte warten Sie eine Minute.',
 ];

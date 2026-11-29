@@ -122,8 +122,7 @@ final class StoreController extends ApiController
     private function findOrderable(int $id, ?int $groupId): array
     {
         $product = $this->products->find($id);
-        if ($product === null || !$product['is_active'] || !$product['is_visible']
-            || ($product['customer_group_id'] !== null && (int) $product['customer_group_id'] !== $groupId)
+        if ($product === null || !$this->products->isOrderable($product, $groupId)
             || ($product['stock'] !== null && (int) $product['stock'] <= 0)) {
             throw ApiException::notFound('The product is not available.');
         }

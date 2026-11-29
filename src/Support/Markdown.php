@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Nebrix\Support;
 
+use Nebrix\View\MarkdownEmphasis;
+
 /**
  * Small, safe Markdown renderer for help center articles.
  *
@@ -40,10 +42,11 @@ final class Markdown
                 self::flush($paragraph, $html);
                 continue;
             }
-            if (preg_match('/^(#{1,6})\s+(.+?)\s*#*$/', $line, $m) === 1) {
+            $heading = self::heading($line);
+            if ($heading !== null) {
                 self::flush($paragraph, $html);
-                $level = min(4, strlen($m[1]) + 1);
-                $html[] = sprintf('<h%d>%s</h%d>', $level, self::inline($m[2]), $level);
+                $level = min(4, strlen($heading[0]) + 1);
+                $html[] = sprintf('<h%d>%s</h%d>', $level, self::inline($heading[1]), $level);
                 continue;
             }
             if (preg_match('/^\s{0,3}(?:-{3,}|\*{3,}|_{3,})\s*$/', $line) === 1) {
@@ -80,6 +83,25 @@ final class Markdown
         self::flush($paragraph, $html);
 
         return implode("\n", $html);
+    }
+
+    /**
+     * A heading line ("## Title ##"): its marks and its text without the
+     * closing marks, or null. Same result as
+     * preg_match('/^(#{1,6})\s+(.+?)\s*#*$/'), but the closing sequence is
+     * removed afterwards, in linear time (the lazy pattern was quadratic on
+     * a long run of "#").
+     *
+     * @return array{0: string, 1: string}|null
+     */
+    private static function heading(string $line): ?array
+    {
+        if (preg_match('/^(#{1,6})\s+(.+)$/', $line, $m) !== 1) {
+            return null;
+        }
+        $text = rtrim(rtrim($m[2], '#'), " \t\n\x0B\x0C\r"); // \s without the u flag
+
+        return [$m[1], $text !== '' ? $text : $m[2][0]];
     }
 
     /**
@@ -147,12 +169,19 @@ final class Markdown
         return $out . self::emphasis(self::escape(substr($text, $offset)));
     }
 
-    /** Applied to already escaped text: only wraps it in <strong>/<em>. */
+    /**
+     * Applied to already escaped text: only wraps it in <strong>/<em>. Linear
+     * time (MarkdownEmphasis), with the same result as the lazy regular
+     * expressions used before (quadratic on unclosed delimiters):
+     * "**" + non-space … non-space + "**" (one line), and "*" not after a
+     * word character or "*", non-space and not "*" … the same, "*" not
+     * followed by a word character or "*".
+     */
     private static function emphasis(string $escaped): string
     {
-        $escaped = (string) preg_replace('/\*\*(?=\S)(.+?)(?<=\S)\*\*/u', '<strong>$1</strong>', $escaped);
+        $escaped = MarkdownEmphasis::wrap($escaped, '**', '/(?=\*\*\S)/u', '/(?<=\S)(?=\*\*)/u', 'strong', "\n");
 
-        return (string) preg_replace('/(?<![\w*])\*(?=[^\s*])(.+?)(?<=[^\s*])\*(?![\w*])/u', '<em>$1</em>', $escaped);
+        return MarkdownEmphasis::wrap($escaped, '*', '/(?<![\w*])(?=\*[^\s*])/u', '/(?<=[^\s*])(?=\*(?![\w*]))/u', 'em', "\n");
     }
 
     private static function escape(string $value): string

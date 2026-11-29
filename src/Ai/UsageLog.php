@@ -16,8 +16,10 @@ use Nebrix\Settings\SettingsRepository;
  * Limits are enforced here before a request is sent: a row is reserved
  * ("pending", counting its maximum size against the daily budget) under a
  * named lock, so concurrent requests cannot exceed the per-user hourly limit
- * or the daily budget of the installation. The day follows the panel time
- * zone (general.timezone).
+ * or the daily budget of the installation. The reservation keeps counting
+ * until the provider reports the real usage – also for a failed request,
+ * unless it certainly was not processed (fail closed). The day follows the
+ * panel time zone (general.timezone).
  */
 class UsageLog
 {
@@ -64,7 +66,14 @@ class UsageLog
         });
     }
 
-    public function finish(int $id, string $status, int $inputTokens, int $outputTokens, ?string $requestId): void
+    /**
+     * Records the outcome with the token counts reported by the provider.
+     *
+     * @param bool $releaseReservation the provider certainly did not process the request (never
+     *        sent, or rejected with an error answer): the reservation is set to 0 and no longer
+     *        counts. Otherwise a row without reported usage keeps counting its reservation.
+     */
+    public function finish(int $id, string $status, int $inputTokens, int $outputTokens, ?string $requestId, bool $releaseReservation = false): void
     {
         $this->db->update('nx_ai_usage', [
             'status' => $status,
@@ -72,14 +81,22 @@ class UsageLog
             'output_tokens' => max(0, $outputTokens),
             'request_id' => $requestId !== null ? mb_substr($requestId, 0, 100) : null,
             'finished_at' => $this->clock->nowString(),
-        ], ['id' => $id]);
+        ] + ($releaseReservation ? ['reserved_tokens' => 0] : []), ['id' => $id]);
     }
 
-    /** Tokens of today (finished requests as reported, pending ones with their reservation). */
+    /**
+     * Tokens of today counted against the daily budget: the usage the
+     * provider reported; a request without reported usage (pending, or
+     * failed e.g. by a timeout after it was sent – OpenAI has probably
+     * processed and billed it) with its reservation, the upper bound of its
+     * size. A reservation is released (0) only for requests that were
+     * certainly not processed.
+     */
     public function tokensToday(): int
     {
         return (int) $this->db->fetchValue(
-            "SELECT COALESCE(SUM(CASE WHEN `status` = 'pending' THEN `reserved_tokens` ELSE `input_tokens` + `output_tokens` END), 0) FROM `nx_ai_usage` WHERE `created_at` >= ?",
+            'SELECT COALESCE(SUM(CASE WHEN `input_tokens` + `output_tokens` > 0 THEN `input_tokens` + `output_tokens` ELSE `reserved_tokens` END), 0)
+             FROM `nx_ai_usage` WHERE `created_at` >= ?',
             [$this->dayStart()],
         );
     }

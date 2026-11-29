@@ -317,8 +317,8 @@ final class StoreController extends Controller
     private function findOrderable(string $slug, ?int $groupId): array
     {
         $product = $this->products->findBySlug($slug);
-        if ($product === null || !$product['is_active'] || !$product['is_visible']
-            || ($product['customer_group_id'] !== null && (int) $product['customer_group_id'] !== $groupId)
+        // Same rules as the order service (incl. the game: products of a deactivated game are not offered).
+        if ($product === null || !$this->products->isOrderable($product, $groupId)
             || ($product['stock'] !== null && (int) $product['stock'] <= 0)) {
             throw HttpException::notFound();
         }

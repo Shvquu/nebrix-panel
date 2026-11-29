@@ -13,9 +13,15 @@ use Nebrix\Integration\IntegrationException;
  * - Egg: the product's egg (with its nest) when the product sets one,
  *   otherwise the game's egg and nest. Products without a game keep using
  *   their own egg as before.
- * - Docker image: the product's, else the game's, else the egg's default.
- * - Environment: the game's default values, overridden key by key by the
- *   product's values; variables set by neither use the egg defaults.
+ * - The game's Docker image and environment belong to the game's egg: they
+ *   are used only when the server gets that egg (the product sets no egg or
+ *   the same one). A product with its own, different egg gets only its own
+ *   image and variables; everything else is the default of its egg.
+ * - Docker image: the product's, else the game's (with the game's egg),
+ *   else the egg's default.
+ * - Environment: the game's values (with the game's egg), overridden key by
+ *   key by the product's values; variables set by neither use the egg
+ *   defaults.
  */
 final class GameServerSettings
 {
@@ -29,25 +35,30 @@ final class GameServerSettings
     public static function resolve(array $config, ?array $game): array
     {
         $ownEgg = (int) ($config['egg_id'] ?? 0);
-        if ($ownEgg > 0) {
-            $nest = (int) ($config['nest_id'] ?? 0);
-            $egg = $ownEgg;
-        } elseif ($game !== null && (int) ($game['egg_id'] ?? 0) > 0) {
-            $nest = (int) ($game['nest_id'] ?? 0);
-            $egg = (int) $game['egg_id'];
-        } else {
+        $gameEgg = $game !== null ? (int) ($game['egg_id'] ?? 0) : 0;
+        if ($ownEgg <= 0 && $gameEgg <= 0) {
             throw new IntegrationException('No Pterodactyl egg is configured: set the egg of the game or of the product.');
         }
+        // Egg IDs are unique within a panel: a product naming the game's egg uses the game's egg.
+        $gameEggUsed = $gameEgg > 0 && ($ownEgg <= 0 || $ownEgg === $gameEgg);
+        $egg = $ownEgg > 0 ? $ownEgg : $gameEgg;
+        // The product's egg comes with the product's nest (never the game's nest with another egg).
+        $nest = $ownEgg > 0 ? (int) ($config['nest_id'] ?? 0) : 0;
+        if ($nest <= 0 && $gameEggUsed && $game !== null) {
+            $nest = (int) ($game['nest_id'] ?? 0);
+        }
         $image = trim((string) ($config['docker_image'] ?? ''));
-        if ($image === '' && $game !== null) {
-            $image = trim((string) ($game['docker_image'] ?? ''));
+        $environment = self::environment($config['environment'] ?? null);
+        if ($gameEggUsed && $game !== null) {
+            $image = $image !== '' ? $image : trim((string) ($game['docker_image'] ?? ''));
+            $environment = array_merge(self::environment($game['environment'] ?? null), $environment);
         }
 
         return [
             'nest_id' => $nest > 0 ? $nest : null,
             'egg_id' => $egg,
             'docker_image' => $image,
-            'environment' => array_merge(self::environment($game['environment'] ?? null), self::environment($config['environment'] ?? null)),
+            'environment' => $environment,
         ];
     }
 

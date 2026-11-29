@@ -206,7 +206,8 @@ class OrderService
     }
 
     /**
-     * A product the customer may order (active, visible, group).
+     * A product the customer may order (active, visible, group, no game or
+     * an active one – ProductRepository::isOrderable()).
      *
      * @return array<string, mixed>
      *
@@ -215,20 +216,11 @@ class OrderService
     public function orderable(User $user, int $productId): array
     {
         $product = $this->products->find($productId);
-        if ($product === null || !self::available($product, $user)) {
+        if ($product === null || !$this->products->isOrderable($product, $user->customerGroupId)) {
             throw new OrderException('This product is not available.');
         }
 
         return $product;
-    }
-
-    /**
-     * @param array<string, mixed> $product
-     */
-    private static function available(array $product, User $user): bool
-    {
-        return (bool) $product['is_active'] && (bool) $product['is_visible']
-            && ($product['customer_group_id'] === null || (int) $product['customer_group_id'] === $user->customerGroupId);
     }
 
     /**
@@ -642,7 +634,7 @@ class OrderService
             $units = [];
             foreach ($lines as $index => $line) {
                 $product = $locked[(int) $line['product']['id']] ?? null;
-                if ($product === null || !self::available($product, $user)) {
+                if ($product === null || !$this->products->isOrderable($product, $user->customerGroupId)) {
                     throw new OrderException('This product is not available.');
                 }
                 if (!ProductPricing::offersCycle($product, $line['cycle'])) {
