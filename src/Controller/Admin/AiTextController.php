@@ -15,6 +15,7 @@ use Nebrix\Http\Request;
 use Nebrix\Http\Response;
 use Nebrix\Marketing\Markdown as MarketingMarkdown;
 use Nebrix\Repository\ProductRepository;
+use Nebrix\Security\RateLimiter;
 use Nebrix\Settings\SettingsRepository;
 use Nebrix\Support\Markdown as HelpMarkdown;
 use Nebrix\View\Translator;
@@ -30,7 +31,11 @@ use Nebrix\View\Translator;
  */
 final class AiTextController extends Controller
 {
-    private const MAX_PREVIEW = 100000;
+    /** Characters of an edited draft the preview renders (longer drafts are previewed when saved). */
+    public const MAX_PREVIEW = 20000;
+
+    /** Previews per staff member and minute. */
+    public const PREVIEWS_PER_MINUTE = 30;
 
     public function __construct(
         private readonly TextGenerator $generator,
@@ -39,6 +44,7 @@ final class AiTextController extends Controller
         private readonly SettingsRepository $settings,
         private readonly Translator $translator,
         private readonly Config $config,
+        private readonly RateLimiter $limiter,
     ) {
     }
 
@@ -123,13 +129,26 @@ final class AiTextController extends Controller
         ]);
     }
 
-    /** Renders an edited Markdown draft with the safe renderer of its template (JSON, no API call). */
+    /**
+     * Renders an edited Markdown draft with the safe renderer of its
+     * template (JSON, no API call). Only while AI texts are switched on,
+     * limited per staff member and to MAX_PREVIEW characters.
+     */
     public function preview(Request $request): Response
     {
+        if (!$this->generator->enabled()) {
+            return $this->error('AI texts are switched off.', 'disabled', 404);
+        }
+        if (!$this->limiter->attempt('ai-preview:' . $this->user($request)->id, self::PREVIEWS_PER_MINUTE, 60)) {
+            return $this->error('Too many previews. Please wait a minute.', 'rate_limited', 429);
+        }
         $template = $request->string('template');
         $text = $request->input('text');
-        if (!TextTemplates::exists($template) || !is_string($text) || mb_strlen($text) > self::MAX_PREVIEW) {
+        if (!TextTemplates::exists($template) || !is_string($text)) {
             return $this->error('The preview could not be created.', 'invalid_input', 422);
+        }
+        if (mb_strlen($text) > self::MAX_PREVIEW) {
+            return $this->error('The preview is limited to :max characters.', 'invalid_input', 422, ['max' => self::MAX_PREVIEW]);
         }
 
         return Response::json(['ok' => true, 'html' => $this->markdown(TextTemplates::get($template)['preview'], $text)]);

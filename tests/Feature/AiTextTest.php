@@ -762,6 +762,45 @@ final class AiTextTest extends FeatureTestCase
         self::assertSame([], $this->http->history);
     }
 
+    public function testThePreviewNeedsAiTextsAndIsLimited(): void
+    {
+        $this->clock()->freeze(new DateTimeImmutable('2026-12-02 10:00:00', new DateTimeZone('UTC')));
+        $marta = $this->admin();
+        $preview = fn (string $text): Response => $this->post('/admin/ai/preview', ['template' => 'blog_post', 'text' => $text]);
+
+        // Switched off (the default): no rendering at all, also not for staff with ai.use.
+        $response = $preview('## Hallo');
+        self::assertSame(404, $response->status());
+        self::assertSame('disabled', $this->json($response)['code']);
+
+        // On: at most 20,000 characters (multibyte characters count once).
+        $this->enable();
+        self::assertSame(200, $preview(str_repeat('ä', 20000))->status());
+        $response = $preview(str_repeat('a', 20001));
+        self::assertSame(422, $response->status());
+        self::assertSame('The preview is limited to 20000 characters.', $this->json($response)['error']);
+
+        // 30 previews per staff member and minute (the two above count).
+        for ($i = 0; $i < 28; $i++) {
+            self::assertSame(200, $preview('**fett**')->status());
+        }
+        $response = $preview('**fett**');
+        self::assertSame(429, $response->status());
+        self::assertSame('rate_limited', $this->json($response)['code']);
+        $this->admin();
+        self::assertSame(200, $preview('**fett**')->status(), 'Another staff member has an own limit.');
+        $this->clock()->freeze(new DateTimeImmutable('2026-12-02 10:01:01', new DateTimeZone('UTC')));
+        $this->actingAs($marta);
+        self::assertSame(200, $preview('**fett**')->status(), 'A minute later it works again.');
+
+        // Pathological emphasis renders in linear time (the renderers were quadratic: about 6 s).
+        $started = microtime(true);
+        $response = $this->post('/admin/ai/preview', ['template' => 'help_article', 'text' => str_repeat('**a ', 5000)]);
+        self::assertSame(200, $response->status());
+        self::assertLessThan(1.0, microtime(true) - $started);
+        self::assertSame([], $this->http->history, 'Previews make no request to OpenAI.');
+    }
+
     public function testUsageOverview(): void
     {
         $this->enable();

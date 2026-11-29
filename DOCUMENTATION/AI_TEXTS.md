@@ -34,7 +34,7 @@ Staff can have **drafts** of marketing and support texts written by ChatGPT thro
 
 ## Using it
 
-* **AI text studio** – *Admin → Marketing → AI text studio* (`/admin/ai`, shown while switched on): choose a template, fill in the form, *Generate draft*, edit the result in the text fields, copy it (*Copy*). Markdown fields have a preview (*Update preview* after editing). The page also shows the usage (see below) and a privacy notice.
+* **AI text studio** – *Admin → Marketing → AI text studio* (`/admin/ai`, shown while switched on): choose a template, fill in the form, *Generate draft*, edit the result in the text fields, copy it (*Copy*). Markdown fields have a preview (*Update preview* after editing; `POST /admin/ai/preview` works only while AI texts are switched on and with a key, renders at most 20,000 characters and is limited to 30 previews per staff member and minute). The page also shows the usage (see below) and a privacy notice.
 * **"✨ Create with AI" buttons** open the same generator in a dialog in these forms; *Insert into the form* (per field) or *Insert all into the form* fills the form fields, the staff member then reviews and saves the form as usual:
 
 | Form | Templates | Fields filled |
@@ -74,7 +74,7 @@ The studio also offers the *Social media post* template (text + hashtags).
 
 ## Files
 
-`src/Ai/` (`TextGenerator`, `TextProvider`, `OpenAiProvider`, `TextTemplates`, `UsageLog`, `TextRequest`, `TextResult`, `AiException`), `src/Controller/Admin/AiTextController.php`, `config/routes/ai.php` (`GET /admin/ai`, `POST /admin/ai/generate`, `POST /admin/ai/preview`, all `auth` + `staff` + `permission:ai.use`, POST with CSRF token), `config/settings/ai.php`, `resources/views/admin/ai/` (`studio.twig`, `_generator.twig`, `_assist.twig`), `public/assets/js/ai-texts.js`, `public/assets/css/ai.css`, `resources/lang/de/ai.php`, migration `2026_11_30_000090_create_ai_usage.php`, tests `tests/Feature/AiTextTest.php` and `tests/Unit/Ai/TextTemplatesTest.php`.
+`src/Ai/` (`TextGenerator`, `TextProvider`, `OpenAiProvider`, `TextTemplates`, `UsageLog`, `TextRequest`, `TextResult`, `AiException`), `src/Controller/Admin/AiTextController.php`, `config/routes/ai.php` (`GET /admin/ai`, `POST /admin/ai/generate`, `POST /admin/ai/preview`, all `auth` + `staff` + `permission:ai.use`, POST with CSRF token), `config/settings/ai.php`, `resources/views/admin/ai/` (`studio.twig`, `_generator.twig`, `_assist.twig`), `public/assets/js/ai-texts.js`, `public/assets/css/ai.css`, `resources/lang/de/ai.php`, migration `2026_11_30_000090_create_ai_usage.php`, tests `tests/Feature/AiTextTest.php`, `tests/Unit/Ai/TextTemplatesTest.php` and `tests/Unit/View/MarkdownEmphasisTest.php` (renderer performance).
 
 The JavaScript is CSP-safe (no inline code): it posts the form with the CSRF token as `FormData` to the JSON endpoint, shows a loading state and errors, writes texts with `value`/`textContent`, and inserts only preview HTML produced by the panel's escaping Markdown renderers (`Nebrix\Marketing\Markdown` for blog, landing pages and newsletters, `Nebrix\Support\Markdown` for help articles).
 

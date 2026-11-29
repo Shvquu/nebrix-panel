@@ -36,7 +36,7 @@ Switch on in Settings → Marketing (*Show the blog on the website*). Admin → 
 
 ## Markdown
 
-`Nebrix\Marketing\Markdown` renders a safe subset for landing pages, posts and newsletters: headings (`#`/`##` → h2, `###` → h3, `####` → h4), paragraphs, lists, quotes, code, bold/italic, rules and links. All input is HTML-escaped first, so raw HTML is shown as text; links are only kept for `http(s)`, `mailto`, site-relative paths (`/products`) and anchors – `javascript:`, `data:`, `//host`, backslashes and quotes are shown as text. Links to other hosts get `rel="nofollow noopener"`. Images are not supported.
+`Nebrix\Marketing\Markdown` renders a safe subset for landing pages, posts and newsletters: headings (`#`/`##` → h2, `###` → h3, `####` → h4), paragraphs, lists, quotes, code, bold/italic, rules and links. All input is HTML-escaped first, so raw HTML is shown as text; links are only kept for `http(s)`, `mailto`, site-relative paths (`/products`) and anchors – `javascript:`, `data:`, `//host`, backslashes and quotes are shown as text. Links to other hosts get `rel="nofollow noopener"`. Images are not supported. Rendering takes linear time for any input: emphasis is paired in one pass (`Nebrix\View\MarkdownEmphasis`) and headings are parsed without lazy patterns, so unclosed `**`/`*`/`_` or long runs of `#` cannot slow a page down (checked by `tests/Unit/View/MarkdownEmphasisTest.php`).
 
 ## Review invitations
 
