@@ -12,7 +12,7 @@ Game servers (Pterodactyl) are offered per game: visitors and customers first ch
 | Short description | Card of the game picker, below the name on the game page, meta description. |
 | Description (Markdown) | Shown on the game page. The safe Markdown renderer of the marketing area: everything is escaped, links only `http(s)`, `mailto`, site paths. |
 | Cover image | PNG/JPEG, max. 2 MB and 4096×4096 px, ideally 16:9. Same handling as marketing images (type by content, metadata removed, random name), stored under `storage/uploads/games` – include it in backups. Use only images you may publish (no publisher logos without permission). |
-| Sort order, active | Order of the cards. Inactive games and their products disappear from the website and the store listing. |
+| Sort order, active | Order of the cards. Inactive games and their products disappear from the website, the store, the cart and the REST API, and the products can no longer be ordered (see *Inactive games*). |
 | Nest ID (1.x), egg ID, Docker image, environment | Pterodactyl mapping, used for every product of the game that does not set its own value (see below). Environment = JSON object of egg variables. |
 | Minimum memory / disk / CPU cores | Products of the game must include at least this much (the product form refuses less; a raised minimum lists the products below it on the game form). The game page shows them as "from …". |
 | Notes for the start | Plain text shown to customers on their game server (e.g. "The first start downloads the game files"). |
@@ -52,6 +52,14 @@ The game is read when the server is set up, so a corrected game mapping also hel
 * The customer menu has the group **Game servers**. `/store?group=gameserver` shows game cards (with the lowest price for the customer and the number of offers), `/store?group=gameserver&game={game}` the packages and configurators of that game. A search shows packages directly (with their game). The order page names the game and links back to it.
 * Order items (`nx_order_items.game_id`, `game_name`) and services (`nx_services.game_id`, `game_name`) keep the game and its name **as ordered** – renaming the game later does not change orders, invoices or services. The customer's service list and page, the admin service list and page show "Game server · Minecraft"; the admin order page shows the game per item.
 
+## Inactive games
+
+Deactivating a game stops its sales; it does not touch existing servers:
+
+* Its products are no longer orderable anywhere: the store (listing, game page and `/store/{product}` – 404), the cart (adding is refused; items added before show "This product is not available." and the checkout is refused), the REST API (`GET /api/v1/products` does not list them, `GET /api/v1/products/{id}` and `POST /api/v1/orders` answer 404) and the order transaction itself (checked again with the product rows locked). The rule is part of orderability: `ProductRepository::GAME_ACTIVE` (SQL, used by `orderable()`, `publicListing()` and the package-change candidates) and `ProductRepository::isOrderable()` / `gameActive()` (one product: order service, store, API).
+* Package changes: products of an inactive game are not offered as targets – neither to the customer nor to staff – and services of the game cannot change their configured resources.
+* **Existing services keep running and renewing**: renewal invoices, payment, suspension and termination work as before, orders placed before are still set up with the game's mapping, and the service page keeps the game's notes. Activating the game again makes its products orderable again.
+
 ## Singular and plural
 
 `Translator::plural($message, $count, $replace)` / `pluralTo($locale, …)` choose between the forms of a text written as `singular|plural` – in the key and in the translation (`':n database|:n databases' => ':n Datenbank|:n Datenbanken'`). `:n` and `:count` are replaced by the number; a text without `|` is used as is. Templates use the filter `text|plural(count, params)` (a `null` count translates normally). English and German use "exactly one = singular"; `Translator::pluralIndex()` is the place for languages with other rules. Resource texts of package cards, configurators (also the live preview in `website.js`), order items and upgrade invoices use it; `tests/Unit/View/PluralTest.php` checks that every text with forms has a German translation with the same number of forms.
@@ -72,6 +80,6 @@ Feature and integration tests against MariaDB. Pterodactyl is **tested against a
 ## Limitations
 
 * Landing pages can show the packages of the game server page (with tabs per game) but cannot be limited to one game yet; use a product line for that.
-* The REST API lists game server products without their game.
+* The REST API lists game server products without their game (products of inactive games are not listed).
 * A product moved to another game keeps existing services on their ordered game; their package changes are offered within that game only.
 * Images are stored as uploaded apart from the removed metadata (no resizing).

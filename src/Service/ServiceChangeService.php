@@ -171,8 +171,8 @@ class ServiceChangeService
     public function configurationOffer(Service $service, User $owner, array $input, bool $selfService = true): array
     {
         $product = $service->productId !== null ? $this->products->find($service->productId) : null;
-        // The product must still offer the service's billing cycle: the new price is one of that cycle.
-        if ($product === null || !ProductConfigurator::enabled($product) || !$product['is_active'] || !ProductPricing::offersCycle($product, $service->billingCycle)) {
+        // The product must still be on sale (also its game) and offer the service's billing cycle: the new price is one of that cycle.
+        if ($product === null || !ProductConfigurator::enabled($product) || !$product['is_active'] || !$this->products->gameActive($product) || !ProductPricing::offersCycle($product, $service->billingCycle)) {
             throw new ServiceChangeException('The resources of this service cannot be changed here.');
         }
         $choice = ProductConfigurator::resolve($product, $input);
@@ -218,7 +218,7 @@ class ServiceChangeService
     public function configurationRanges(Service $service): ?array
     {
         $product = $service->productId !== null ? $this->products->find($service->productId) : null;
-        $ranges = $product !== null && (bool) $product['is_active'] ? ProductConfigurator::ranges($product) : null;
+        $ranges = $product !== null && (bool) $product['is_active'] && $this->products->gameActive($product) ? ProductConfigurator::ranges($product) : null;
 
         return $ranges !== null ? ['ranges' => $ranges, 'current' => ProductConfigurator::choiceOf($service->category, $service->config)] : null;
     }
@@ -618,20 +618,22 @@ class ServiceChangeService
         if ($selfService && $group === '') {
             return [];
         }
-        // The target must offer the service's billing cycle (its own or an additional one; filtered below).
-        $sql = 'SELECT `id` FROM `nx_products` WHERE `id` <> ? AND `category` = ? AND `currency` = ? AND `is_active` = 1
-                  AND ' . ($current['integration_id'] !== null ? '`integration_id` = ?' : '`integration_id` IS NULL');
+        // The target must offer the service's billing cycle (its own or an additional one; filtered below)
+        // and be on sale: active, and of no game or an active one (also for staff).
+        $sql = 'SELECT p.`id` FROM `nx_products` p WHERE p.`id` <> ? AND p.`category` = ? AND p.`currency` = ? AND p.`is_active` = 1
+                  AND ' . ProductRepository::GAME_ACTIVE . '
+                  AND ' . ($current['integration_id'] !== null ? 'p.`integration_id` = ?' : 'p.`integration_id` IS NULL');
         $params = [(int) $current['id'], (string) $current['category'], (string) $current['currency']];
         if ($current['integration_id'] !== null) {
             $params[] = (int) $current['integration_id'];
         }
         if ($selfService) {
-            $sql .= ' AND `upgrade_group` = ? AND `is_visible` = 1';
+            $sql .= ' AND p.`upgrade_group` = ? AND p.`is_visible` = 1';
             $params[] = $group;
         }
         $owner = $this->users->find($service->userId);
         $products = [];
-        foreach ($this->db->fetchAll($sql . ' ORDER BY `price`, `sort_order`, `name`', $params) as $row) {
+        foreach ($this->db->fetchAll($sql . ' ORDER BY p.`price`, p.`sort_order`, p.`name`', $params) as $row) {
             $product = $this->products->find((int) $row['id']);
             if ($product === null || !ProductPricing::offersCycle($product, $service->billingCycle)) {
                 continue;

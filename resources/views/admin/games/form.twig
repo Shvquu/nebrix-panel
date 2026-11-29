@@ -20,7 +20,7 @@
                 {{ f.textarea('short_description', 'Short description', g.short_description|default(''), {rows: 2, maxlength: 300, help: 'Shown on the game card and below the name of the game.'}) }}
                 {{ f.textarea('description', 'Description (Markdown)', g.description|default(''), {rows: 8, class: 'mono', help: 'Shown on the page of the game. Markdown: ## heading, **bold**, *italic*, - lists, [link text](https://…). HTML is shown as text.'}) }}
                 {{ f.input('sort_order', 'Sort order', g.sort_order|default(0), 'number') }}
-                {{ f.checkbox('is_active', 'Active (shown on the website and in the store)', g ? g.is_active : true) }}
+                {{ f.checkbox('is_active', 'Active (shown on the website and in the store)', g ? g.is_active : true, {help: 'Products of an inactive game cannot be ordered or chosen for a package change; existing servers keep running and renewing.'}) }}
             </div>
         </div>
         <div class="card">

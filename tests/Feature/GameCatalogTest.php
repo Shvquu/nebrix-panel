@@ -406,6 +406,105 @@ final class GameCatalogTest extends FeatureTestCase
         self::assertNotContains('Legacy Server', $targets);
     }
 
+    public function testProductsOfAnInactiveGameCannotBeOrderedAnywhere(): void
+    {
+        $this->app->container()->get(\Nebrix\Settings\SettingsRepository::class)->set('api.enabled', true);
+        $games = $this->app->container()->get(GameRepository::class);
+        $orders = $this->app->container()->get(OrderService::class);
+        $minecraft = $this->game('Minecraft', 'minecraft');
+        $hidden = $this->game('Hidden', 'hidden', ['is_active' => 0]);
+        $secret = $this->package('Secret Server', 999, $hidden);
+        $small = $this->package('Minecraft S', 499, $minecraft, ['configurator' => true, 'cfg_max_memory_gb' => 16, 'cfg_price_memory_gb' => '1.00'], ['upgrade_group' => 'games']);
+        $large = $this->package('Minecraft L', 1499, $minecraft, ['memory_mb' => 8192], ['upgrade_group' => 'games']);
+        $legacy = $this->package('Legacy Server', 899, null);
+        $slug = (string) $this->db->fetchValue('SELECT slug FROM nx_products WHERE id = ?', [$secret]);
+        $customer = $this->createUser();
+
+        // Store: neither the order page nor the order (the slug is enough to try).
+        $this->actingAs($customer);
+        self::assertSame(404, $this->get('/store/' . $slug)->status());
+        self::assertSame(404, $this->post('/store/' . $slug, ['accept_terms' => '1', 'server_name' => 'Evil'])->status());
+        // Order service (also used by the REST API and the cart).
+        try {
+            $orders->place($customer, $secret, ['server_name' => 'Evil'], '127.0.0.1');
+            self::fail('A product of an inactive game was ordered.');
+        } catch (\Nebrix\Billing\OrderException $exception) {
+            self::assertSame('This product is not available.', $exception->getMessage());
+        }
+        // Cart: cannot be added; an item added while the game was active cannot be checked out.
+        $this->post('/cart/items', ['product_id' => (string) $secret, 'server_name' => 'Evil']);
+        self::assertSame(0, (int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_cart_items'));
+        $this->assertRedirect($this->post('/cart/items', ['product_id' => (string) $small, 'server_name' => 'Survival']), '/cart');
+        $this->assertRedirect($this->post('/cart/items', ['product_id' => (string) $legacy, 'server_name' => 'Old']), '/cart');
+        self::assertSame(1, preg_match('/name="total" value="(\d+)"/', $this->get('/cart')->body(), $match));
+        $games->save($minecraft, ['is_active' => 0]);
+        self::assertStringContainsString('This product is not available.', $this->get('/cart')->body());
+        $this->post('/cart/checkout', ['accept_terms' => '1', 'total' => $match[1]]);
+        self::assertSame(2, (int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_cart_items'), 'The cart is kept.');
+        self::assertSame(0, (int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_orders WHERE user_id = ?', [$customer->id]), 'Nothing was ordered.');
+        // The order transaction checks the game again (deactivated after the checks before it).
+        $games->save($minecraft, ['is_active' => 1]);
+        $line = $orders->prepareLine($customer, $orders->orderable($customer, $small), ['server_name' => 'Survival'], null);
+        $games->save($minecraft, ['is_active' => 0]);
+        $submit = new \ReflectionMethod(OrderService::class, 'submit');
+        try {
+            $submit->invoke($orders, $customer, [$line], '127.0.0.1', null);
+            self::fail('The order transaction accepted a product of an inactive game.');
+        } catch (\Nebrix\Billing\OrderException $exception) {
+            self::assertSame('This product is not available.', $exception->getMessage());
+        }
+
+        // REST API: not listed, not shown, not orderable.
+        $token = $this->app->container()->get(\Nebrix\Api\ApiTokenService::class)->create($customer, 'Test', ['products:read', 'orders:create'], 30, [], '127.0.0.1')['secret'];
+        $api = fn (string $method, string $uri, ?array $json = null): \Nebrix\Http\Response => $this->app->handle(\Nebrix\Http\Request::create($method, $uri, [], [], ['REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => 'localhost', 'HTTP_ACCEPT' => 'application/json', 'HTTP_AUTHORIZATION' => 'Bearer ' . $token] + ($json !== null ? ['CONTENT_TYPE' => 'application/json'] : []), $json !== null ? (string) json_encode($json) : ''));
+        $listed = array_column((array) (json_decode($api('GET', '/api/v1/products?per_page=100')->body(), true)['data'] ?? []), 'id');
+        self::assertContains($legacy, $listed);
+        foreach ([$secret, $small, $large] as $id) {
+            self::assertNotContains($id, $listed);
+            self::assertSame(404, $api('GET', '/api/v1/products/' . $id)->status());
+        }
+        self::assertSame(404, $api('POST', '/api/v1/orders', ['product_id' => $secret, 'accept_terms' => true, 'options' => ['server_name' => 'Evil']])->status());
+        self::assertSame(0, (int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_orders WHERE user_id = ?', [$customer->id]));
+
+        // A service of the game keeps running and renewing, but cannot change to a package of the inactive game.
+        $games->save($minecraft, ['is_active' => 1]);
+        $order = $orders->place($customer, $small, ['server_name' => 'Survival'], '127.0.0.1');
+        $total = (int) $this->db->fetchValue('SELECT total FROM nx_invoices WHERE id = ?', [$order['invoice_id']]);
+        $this->app->container()->get(PaymentService::class)->recordPayment('manual', 'bank-inactive', (int) $order['invoice_id'], $total, 'EUR');
+        $this->app->container()->get(ProvisioningService::class)->fulfilOrder((int) $order['order_id']);
+        $serviceId = (int) $this->db->fetchValue('SELECT s.id FROM nx_services s JOIN nx_order_items oi ON oi.id = s.order_item_id WHERE oi.order_id = ?', [$order['order_id']]);
+        $this->db->update('nx_services', ['status' => 'active'], ['id' => $serviceId]);
+        $services = $this->app->container()->get(\Nebrix\Service\ServiceRepository::class);
+        $changes = $this->app->container()->get(\Nebrix\Service\ServiceChangeService::class);
+        $service = $services->find($serviceId) ?? throw new \RuntimeException('missing');
+        self::assertContains('Minecraft L', array_map(static fn (array $t): string => (string) $t['product']['name'], $changes->adminTargets($service, $customer)));
+        self::assertNotNull($changes->configurationRanges($service));
+
+        $games->save($minecraft, ['is_active' => 0]);
+        self::assertSame([], $changes->adminTargets($service, $customer), 'Not even staff switch to a package of an inactive game.');
+        self::assertSame([], $changes->options($service, $customer)['targets']);
+        try {
+            $changes->request($service, $customer, $large, null, '127.0.0.1', true, true);
+            self::fail('Changed to a package of an inactive game.');
+        } catch (\Nebrix\Service\ServiceChangeException $exception) {
+            self::assertSame('This package is not available for your service.', $exception->getMessage());
+        }
+        self::assertNull($changes->configurationRanges($service), 'No resource changes of a product of an inactive game.');
+        try {
+            $changes->configurationOffer($service, $customer, ['memory_gb' => '8']);
+            self::fail('Offered new resources for a product of an inactive game.');
+        } catch (\Nebrix\Service\ServiceChangeException $exception) {
+            self::assertSame('The resources of this service cannot be changed here.', $exception->getMessage());
+        }
+        self::assertSame('active', $this->db->fetchValue('SELECT status FROM nx_services WHERE id = ?', [$serviceId]));
+        self::assertNotNull($this->app->container()->get(\Nebrix\Billing\InvoiceService::class)->createRenewal($service), 'Renewals continue.');
+
+        // Active again: orderable again.
+        $games->save($hidden, ['is_active' => 1]);
+        self::assertSame(200, $this->get('/store/' . $slug)->status());
+        self::assertContains($secret, array_column((array) (json_decode($api('GET', '/api/v1/products?per_page=100')->body(), true)['data'] ?? []), 'id'));
+    }
+
     private function url(string $path): string
     {
         return rtrim($this->app->container()->get(Config::class)->string('app.url'), '/') . $path;

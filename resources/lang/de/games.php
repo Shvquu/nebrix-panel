@@ -54,6 +54,7 @@ return [
     'Description (Markdown)' => 'Beschreibung (Markdown)',
     'Shown on the page of the game. Markdown: ## heading, **bold**, *italic*, - lists, [link text](https://…). HTML is shown as text.' => 'Wird auf der Seite des Spiels angezeigt. Markdown: ## Überschrift, **fett**, *kursiv*, - Listen, [Linktext](https://…). HTML wird als Text angezeigt.',
     'Active (shown on the website and in the store)' => 'Aktiv (auf der Website und im Shop sichtbar)',
+    'Products of an inactive game cannot be ordered or chosen for a package change; existing servers keep running and renewing.' => 'Produkte eines inaktiven Spiels können nicht bestellt und nicht für einen Paketwechsel gewählt werden; bestehende Server laufen weiter und verlängern sich.',
     'Image' => 'Bild',
     'Cover image (optional)' => 'Titelbild (optional)',
     'PNG or JPEG, max. 2 MB and 4096×4096 pixels, ideally 16:9 (e.g. 640×360). Use only images you may publish – no logos of game publishers without permission.' => 'PNG oder JPEG, max. 2 MB und 4096×4096 Pixel, am besten 16:9 (z. B. 640×360). Verwenden Sie nur Bilder, die Sie veröffentlichen dürfen – keine Logos von Spieleherstellern ohne Erlaubnis.',

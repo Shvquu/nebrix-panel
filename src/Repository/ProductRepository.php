@@ -17,6 +17,14 @@ class ProductRepository
         'game_id',
     ];
 
+    /**
+     * SQL condition on a product row aliased "p": the product belongs to no
+     * game or to an active one. Products of a deactivated game cannot be
+     * ordered anywhere (store, cart, REST API, package changes); services
+     * that already exist keep running and renewing.
+     */
+    public const GAME_ACTIVE = '(p.`game_id` IS NULL OR EXISTS (SELECT 1 FROM `nx_games` g WHERE g.`id` = p.`game_id` AND g.`is_active` = 1))';
+
     public function __construct(
         private readonly Connection $db,
         private readonly Clock $clock,
@@ -73,7 +81,7 @@ class ProductRepository
     }
 
     /**
-     * Products a customer may order.
+     * Products a customer may order (in stock and isOrderable()).
      *
      * @return list<array<string, mixed>>
      */
@@ -82,13 +90,45 @@ class ProductRepository
         return array_map(
             fn (array $row): array => (array) $this->decode($row),
             $this->db->fetchAll(
-                'SELECT * FROM `nx_products`
-                 WHERE `is_active` = 1 AND `is_visible` = 1 AND (`stock` IS NULL OR `stock` > 0)
-                   AND (`customer_group_id` IS NULL OR `customer_group_id` = ?)
-                 ORDER BY `category`, `sort_order`, `price`',
+                'SELECT p.* FROM `nx_products` p
+                 WHERE p.`is_active` = 1 AND p.`is_visible` = 1 AND (p.`stock` IS NULL OR p.`stock` > 0)
+                   AND (p.`customer_group_id` IS NULL OR p.`customer_group_id` = ?)
+                   AND ' . self::GAME_ACTIVE . '
+                 ORDER BY p.`category`, p.`sort_order`, p.`price`',
                 [$customerGroupId ?? 0],
             ),
         );
+    }
+
+    /**
+     * Whether a customer of the group may order the product: active,
+     * visible, for everyone or for this group, and of no game or an active
+     * one (the rules of orderable() for one product; stock is checked by
+     * the caller).
+     *
+     * @param array<string, mixed> $product
+     */
+    public function isOrderable(array $product, ?int $customerGroupId): bool
+    {
+        return (bool) $product['is_active'] && (bool) $product['is_visible']
+            && ($product['customer_group_id'] === null || (int) $product['customer_group_id'] === $customerGroupId)
+            && $this->gameActive($product);
+    }
+
+    /**
+     * Whether the product belongs to no game or to an active one
+     * (GAME_ACTIVE for one product).
+     *
+     * @param array<string, mixed> $product
+     */
+    public function gameActive(array $product): bool
+    {
+        $gameId = $product['game_id'] ?? null;
+        if ($gameId === null) {
+            return true;
+        }
+
+        return $this->db->fetchValue('SELECT 1 FROM `nx_games` WHERE `id` = ? AND `is_active` = 1', [(int) $gameId]) !== null;
     }
 
     /**
@@ -184,8 +224,9 @@ class ProductRepository
     }
 
     /**
-     * Products for the public website: active, visible and not reserved for
-     * a customer group – sold-out ones included (shown as sold out).
+     * Products for the public website: active, visible, not reserved for a
+     * customer group and of no game or an active one – sold-out ones
+     * included (shown as sold out).
      *
      * @return list<array<string, mixed>>
      */
@@ -193,7 +234,7 @@ class ProductRepository
     {
         return array_map(
             fn (array $row): array => (array) $this->decode($row),
-            $this->db->fetchAll('SELECT * FROM `nx_products` WHERE `is_active` = 1 AND `is_visible` = 1 AND `customer_group_id` IS NULL ORDER BY `category`, `sort_order`, `price`'),
+            $this->db->fetchAll('SELECT p.* FROM `nx_products` p WHERE p.`is_active` = 1 AND p.`is_visible` = 1 AND p.`customer_group_id` IS NULL AND ' . self::GAME_ACTIVE . ' ORDER BY p.`category`, p.`sort_order`, p.`price`'),
         );
     }
 
