@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Nebrix\Dashboard;
 
 use DateTimeImmutable;
+use Nebrix\Account\TeamService;
+use Nebrix\Auth\User;
 use Nebrix\Catalog\ProductCategory;
 use Nebrix\Core\Clock;
 use Nebrix\Database\Connection;
 use Nebrix\Integration\IntegrationRepository;
 use Nebrix\Service\Service;
+use Nebrix\Service\ServiceRepository;
 
 /**
  * View models of the service cards (service list and dashboard): game
@@ -19,6 +22,7 @@ use Nebrix\Service\Service;
  * renders fast; live values (mini graphs) are loaded per card afterwards.
  *
  * Addresses are only shown while a service is active or suspended.
+ * Customer labels (nickname, color, tags) come from ServiceLabels.
  */
 class ServiceCards
 {
@@ -32,7 +36,63 @@ class ServiceCards
         private readonly IntegrationRepository $integrations,
         private readonly Clock $clock,
         private readonly Sparklines $sparklines,
+        private readonly ServiceLabels $labels,
+        private readonly ServiceRepository $services,
+        private readonly TeamService $team,
     ) {
+    }
+
+    /**
+     * The service list of a user: own and shared services, filtered by a
+     * search text and a tag (both optional).
+     *
+     * @return array{services: list<Service>, shared: list<array{service: Service, owner: string, permissions: list<string>}>, cards: list<array<string, mixed>>, shared_cards: list<array<string, mixed>>, tags: list<string>, q: string, tag: string, total: int, label_colors: array<string, string>}
+     */
+    public function listing(User $user, string $search = '', string $tag = ''): array
+    {
+        $services = $this->services->forUser($user->id);
+        $shared = $this->team->sharedServices($user);
+        $cards = $this->build($services);
+        $sharedCards = $this->buildShared($shared);
+
+        $tags = [];
+        foreach ([...$cards, ...$sharedCards] as $card) {
+            foreach ($card['tags'] as $name) {
+                $tags[mb_strtolower($name)] ??= $name;
+            }
+        }
+        uasort($tags, 'strnatcasecmp');
+        $search = mb_substr(trim($search), 0, 100);
+        $tag = isset($tags[mb_strtolower(trim($tag))]) ? $tags[mb_strtolower(trim($tag))] : '';
+
+        return [
+            'services' => $services,
+            'shared' => $shared,
+            'cards' => self::filter($cards, $search, $tag),
+            'shared_cards' => self::filter($sharedCards, $search, $tag),
+            'tags' => array_values($tags),
+            'q' => $search,
+            'tag' => $tag,
+            'total' => count($cards) + count($sharedCards),
+            'label_colors' => ServiceLabels::COLOR_NAMES,
+        ];
+    }
+
+    /**
+     * @param list<array<string, mixed>> $cards
+     * @return list<array<string, mixed>>
+     */
+    public static function filter(array $cards, string $search, string $tag): array
+    {
+        $needle = mb_strtolower(trim($search));
+
+        return array_values(array_filter($cards, static function (array $card) use ($needle, $tag): bool {
+            if ($tag !== '' && !in_array(mb_strtolower($tag), array_map('mb_strtolower', $card['tags']), true)) {
+                return false;
+            }
+
+            return $needle === '' || str_contains((string) $card['search'], $needle);
+        }));
     }
 
     /**
@@ -47,16 +107,26 @@ class ServiceCards
         }
         $games = $this->games($services);
         $templates = $this->templates($services);
+        $labels = $this->labels->forServices(array_map(static fn (Service $s): int => $s->id, $services));
         $voiceHosts = [];
 
         $cards = [];
         foreach ($services as $service) {
             $live = in_array($service->status, [Service::STATUS_ACTIVE, Service::STATUS_SUSPENDED], true);
             $game = $games[(int) ($service->attributes['game_id'] ?? 0)] ?? null;
+            $label = $labels[$service->id] ?? ['nickname' => null, 'color' => null, 'tags' => []];
+            $sharedWith = $shared[$service->id] ?? null;
             $card = [
                 'id' => $service->id,
                 'service' => $service,
-                'name' => $service->name,
+                // The customer's nickname replaces the product name; the product name stays visible.
+                'name' => $label['nickname'] ?? $service->name,
+                'product_name' => $service->name,
+                'nickname' => $label['nickname'],
+                'color' => $label['color'],
+                'tags' => $label['tags'],
+                // Owner and team members with the manage permission may change the labels.
+                'can_label' => $sharedWith === null || in_array('services.manage', $sharedWith['permissions'], true),
                 'category' => $service->category,
                 'group' => ProductCategory::groupOf($service->category),
                 'game_name' => $service->attributes['game_name'] ?? null,
@@ -67,7 +137,7 @@ class ServiceCards
                 'ssh' => null,
                 'domain' => null,
                 'live' => $live,
-                'shared' => $shared[$service->id] ?? null,
+                'shared' => $sharedWith,
                 // Mini graphs (loaded per visible card) and, for game servers, the address found by them.
                 'sparkline' => $this->sparklines->available($service),
                 'address_pending' => false,
@@ -111,6 +181,10 @@ class ServiceCards
             } elseif ($service->category === ProductCategory::DOMAIN) {
                 $card['domain'] = $this->domain($service);
             }
+            $card['search'] = mb_strtolower(implode(' ', array_filter([
+                '#' . $service->id, $service->name, $label['nickname'], $card['game_name'], $card['os_name'], $sharedWith['owner'] ?? null,
+                implode(' ', $label['tags']), implode(' ', array_column($card['addresses'], 'value')), $card['domain']['name'] ?? null,
+            ], static fn (mixed $v): bool => is_string($v) && $v !== '')));
             $cards[] = $card;
         }
 

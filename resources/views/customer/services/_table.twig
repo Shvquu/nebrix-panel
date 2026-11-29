@@ -4,8 +4,8 @@
     <thead><tr><th>{{ 'Service'|t }}</th><th>{{ shared ? 'Account'|t : 'Type'|t }}</th><th>{{ 'Address'|t }}</th><th>{{ 'Status'|t }}</th><th>{{ 'Next due'|t }}</th><th class="text-right">{{ 'Price'|t }}</th><th></th></tr></thead>
     <tbody>
     {% for card in cards %}{% set s = card.service %}
-        <tr data-service-row="{{ s.id }}">
-            <td><a href="/services/{{ s.id }}"><strong>{{ card.name }}</strong></a>{% if shared %} <span class="small muted">{{ include('partials/service_type.twig', {category: s.category, game: card.game_name}) }}</span>{% endif %}</td>
+        <tr data-service-row="{{ s.id }}" data-search="{{ card.search }}">
+            <td>{% if card.color %}<span class="dash-dot dash-color-{{ card.color }}" aria-hidden="true"></span>{% endif %}<a href="/services/{{ s.id }}"><strong>{{ card.name }}</strong></a>{% if card.nickname %} <span class="small muted">{{ card.product_name }}</span>{% endif %}{% for tag in card.tags %} <a class="dash-tag" href="/services?tag={{ tag|url_encode }}">{{ tag }}</a>{% endfor %}{% if shared %} <span class="small muted">{{ include('partials/service_type.twig', {category: s.category, game: card.game_name}) }}</span>{% endif %}</td>
             {% if shared %}<td>{{ card.shared.owner }}</td>{% else %}<td>{{ include('partials/service_type.twig', {category: s.category, game: card.game_name}) }}</td>{% endif %}
             <td>{% set first = card.addresses|first %}{% if first %}<span class="dash-inline-copy"><code>{{ first.value }}</code>{{ m.copy(first.value, first.label|t) }}</span>{% elseif card.domain %}<span class="dash-inline-copy"><code>{{ card.domain.name }}</code>{{ m.copy(card.domain.name, 'Domain'|t) }}</span>{% else %}<span class="muted">–</span>{% endif %}</td>
             <td><span class="badge {{ s.status|status_class }}">{{ s.status|t }}</span></td>

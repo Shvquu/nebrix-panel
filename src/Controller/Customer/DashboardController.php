@@ -88,6 +88,7 @@ final class DashboardController extends Controller
             'discord_enabled' => $this->discord->isEnabled(),
             'discord' => $this->discord->link($user->id),
             'discord_invite' => $this->discord->inviteUrl(),
+            'label_colors' => \Nebrix\Dashboard\ServiceLabels::COLOR_NAMES,
         ]);
     }
 

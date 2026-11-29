@@ -3,7 +3,7 @@
 {% import 'customer/services/_macros.twig' as m %}
 {% set s = card.service %}
 {% set groups = portal_groups() %}
-<article class="p-card dash-card{{ card.cover ? ' has-cover' : '' }}{{ compact|default(false) ? ' is-compact' : '' }}" data-service-card="{{ s.id }}">
+<article class="p-card dash-card{{ card.cover ? ' has-cover' : '' }}{{ card.color ? ' has-color dash-color-' ~ card.color : '' }}{{ compact|default(false) ? ' is-compact' : '' }}" data-service-card="{{ s.id }}" data-search="{{ card.search }}">
     {% if card.cover %}
     <div class="dash-card-cover"><img src="{{ card.cover }}" alt="" width="640" height="360" loading="lazy" decoding="async"></div>
     {% endif %}
@@ -12,11 +12,20 @@
             <span class="dash-card-logo" aria-hidden="true">{% if card.os %}{{ m.os_logo(card.os) }}{% else %}{{ i.icon(groups[card.group].icon|default('box')) }}{% endif %}</span>
             <div class="dash-card-title">
                 <h3><a href="/services/{{ s.id }}">{{ card.name }}</a></h3>
-                <div class="small muted">{{ include('partials/service_type.twig', {category: s.category, game: card.game_name}) }}{% if card.os_name %} · {{ card.os_name }}{% endif %} · #{{ s.id }}</div>
+                <div class="small muted">{% if card.nickname %}{{ card.product_name }} · {% endif %}{{ include('partials/service_type.twig', {category: s.category, game: card.game_name}) }}{% if card.os_name %} · {{ card.os_name }}{% endif %} · #{{ s.id }}</div>
             </div>
             <span class="badge {{ s.status|status_class }}">{{ s.status|t }}</span>
+            {% if card.can_label %}
+            {% set label_text = card.nickname or card.color or card.tags is not empty ? 'Edit label'|t : 'Add label'|t %}
+            <button type="button" class="dash-label-btn" data-label-edit data-action="/services/{{ s.id }}/labels" data-service="{{ card.product_name }} #{{ s.id }}" data-nickname="{{ card.nickname }}" data-color="{{ card.color }}" data-tags="{{ card.tags|join(', ') }}" aria-label="{{ label_text }}: {{ card.name }}" title="{{ label_text }}" hidden>{{ i.icon('tag') }}</button>
+            {% endif %}
         </header>
         {% if card.shared %}<p class="dash-card-owner small muted">{{ i.icon('users') }} {{ 'Shared by :owner'|t({owner: card.shared.owner}) }}</p>{% endif %}
+        {% if card.tags is not empty %}
+        <ul class="dash-tags" aria-label="{{ 'Tags'|t }}">
+            {% for tag in card.tags %}<li><a class="dash-tag" href="/services?tag={{ tag|url_encode }}" title="{{ 'Show services with this tag'|t }}">{{ tag }}</a></li>{% endfor %}
+        </ul>
+        {% endif %}
         {% set address_slot = card.address_pending and card.sparkline %}
         {% if card.addresses is not empty or card.ssh or card.domain or address_slot %}
         <dl class="dash-facts">

@@ -79,3 +79,37 @@ library). The data is loaded per card when it scrolls into view
 
 Setting (Admin → Settings → System → Customer dashboard):
 `dashboard.sparklines` (default on).
+
+## Nicknames, colors and tags
+
+Customers label their services (`Nebrix\Dashboard\ServiceLabels`, table
+`nx_service_labels`, one row per service): a **nickname** shown instead of the
+product name (the product name stays visible below it), a **color** from a fixed
+palette (red, orange, yellow, green, teal, blue, indigo, purple, pink, gray – a
+colored top edge on the card, a dot in the table) and up to **5 tags**.
+
+* Edited in a dialog (`<dialog>`, opened by the tag button of a card,
+  `public/assets/js/dashboard/labels.js`; Escape and the backdrop close it, focus
+  returns to the button) that posts `POST /services/{id}/labels`
+  (`nickname`, `color`, `tags` comma-separated or as list, `return_to` =
+  `/services` or `/dashboard`). Without JavaScript the button stays hidden.
+* **Who may change labels**: the owner and team members with the permission
+  `services.manage` for that service. Members with `services.view` only see the
+  labels (POST → 403, no edit button); everybody else gets 404. The customer
+  group's "manage services" switch does not apply – labels do not change the
+  service. The labels belong to the service, so owner and team see the same ones;
+  `updated_by` records who changed them last; every change is audit-logged
+  (`service.labels_updated`, only whether a nickname is set, the color and the
+  number of tags).
+* **Validation**: nickname ≤ 60 characters, tags ≤ 24 characters each and only
+  letters, digits, spaces and `- _ . # +`; control, format and bidi characters are
+  removed and whitespace is collapsed; duplicate tags (case-insensitive) are
+  dropped; colors only from the palette. Errors are shown as a message, nothing is
+  stored. All values are escaped by Twig (also in `data-*` attributes).
+* **Rate limit**: 60 changes per user and 10 minutes.
+* **Search and tag filter** on the service list (`GET /services?q=…&tag=…`,
+  server-side, works without JavaScript): the search covers name, nickname, game,
+  operating system, tags, addresses, domain, owner of shared services and the
+  number (`#12`); tags match case-insensitively, unknown tags are ignored. While
+  typing, the list is filtered instantly in the browser as well; the number of
+  shown services is announced to screen readers.

@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="{{ asset('css/dashboard.css') }}">
 <div class="page-header"><div><h1>{{ 'My services'|t }}</h1></div>
     <div class="dash-header-actions">
-        {% if cards is not empty or shared_cards is not empty %}
+        {% if total > 0 %}
         <div class="dash-viewtoggle" role="group" aria-label="{{ 'Display'|t }}" data-view-toggle hidden>
             <button type="button" class="dash-view-btn" data-view="cards" aria-pressed="true">{{ i.icon('grid') }}<span>{{ 'Cards'|t }}</span></button>
             <button type="button" class="dash-view-btn" data-view="table" aria-pressed="false">{{ i.icon('list') }}<span>{{ 'Table'|t }}</span></button>
@@ -14,6 +14,26 @@
         <a class="btn btn-primary" href="/store">{{ 'Order new service'|t }}</a>
     </div>
 </div>
+
+{% if total > 0 %}
+<form class="dash-filter" method="get" action="/services" role="search" aria-label="{{ 'Search services'|t }}">
+    <div class="dash-filter-search">
+        {{ i.icon('search') }}
+        <label class="sr-only" for="service-search">{{ 'Search services'|t }}</label>
+        <input type="search" id="service-search" name="q" value="{{ q }}" maxlength="100" placeholder="{{ 'Name, tag, address …'|t }}" data-service-search>
+    </div>
+    {% if tags is not empty %}
+    <label class="sr-only" for="service-tag">{{ 'Tag'|t }}</label>
+    <select id="service-tag" name="tag" data-autosubmit>
+        <option value="">{{ 'All tags'|t }}</option>
+        {% for name in tags %}<option value="{{ name }}"{{ name == tag ? ' selected' : '' }}>{{ name }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    <button type="submit" class="btn btn-outline">{{ 'Search'|t }}</button>
+    {% if q or tag %}<a class="btn btn-link" href="/services">{{ 'Reset filter'|t }}</a>{% endif %}
+    <p class="sr-only" role="status" data-filter-status data-message="{{ ':count services shown'|t }}"></p>
+</form>
+{% endif %}
 
 {% if cards is not empty %}
 <div data-view-panel="cards">
@@ -24,7 +44,9 @@
 <div data-view-panel="table" class="hidden">
     {{ include('customer/services/_table.twig', {cards: cards, shared: false}) }}
 </div>
-{% else %}
+{% elseif total > 0 and (q or tag) and shared_cards is empty %}
+<div class="p-card p-empty"><div><strong>{{ 'No services match your search.'|t }}</strong></div><div class="p-empty-actions"><a class="btn btn-outline" href="/services">{{ 'Reset filter'|t }}</a></div></div>
+{% elseif services is empty %}
 <div class="p-card p-empty">
     <div>
         <strong>{{ 'You have no services yet.'|t }}</strong>
@@ -33,6 +55,7 @@
     <div class="p-empty-actions"><a class="btn btn-gradient" href="/store">{{ i.icon('cart') }} {{ 'Order your first service'|t }}</a></div>
 </div>
 {% endif %}
+<p class="dash-no-match p-card hidden" data-no-match>{{ 'No services match your search.'|t }}</p>
 
 {% if shared_cards is not empty %}
 <h2 class="dash-section-title">{{ 'Shared with me'|t }}</h2>
@@ -46,6 +69,7 @@
 </div>
 {% endif %}
 
+{{ include('customer/services/_label_dialog.twig', {return_to: '/services'}) }}
 <p class="sr-only" role="status" data-dash-live data-copied="{{ 'Copied to the clipboard.'|t }}" data-copy-failed="{{ 'Copying failed. Please select the text and copy it manually.'|t }}"></p>
 <script src="{{ asset('js/dashboard/cards.js') }}" defer></script>
 <script src="{{ asset('js/dashboard/sparklines.js') }}" defer></script>

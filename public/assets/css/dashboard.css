@@ -73,3 +73,53 @@
 .dash-spark-mem .dash-spark-area { fill: var(--info); }
 .dash-spark-note { margin: 0; }
 .dash-spark.is-unavailable .dash-spark-row { opacity: .5; }
+
+/* Labels: colors, tags, edit button and dialog */
+.dash-color-red { --label: #ef4444; }
+.dash-color-orange { --label: #f97316; }
+.dash-color-amber { --label: #eab308; }
+.dash-color-green { --label: #22c55e; }
+.dash-color-teal { --label: #14b8a6; }
+.dash-color-blue { --label: #3b82f6; }
+.dash-color-indigo { --label: #6366f1; }
+.dash-color-purple { --label: #a855f7; }
+.dash-color-pink { --label: #ec4899; }
+.dash-color-gray { --label: #94a3b8; }
+.dash-card.has-color { border-top: 4px solid var(--label); }
+.dash-card.has-color .dash-card-logo { color: var(--label); background: color-mix(in srgb, var(--label) 16%, var(--surface)); }
+.dash-dot { display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; background: var(--label); margin-right: .45rem; vertical-align: middle; }
+.dash-card-labels { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.dash-tags { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .3rem; }
+.dash-tag { display: inline-block; font-size: .74rem; font-weight: 600; padding: .1rem .5rem; border-radius: 999px; background: var(--neutral-bg); color: var(--text-muted); max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+.dash-tag::before { content: "#"; opacity: .6; }
+.dash-tag:hover { color: var(--brand-primary); text-decoration: none; }
+.dash-tag:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 1px; }
+.dash-label-btn { align-self: flex-start; border: 0; background: transparent; color: var(--text-muted); border-radius: 8px; padding: .3rem; margin: -.1rem -.4rem 0 -.3rem; display: inline-flex; cursor: pointer; }
+.dash-label-btn[hidden] { display: none; }
+.dash-label-btn:hover { color: var(--brand-primary); background: var(--surface-2); }
+.dash-label-btn .icon { width: 17px; height: 17px; }
+
+.dash-dialog { border: 1px solid var(--border); border-radius: 14px; padding: 0; width: min(480px, calc(100vw - 2rem)); background: var(--surface); color: var(--text); box-shadow: 0 20px 60px rgba(0, 0, 0, .35); }
+.dash-dialog::backdrop { background: rgba(15, 23, 42, .55); }
+.dash-dialog-form { padding: 1.25rem 1.4rem; }
+.dash-dialog-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 1rem; }
+.dash-dialog-head h2 { font-size: 1.1rem; margin: 0; }
+.dash-dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
+.dash-dialog :focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+.dash-colors { border: 0; padding: 0; margin: 0 0 1rem; display: flex; flex-wrap: wrap; gap: .45rem; }
+.dash-colors legend { font-weight: 600; font-size: .88rem; margin-bottom: .45rem; padding: 0; }
+.dash-swatch { margin: 0; position: relative; cursor: pointer; }
+.dash-swatch input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.dash-swatch span[aria-hidden] { display: block; width: 28px; height: 28px; border-radius: 50%; background: var(--label); border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--border); }
+.dash-swatch-none span[aria-hidden] { background: repeating-linear-gradient(45deg, var(--surface-2) 0 4px, var(--border) 4px 6px); }
+.dash-swatch input:checked + span { box-shadow: 0 0 0 2px var(--text); }
+.dash-swatch input:focus-visible + span { outline: 2px solid var(--brand-primary); outline-offset: 3px; }
+
+/* Search and tag filter of the service list */
+.dash-filter { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-bottom: 1rem; }
+.dash-filter-search { display: flex; align-items: center; gap: .45rem; flex: 1; min-width: 220px; max-width: 440px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 0 .75rem; color: var(--text-muted); }
+.dash-filter-search .icon { width: 17px; height: 17px; }
+.dash-filter-search input[type=search] { border: 0; background: transparent; flex: 1; padding: .58rem 0; outline: none; box-shadow: none; min-width: 0; width: auto; }
+.dash-filter-search:focus-within { border-color: var(--brand-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary) 22%, transparent); }
+.dash-filter select { width: auto; min-width: 10rem; }
+.dash-no-match { padding: 1.2rem 1.4rem; margin-bottom: 1.25rem; }

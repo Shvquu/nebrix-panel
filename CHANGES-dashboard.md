@@ -13,10 +13,14 @@ Details: `DOCUMENTATION/DASHBOARD.md`.
 * **Mini graphs** (CPU/RAM of the last hour) on the cards of VPS/LXC and game
   servers, loaded lazily per visible card. Game servers: the primary allocation
   (`IP:Port`) is read once a day and stored with the service.
+* **Nicknames, colors and tags** for services (owner and team members with
+  `services.manage`), search and tag filter on the service list.
 
 ## Migrations, tables, columns
 
-* none so far. Game servers: new keys `address`, `address_at` in `nx_services.remote`;
+* `2026_11_30_000110_create_service_labels`: `nx_service_labels` (service_id PK → `nx_services`
+  ON DELETE CASCADE, nickname, color, tags JSON, updated_by → `nx_users` SET NULL, timestamps)
+* Game servers: new keys `address`, `address_at` in `nx_services.remote`;
   cache keys `dash-sparkline:<id>`, `dash-samples:<id>` in `nx_cache`
 
 ## Settings
@@ -31,7 +35,12 @@ Details: `DOCUMENTATION/DASHBOARD.md`.
 ## Routes
 
 * `GET /services/{id}/sparkline.json` (`config/routes/dashboard.php`; `auth`, `verified`)
-* `GET /services` renders the new cards
+* `POST /services/{id}/labels`
+* `GET /services` renders the new cards (query `q`, `tag`)
+
+## Audit log
+
+* `service.labels_updated` (customer or team member)
 
 ## Scheduler tasks / mail templates
 
