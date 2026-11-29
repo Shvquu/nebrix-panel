@@ -47,6 +47,22 @@ class SaleService
     }
 
     /**
+     * The next moment after $at an active sale starts or ends (null = none) –
+     * when cached prices must be recalculated.
+     */
+    public function nextChange(DateTimeImmutable $at): ?string
+    {
+        $now = $at->format('Y-m-d H:i:s');
+        $row = $this->db->fetchOne(
+            'SELECT MIN(CASE WHEN `starts_at` > ? THEN `starts_at` END) AS `starts`, MIN(`ends_at`) AS `ends` FROM `nx_sales` WHERE `is_active` = 1 AND `ends_at` > ?',
+            [$now, $now],
+        ) ?? [];
+        $moments = array_filter([$row['starts'] ?? null, $row['ends'] ?? null], 'is_string');
+
+        return $moments !== [] ? min($moments) : null;
+    }
+
+    /**
      * The best sale for a product among the given sales (null = none).
      *
      * @param list<array<string, mixed>> $sales

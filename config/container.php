@@ -68,6 +68,16 @@ return static function (Container $c, Config $config, string $basePath): void {
         ? new Nebrix\Security\RedisRateLimitStore($c->get(Nebrix\Redis\RedisConnection::class))
         : new Nebrix\Security\DatabaseRateLimitStore($c->get(Connection::class), $c->get(Clock::class)));
 
+    // Cache of public data (website catalog), see Nebrix\Cache\CacheStore.
+    $c->set(Nebrix\Cache\CacheStore::class, static fn (Container $c): Nebrix\Cache\CacheStore => match ($config->string('cache.driver') !== '' ? $config->string('cache.driver') : 'auto') {
+        'auto' => Nebrix\Cache\ApcuCacheStore::available() ? new Nebrix\Cache\ApcuCacheStore($config->string('redis.prefix') ?: 'nebrix:') : $c->get(Nebrix\Cache\DatabaseCacheStore::class),
+        'apcu' => Nebrix\Cache\ApcuCacheStore::available() ? new Nebrix\Cache\ApcuCacheStore($config->string('redis.prefix') ?: 'nebrix:') : throw new RuntimeException('CACHE_DRIVER=apcu, but the APCu extension is not enabled.'),
+        'redis' => $c->get(Nebrix\Cache\RedisCacheStore::class),
+        'database' => $c->get(Nebrix\Cache\DatabaseCacheStore::class),
+        'none' => new Nebrix\Cache\NullCacheStore(),
+        default => throw new RuntimeException(sprintf('Unknown CACHE_DRIVER "%s" (use auto, apcu, redis, database or none).', $config->string('cache.driver'))),
+    });
+
     $c->set(SettingsRepository::class, static fn (Container $c): SettingsRepository => new SettingsRepository(
         $c->get(Connection::class),
         $c->get(Encrypter::class),

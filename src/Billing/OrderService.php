@@ -46,6 +46,14 @@ use RuntimeException;
  */
 class OrderService
 {
+    /**
+     * Running sales and customer groups read once while previewing() lists
+     * the prices of many products (null = read live for every calculation).
+     *
+     * @var array{sales: list<array<string, mixed>>, groups: array<int, array<string, mixed>|null>}|null
+     */
+    private ?array $preview = null;
+
     public function __construct(
         private readonly ProductRepository $products,
         private readonly CustomerGroupRepository $groups,
@@ -86,7 +94,7 @@ class OrderService
         $cycle ??= (string) $product['billing_cycle'];
         // Promotions, sales and the group discount are percentages of the price of the chosen cycle.
         $list = ProductPricing::cyclePrice($product, $cycle, $configuration['price'] ?? (int) $product['price']);
-        $discounts = ProductPricing::discounts($product, Sales\SaleService::bestFor($this->sales->running(), $product), $this->clock->now());
+        $discounts = ProductPricing::discounts($product, Sales\SaleService::bestFor($this->preview['sales'] ?? $this->sales->running(), $product), $this->clock->now());
         $promo = Money::discount($list, $discounts['permanent_bp']);
         $group = Money::discount($list - $promo, $groupDiscountBp);
         $renewalNet = $list - $promo - $group;
@@ -795,7 +803,7 @@ class OrderService
     public function quote(array $product, ?int $customerGroupId, ?User $user = null, ?string $couponCode = null, array $configuration = [], bool $transfer = false, ?string $cycle = null): array
     {
         $cycle = $cycle !== null && ProductPricing::offersCycle($product, $cycle) ? $cycle : (string) $product['billing_cycle'];
-        $group = $customerGroupId !== null ? $this->groups->find($customerGroupId) : null;
+        $group = $customerGroupId !== null ? $this->previewGroup($customerGroupId) : null;
         // Previews clamp the choice into the offered range; orders validate it strictly.
         $choice = ProductConfigurator::enabled($product) ? ProductConfigurator::resolve($product, $configuration, false) : null;
         $parts = $this->priceParts($product, $choice, $group !== null ? (int) $group['discount_bp'] : 0, $transfer, $cycle);
@@ -843,6 +851,43 @@ class OrderService
             'first_discount' => $parts['first_discount'],
             'cycle' => $cycle,
         ];
+    }
+
+    /**
+     * Runs $callback – quote() for many products of one page (shop, REST
+     * API list) – with the running sales and customer groups read once
+     * instead of once per product: every price of the page is calculated
+     * for the same state. Orders, invoices and renewals never run inside it
+     * and always read live.
+     *
+     * @template T
+     * @param callable(): T $callback
+     * @return T
+     */
+    public function previewing(callable $callback): mixed
+    {
+        $outer = $this->preview;
+        $this->preview ??= ['sales' => $this->sales->running(), 'groups' => []];
+        try {
+            return $callback();
+        } finally {
+            $this->preview = $outer;
+        }
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function previewGroup(int $id): ?array
+    {
+        if ($this->preview === null) {
+            return $this->groups->find($id);
+        }
+        if (!array_key_exists($id, $this->preview['groups'])) {
+            $this->preview['groups'][$id] = $this->groups->find($id);
+        }
+
+        return $this->preview['groups'][$id];
     }
 
     public function cancel(int $orderId): void

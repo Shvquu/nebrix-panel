@@ -1,0 +1,35 @@
+# Changes: performance
+
+## User-visible changes
+
+* Website pages (start page, product pages, game pages, domains, sitemap, landing pages, blog layout) are served from a validated catalog cache: 92 → 3 SQL statements and about 4× less server time per page. Prices, stock, promotions, sales and games are never stale (fingerprint per request, expiry at every promotion/sale boundary).
+* Customer shop: 55 → 8 statements (running sales read once per page). Admin dashboard: 26 → 20 statements, revenue from a covering index. Admin service list: the total no longer joins every service.
+
+## Migrations, tables, columns
+
+* `2026_11_30_000130_create_public_cache`: table `nx_public_cache` (`cache_key` CHAR(64) PK, `payload` MEDIUMBLOB, `expires_at`) – database driver of the public-data cache.
+* `2026_11_30_000131_add_performance_indexes`: index `idx_nx_transactions_revenue` (`status`, `currency`, `created_at`, `gateway`, `type`, `amount`) on `nx_transactions`.
+
+## Settings
+
+* `performance.catalog_cache_seconds` (group `performance`, Admin → Settings → System → Performance), default 300, 0 = off.
+* `.env`: `CACHE_DRIVER` = `auto` (default) | `apcu` | `redis` | `database` | `none`.
+
+## Permissions, routes, scheduler tasks, mail templates
+
+* None for the catalog cache.
+
+## Shared files touched
+
+* `config/app.php` (`cache.driver`), `config/container.php` (binding of `Nebrix\Cache\CacheStore`), `.env.example` (`CACHE_DRIVER`), `src/Controller/Admin/SettingsController.php` (group "Performance" on the System page).
+* `src/Database/Connection.php`: `listen()` for query counting (no effect unless a listener is set).
+* `src/Website/WebsiteCatalog.php`, `src/Repository/ProductRepository.php` (`priceHistories()`, `lowestInHistory()`), `src/Billing/Sales/SaleService.php` (`nextChange()`), `src/Billing/OrderService.php` (`previewing()`), `src/Controller/Customer/StoreController.php`, `src/Controller/Api/StoreController.php`, `src/Admin/DashboardStats.php`, `src/Repository/UserRepository.php` (`recentCustomers()`), `src/Service/ServiceRepository.php` (count of `paginate()`).
+
+## Tested only against fakes / not tested
+
+* The Redis driver of the cache (`RedisCacheStore`) is not covered by tests (no Redis in the test environment); the APCu driver is not tested (APCu is not installed for the CLI). The database driver is used by the tests.
+
+## Limitations
+
+* The fingerprint is a CRC32-based checksum (count, XOR and sum per table): an accidental collision after a change is theoretically possible (≈ 1 : 2^64 per change); the entry then still ends after `performance.catalog_cache_seconds`.
+* The consistency of the fingerprint and the cached data relies on InnoDB's default isolation level REPEATABLE READ.

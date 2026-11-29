@@ -25,6 +25,9 @@ class Connection
 
     private int $transactionDepth = 0;
 
+    /** @var (\Closure(string): void)|null called with every statement (query counting in tests and profiling) */
+    private ?\Closure $listener = null;
+
     /**
      * @param array{driver?: string, host?: string, port?: int|string, database?: string, username?: string, password?: string, socket?: string, dsn?: string} $config
      */
@@ -71,6 +74,18 @@ class Connection
         return $this->pdo !== null;
     }
 
+    /**
+     * Calls the listener with the SQL of every statement run through this
+     * connection (never the parameters) – for query-count tests and
+     * profiling; null removes it.
+     *
+     * @param (\Closure(string): void)|null $listener
+     */
+    public function listen(?\Closure $listener): void
+    {
+        $this->listener = $listener;
+    }
+
     private function connect(): PDO
     {
         $dsn = $this->config['dsn'] ?? null;
@@ -106,6 +121,9 @@ class Connection
      */
     public function run(string $sql, array $params = []): PDOStatement
     {
+        if ($this->listener !== null) {
+            ($this->listener)($sql);
+        }
         $statement = $this->pdo()->prepare($sql);
         foreach ($params as $key => $value) {
             $name = is_int($key) ? $key + 1 : (str_starts_with($key, ':') ? $key : ':' . $key);

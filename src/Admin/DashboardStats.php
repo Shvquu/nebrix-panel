@@ -34,32 +34,35 @@ class DashboardStats
         $currency = $this->settings->string('general.default_currency') ?: 'EUR';
         $monthStart = $this->clock->now()->modify('first day of this month')->setTime(0, 0)->format('Y-m-d H:i:s');
 
-        $revenue = function (?string $since) use ($currency): int {
-            $sql = "SELECT COALESCE(SUM(CASE WHEN `type` = 'payment' THEN `amount` ELSE -`amount` END), 0)
-                    FROM `nx_transactions` WHERE `status` = 'completed' AND `currency` = ? AND `gateway` <> 'credit'";
-            $params = [$currency];
-            if ($since !== null) {
-                $sql .= ' AND `created_at` >= ?';
-                $params[] = $since;
-            }
-
-            return (int) $this->db->fetchValue($sql, $params);
-        };
+        // Total and month revenue in one pass over the covering index idx_nx_transactions_revenue.
+        $revenue = $this->db->fetchOne(
+            "SELECT COALESCE(SUM(CASE WHEN `type` = 'payment' THEN `amount` ELSE -`amount` END), 0) AS `total`,
+                    COALESCE(SUM(CASE WHEN `created_at` < ? THEN 0 WHEN `type` = 'payment' THEN `amount` ELSE -`amount` END), 0) AS `month`
+             FROM `nx_transactions` WHERE `status` = 'completed' AND `currency` = ? AND `gateway` <> 'credit'",
+            [$monthStart, $currency],
+        ) ?? [];
+        // Customers per status in one query.
+        $customers = [];
+        foreach ($this->db->fetchAll('SELECT u.`status`, COUNT(*) AS `c` FROM `nx_users` u INNER JOIN `nx_roles` r ON r.`id` = u.`role_id` WHERE r.`is_staff` = 0 GROUP BY u.`status`') as $row) {
+            $customers[(string) $row['status']] = (int) $row['c'];
+        }
+        $jobs = $this->jobs->counts();
+        $failedServices = (int) $this->db->fetchValue("SELECT COUNT(*) FROM `nx_services` WHERE `status` = 'failed'");
 
         return [
             'currency' => $currency,
-            'customers_total' => $this->users->countCustomers(),
-            'customers_active' => $this->users->countByStatus('active'),
-            'customers_suspended' => $this->users->countByStatus('suspended'),
-            'customers_pending' => $this->users->countByStatus('pending'),
+            'customers_total' => array_sum($customers),
+            'customers_active' => $customers['active'] ?? 0,
+            'customers_suspended' => $customers['suspended'] ?? 0,
+            'customers_pending' => $customers['pending'] ?? 0,
             'orders_total' => (int) $this->db->fetchValue('SELECT COUNT(*) FROM `nx_orders`'),
             'orders_pending' => (int) $this->db->fetchValue("SELECT COUNT(*) FROM `nx_orders` WHERE `status` = 'pending'"),
             'products_active' => $this->products->countActive(),
             'services_active' => (int) $this->db->fetchValue("SELECT COUNT(*) FROM `nx_services` WHERE `status` = 'active'"),
-            'services_failed' => (int) $this->db->fetchValue("SELECT COUNT(*) FROM `nx_services` WHERE `status` = 'failed'"),
+            'services_failed' => $failedServices,
             'invoices_unpaid' => (int) $this->db->fetchValue("SELECT COUNT(*) FROM `nx_invoices` WHERE `status` = 'unpaid'"),
-            'revenue_month' => $revenue($monthStart),
-            'revenue_total' => $revenue(null),
+            'revenue_month' => (int) ($revenue['month'] ?? 0),
+            'revenue_total' => (int) ($revenue['total'] ?? 0),
             'tickets_open' => (int) $this->db->fetchValue("SELECT COUNT(*) FROM `nx_tickets` WHERE `status` IN ('open', 'customer_reply')"),
             'recent_transactions' => $this->db->fetchAll(
                 'SELECT t.*, u.`email` FROM `nx_transactions` t JOIN `nx_users` u ON u.`id` = t.`user_id` ORDER BY t.`id` DESC LIMIT 6',
@@ -68,21 +71,23 @@ class DashboardStats
             'integrations' => $this->db->fetchAll(
                 'SELECT `id`, `type`, `name`, `is_enabled`, `health_status`, `health_message`, `last_checked_at` FROM `nx_integrations` ORDER BY `type`, `name`',
             ),
-            'jobs' => $this->jobs->counts(),
+            'jobs' => $jobs,
             'scheduler' => $this->db->fetchAll('SELECT * FROM `nx_scheduler_runs` ORDER BY `task`'),
-            'notifications' => $this->notifications(),
+            'notifications' => $this->notifications($jobs, $failedServices),
         ];
     }
 
     /**
      * Derived system notifications that need staff attention.
      *
+     * @param array<string, int>|null $jobs job counts when already known (JobQueue::counts())
+     * @param int|null $failedServices number of failed services when already known
      * @return list<array{level: string, message: string, link: string|null}>
      */
-    public function notifications(): array
+    public function notifications(?array $jobs = null, ?int $failedServices = null): array
     {
         $notes = [];
-        $jobs = $this->jobs->counts();
+        $jobs ??= $this->jobs->counts();
 
         if ($this->settings->bool('system.maintenance_mode')) {
             $notes[] = ['level' => 'warning', 'message' => 'Maintenance mode is enabled. Customers cannot use the panel.', 'link' => '/admin/settings/system'];
@@ -90,7 +95,7 @@ class DashboardStats
         if ($jobs['failed'] > 0) {
             $notes[] = ['level' => 'error', 'message' => sprintf('%d background job(s) failed and need attention.', $jobs['failed']), 'link' => '/admin/jobs?status=failed'];
         }
-        $failedServices = (int) $this->db->fetchValue("SELECT COUNT(*) FROM `nx_services` WHERE `status` = 'failed'");
+        $failedServices ??= (int) $this->db->fetchValue("SELECT COUNT(*) FROM `nx_services` WHERE `status` = 'failed'");
         if ($failedServices > 0) {
             $notes[] = ['level' => 'error', 'message' => sprintf('%d service(s) could not be provisioned.', $failedServices), 'link' => '/admin/services?status=failed'];
         }

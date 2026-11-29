@@ -38,6 +38,12 @@ final class StoreController extends Controller
 
     public function index(Request $request): Response
     {
+        // One read of the running sales and the customer group for all prices of the page.
+        return $this->orders->previewing(fn (): Response => $this->listing($request));
+    }
+
+    private function listing(Request $request): Response
+    {
         $user = $this->user($request);
         $groups = ProductCategory::groups();
         $group = $request->string('group');
