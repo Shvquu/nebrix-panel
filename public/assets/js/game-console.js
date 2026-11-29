@@ -137,8 +137,19 @@ if (root) {
           showServerState(args[0]);
           break;
         case 'panel': {
-          const notice = { read_only: 'ReadOnly', invalid: 'Invalid', rate_limited: 'RateLimited', auth_failed: 'AuthFailed' }[args[0]];
+          const notice = { read_only: 'ReadOnly', invalid: 'Invalid', rate_limited: 'RateLimited', auth_failed: 'AuthFailed',
+            read_only_now: 'ReadOnlyNow', access_revoked: 'AccessRevoked', session_expired: 'SessionExpired' }[args[0]];
           if (notice) { append(text(notice), 'notice'); }
+          if (args[0] === 'read_only_now') {
+            // The manage permission was withdrawn while the console was open.
+            root.dataset.canCommand = '0';
+            setReady(false);
+          } else if (args[0] === 'access_revoked') {
+            wanted = false;
+          } else if (args[0] === 'session_expired') {
+            // Maximum duration reached: reconnect with a new session right away.
+            attempts = 0;
+          }
           break;
         }
         default:

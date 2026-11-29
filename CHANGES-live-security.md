@@ -14,3 +14,10 @@ server console and the Web Vitals beacon. Details in
 * The slot bookkeeping no longer locks the user's row in `nx_users` (`SELECT … FOR UPDATE`); it uses a named lock per user (`GET_LOCK`, 1 s).
 * **Migration** `2026_11_30_000124_add_live_stream_acquired_at`: `nx_live_streams.acquired_at` (DATETIME NULL; existing rows stay NULL = no restriction). Additive only.
 * **Setting** `live.max_streams_total` (default 50, 1–10000): open live streams in total.
+
+## Game server console: permissions re-checked while the relay runs (MEDIUM-LOW)
+
+* **User-visible:** a team member whose access is revoked (or a suspended user, a suspended server, staff whose role lost `services.manage`) loses the open console at the next check: "Your access to this server console has ended." (no automatic reconnect). Withdrawn manage rights (membership reduced to view, owner's customer group without "may manage services") make the open console read-only with a notice. A game console session lasts at most 2 hours; the page reconnects by itself.
+* Console sessions are bound to the user and the granted mode (customer/staff, log only/commands; `options.mode` in the encrypted session target). The console proxy re-checks the rights (`GameConsole::rights()`) before every command and power signal, before every Wings token refresh and at least every 2 minutes, also without traffic (`RelayFilter::tick()`, called by `WebSocketProxy` on every loop pass). Fails closed.
+* No migration, no setting. The 2-hour limit is `GameConsole::MAX_LIFETIME_SECONDS`; `CONSOLE_MAX_LIFETIME` (4 h) still applies to all consoles.
+* Tested against the fake Pterodactyl API and the fake Wings socket only.

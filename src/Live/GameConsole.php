@@ -6,6 +6,9 @@ namespace Nebrix\Live;
 
 use Nebrix\Audit\AuditLogger;
 use Nebrix\Auth\User;
+use Nebrix\Authorization\Gate;
+use Nebrix\Authorization\Permission;
+use Nebrix\Core\Clock;
 use Nebrix\Core\Config;
 use Nebrix\Database\Connection;
 use Nebrix\Integration\Integration;
@@ -14,6 +17,7 @@ use Nebrix\Integration\IntegrationManager;
 use Nebrix\Integration\IntegrationType;
 use Nebrix\RemoteConsole\ConsoleSessions;
 use Nebrix\RemoteConsole\PterodactylConsoleFilter;
+use Nebrix\Repository\UserRepository;
 use Nebrix\Security\UnsafeUrlException;
 use Nebrix\Security\UrlGuard;
 use Nebrix\Service\Service;
@@ -34,10 +38,27 @@ use Throwable;
  * allow the panel's origin), authenticates with the token and filters the
  * messages (PterodactylConsoleFilter): view permission = log only, manage
  * permission = commands and power signals (rate-limited, audit-logged).
+ *
+ * The session is bound to the user and the granted mode (customer or
+ * staff, log only or commands). While the relay runs, the proxy re-checks
+ * the user's rights (rights()) before every command, power signal and
+ * token refresh and at least every RECHECK_SECONDS: no access any more
+ * ends the session, lost manage rights make it read-only. A game console
+ * session lasts at most MAX_LIFETIME_SECONDS; the page then reconnects
+ * with a new session.
  */
 class GameConsole
 {
     public const PROTOCOL = 'pterodactyl';
+
+    public const MODE_CUSTOMER = 'customer';
+    public const MODE_STAFF = 'staff';
+
+    /** Rights of a running relay are re-checked at least this often. */
+    public const RECHECK_SECONDS = 120;
+
+    /** Maximum duration of one game console session (the page reconnects). */
+    public const MAX_LIFETIME_SECONDS = 7200;
 
     /** @var array<int, list<float>> user => times of recent commands (console proxy process) */
     private array $recent = [];
@@ -53,6 +74,9 @@ class GameConsole
         private readonly SettingsRepository $settings,
         private readonly Config $config,
         private readonly LoggerInterface $logger,
+        private readonly ServiceAccess $access,
+        private readonly UserRepository $users,
+        private readonly Clock $clock,
     ) {
     }
 
@@ -72,13 +96,14 @@ class GameConsole
     }
 
     /**
-     * Issues a single-use console session for the browser.
+     * Issues a single-use console session for the browser, bound to the
+     * user and the granted mode (staff: opened from the administration).
      *
      * @return array{url: string, expires_in: int}
      *
      * @throws IntegrationException
      */
-    public function open(Service $service, User $user, ?string $ip, bool $canCommand): array
+    public function open(Service $service, User $user, ?string $ip, bool $canCommand, bool $staff = false): array
     {
         if (!$this->supports($service)) {
             throw new IntegrationException('The console is not available for this server.');
@@ -88,7 +113,7 @@ class GameConsole
 
         return $this->sessions->issue($service, $user, $ip, $this->target($integration, $credentials['socket']) + [
             'protocol' => self::PROTOCOL,
-            'options' => ['token' => $credentials['token'], 'can_command' => $canCommand],
+            'options' => ['token' => $credentials['token'], 'can_command' => $canCommand, 'mode' => $staff ? self::MODE_STAFF : self::MODE_CUSTOMER],
         ]);
     }
 
@@ -111,6 +136,40 @@ class GameConsole
     }
 
     /**
+     * The rights a user still has on a game console (re-checked by the
+     * console proxy while a relay runs): null = none (the session ends),
+     * false = log only, true = commands and power signals. The same rules
+     * as when the console is opened: active user and an active game server
+     * with console; staff need services.manage, customers their own service
+     * or one shared with services.view (commands: services.manage and the
+     * owner's customer group may manage services). Fails closed.
+     */
+    public function rights(int $serviceId, int $userId, string $mode): ?bool
+    {
+        try {
+            $this->db->ensureAlive();
+            $user = $this->users->find($userId);
+            $service = $this->services->find($serviceId);
+            if ($user === null || !$user->isActive() || $service === null || !$this->supports($service)) {
+                return null;
+            }
+            if ($mode === self::MODE_STAFF) {
+                // A new gate: the role permissions must not come from a cache of the long-running proxy.
+                return (new Gate($this->db))->allows($user, Permission::SERVICES_MANAGE) ? true : null;
+            }
+            if ($this->access->find($user, $serviceId) === null) {
+                return null;
+            }
+
+            return $this->access->mayManage($user, $service);
+        } catch (Throwable $exception) {
+            $this->logger->warning('Console permissions could not be checked; the session ends', ['service' => $serviceId, 'user' => $userId, 'message' => $exception->getMessage()]);
+
+            return null;
+        }
+    }
+
+    /**
      * The message filter for a redeemed console session (console proxy).
      *
      * @param array<string, mixed> $target
@@ -125,6 +184,7 @@ class GameConsole
         $serviceId = (int) ($target['service_id'] ?? 0);
         $userId = (int) ($target['user_id'] ?? 0);
         $ip = is_string($target['client_ip'] ?? null) ? $target['client_ip'] : null;
+        $mode = ($options['mode'] ?? null) === self::MODE_STAFF ? self::MODE_STAFF : self::MODE_CUSTOMER;
 
         return new PterodactylConsoleFilter(
             $token,
@@ -135,6 +195,10 @@ class GameConsole
                 $this->db->ensureAlive();
                 $this->power->record($serviceId, $state, 'console');
             },
+            authorize: fn (): ?bool => $this->rights($serviceId, $userId, $mode),
+            clock: fn (): int => $this->clock->now()->getTimestamp(),
+            recheckSeconds: self::RECHECK_SECONDS,
+            maxLifetime: self::MAX_LIFETIME_SECONDS,
         );
     }
 

@@ -17,7 +17,8 @@ use Nebrix\Service\ServiceRepository;
 
 /**
  * Game server console for staff (route permission services.manage, as the
- * VNC console): log, commands and power signals.
+ * VNC console): log, commands and power signals. The sessions are staff
+ * sessions: the console proxy re-checks services.manage while they run.
  */
 final class GameServerController extends Controller
 {
@@ -47,7 +48,7 @@ final class GameServerController extends Controller
             return Response::json(['error' => 'too_many_requests'], 429);
         }
         try {
-            $session = $this->console->open($service, $this->user($request), $request->clientIp(), true);
+            $session = $this->console->open($service, $this->user($request), $request->clientIp(), true, staff: true);
         } catch (IntegrationException $exception) {
             return Response::json(['error' => mb_substr($exception->getMessage(), 0, 200)], 502);
         }
