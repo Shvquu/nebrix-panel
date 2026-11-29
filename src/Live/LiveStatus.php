@@ -69,7 +69,9 @@ class LiveStatus
                     (SELECT CONCAT(t.`action`, ':', t.`status`, ':', COALESCE(t.`phase`, '')) FROM `nx_server_snapshot_tasks` t
                       WHERE t.`service_id` = s.`id` AND t.`status` IN ('queued', 'running') ORDER BY t.`id` DESC LIMIT 1) AS snapshot_task,
                     (SELECT CONCAT(c.`status`, ':', c.`direction`) FROM `nx_service_changes` c
-                      WHERE c.`service_id` = s.`id` AND c.`status` IN ('pending_payment', 'scheduled', 'queued') ORDER BY c.`id` DESC LIMIT 1) AS package_change
+                      WHERE c.`service_id` = s.`id` AND c.`status` IN ('pending_payment', 'scheduled', 'queued') ORDER BY c.`id` DESC LIMIT 1) AS package_change,
+                    (SELECT k.`kind` FROM `nx_service_tasks` k
+                      WHERE k.`service_id` = s.`id` AND k.`status` = 'running' ORDER BY k.`id` DESC LIMIT 1) AS tracked_task
              FROM (SELECT (SELECT `token` FROM `nx_live_streams` WHERE `user_id` = ? AND `tab` = ?) AS token) slot
              LEFT JOIN `nx_services` s ON " . $condition . '
              LEFT JOIN `nx_service_live_state` ls ON ls.`service_id` = s.`id`
@@ -115,7 +117,10 @@ class LiveStatus
             : null;
         $tasks = [];
         foreach (TaskProgress::fromRow($row) as $task) {
-            $tasks[] = ['label' => $this->translator->translate($task['label'])] + $task;
+            $tasks[] = [
+                'label' => $this->translator->translate($task['label']),
+                'phase' => $task['phase'] !== null ? $this->translator->translate($task['phase']) : null,
+            ] + $task;
         }
 
         return [

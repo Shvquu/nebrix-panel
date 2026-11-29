@@ -39,3 +39,23 @@ The stream shows the last power state the panel has seen (`nx_service_live_state
 * `data-live-field="tasks"` – the task box (`resources/views/live/_tasks.twig`); with `data-live-reload="<status>"` the page reloads when the status leaves the rendered value or a task ends.
 
 Other pages (service lists, dashboard) can opt in by adding the same attributes. All texts arrive translated and are inserted with `textContent`; the pulse animation is off with `prefers-reduced-motion`.
+
+## Task progress
+
+Long tasks are shown with a progress bar and text, e.g. "Ihr Server wird eingerichtet … · Server wird konfiguriert · 60 %", on the customer service page and the admin service page (`/admin/services/{id}`, stream `/admin/services/{id}/live/stream` and `/live/status`, permission `services.view`, only that service). The bar is a native `<progress>` element (rendered by the server, works without JavaScript, no inline styles) and is updated through the live stream.
+
+`Nebrix\Live\TaskProgress` derives every task from data the panel stores anyway – it never asks the remote systems:
+
+| Task | Source | Phases (percent) |
+|---|---|---|
+| Setup, reinstall, backup restore (Proxmox) | `nx_services.status` + `remote.step` of the Proxmox state machine; *reinstall* when the service was provisioned before, *restore* for the `restore*` steps | queued (0) → old installation removed (10) → template copied (KVM, 30) / container created (LXC, 40) → configured (60) → starting (85) → finishing (95); restore: backup restored (35) → configuration applied (70) → starting (85) |
+| Setup of other services (Pterodactyl, Plesk, …) | service status | queued (0) → running (indeterminate) |
+| Snapshot create / delete / rollback | `nx_server_snapshot_tasks` (status, rollback phase) | queued (0) → running (create/delete indeterminate; rollback: reset 35 → server stopped 60 → configuration applied, starting 90) |
+| Package change | `nx_service_changes` | waiting for the payment / scheduled for the end of the term / being applied (50) |
+| Backup (Proxmox, Pterodactyl), backup restore (Pterodactyl) | `nx_service_tasks` | running (indeterminate) until the scheduler sees the end |
+
+States: `queued`, `running`, `finishing` (last phase), `waiting`, `scheduled`.
+
+### Followed backups (`nx_service_tasks`)
+
+Backups and Pterodactyl restores have no local state machine. When one is started through the service actions (customer or staff), a row is recorded; the scheduler task **`live.tasks`** (every minute) asks the remote system whether it has finished: Proxmox – the status of the vzdump task (`remote.backup_upid`); Pterodactyl – whether a backup of the server is still incomplete, and whether the server still reports `restoring_backup` (Client API `GET /api/client/servers/{id}`). Rows end as `done`, `failed` or – after 6 hours or when the service is no longer active – `expired`; a remote error leaves the row running until the next check. **`live.cleanup`** (hourly) removes expired stream slots and finished rows older than 30 days. Tested against the Proxmox and Pterodactyl fakes only.

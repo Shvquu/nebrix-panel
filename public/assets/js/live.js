@@ -118,15 +118,40 @@
     }
   };
 
+  // Same markup as resources/views/live/_tasks.twig: label, phase · percent, native <progress>.
   function defaultTask(task) {
+    var active = ['queued', 'running', 'finishing'].indexOf(task.state) !== -1;
+    var hasPercent = typeof task.percent === 'number';
     var row = document.createElement('div');
     row.className = 'live-task';
     row.setAttribute('data-kind', task.kind);
     row.setAttribute('data-state', task.state);
+
+    var head = document.createElement('div');
+    head.className = 'live-task-head';
     var label = document.createElement('span');
     label.className = 'live-task-label';
-    label.textContent = task.label;
-    row.appendChild(label);
+    label.textContent = task.label + (active ? ' …' : '');
+    head.appendChild(label);
+    if (task.phase || hasPercent) {
+      var meta = document.createElement('span');
+      meta.className = 'live-task-meta';
+      meta.textContent = (task.phase || '') + (task.phase && hasPercent ? ' · ' : '') + (hasPercent ? task.percent + ' %' : '');
+      head.appendChild(meta);
+    }
+    row.appendChild(head);
+
+    if (active) {
+      var bar = document.createElement('progress');
+      bar.className = 'live-progress';
+      bar.max = 100;
+      bar.setAttribute('aria-label', task.label);
+      if (hasPercent) {
+        bar.value = task.percent;
+        bar.textContent = task.percent + ' %';
+      }
+      row.appendChild(bar);
+    }
     return row;
   }
 

@@ -27,6 +27,22 @@ return [
     'Package change scheduled for the end of the term' => 'Paketwechsel zum Ende der Laufzeit geplant',
     'The package is being changed' => 'Das Paket wird umgestellt',
 
+    // Task progress (phases)
+    'A backup is being created' => 'Ein Backup wird erstellt',
+    'Removing the old installation' => 'Alte Installation wird entfernt',
+    'Copying the template' => 'Vorlage wird kopiert',
+    'Creating the container' => 'Container wird erstellt',
+    'Configuring the server' => 'Server wird konfiguriert',
+    'Starting the server' => 'Server wird gestartet',
+    'Stopping the server' => 'Server wird gestoppt',
+    'Resetting the server' => 'Server wird zurückgesetzt',
+    'Finishing' => 'Abschluss',
+    'Restoring the backup' => 'Backup wird eingespielt',
+    'Applying the server configuration' => 'Serverkonfiguration wird angewendet',
+    'Applying the new resources' => 'Neue Ressourcen werden angewendet',
+    'In progress' => 'In Bearbeitung',
+    'Queued' => 'In der Warteschlange',
+
     // Settings
     'Live status & game servers' => 'Live-Status & Gameserver',
     'Live status via server-sent events' => 'Live-Status über Server-Sent Events',

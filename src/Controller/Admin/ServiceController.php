@@ -64,6 +64,7 @@ final class ServiceController extends Controller
         if ($service->isActive() && $this->provisioners->supportsService($service)) {
             try {
                 $live = $this->provisioners->for($service->category)->status($service);
+                $this->container->get(\Nebrix\Live\PowerState::class)->record($service->id, $live['state'] ?? null, 'page');
                 $remoteActions = $this->runner->available($service);
             } catch (IntegrationException $exception) {
                 $liveError = $exception->getMessage();
@@ -98,6 +99,8 @@ final class ServiceController extends Controller
             'server_features' => $this->container->get(\Nebrix\Server\ServerFeatures::class)->forService($service),
             // Booked add-ons (orders area).
             'service_addons' => $this->container->get(\Nebrix\Service\Addon\AddonRepository::class)->forService($id),
+            // Status, power state and task progress, updated live by live.js (live area).
+            'live_state' => $this->container->get(\Nebrix\Live\LiveStatus::class)->forService($id),
         ]);
     }
 

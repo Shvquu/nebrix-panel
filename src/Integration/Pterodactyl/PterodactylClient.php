@@ -239,6 +239,22 @@ class PterodactylClient
         return $this->attributes($this->client->request('GET', '/api/client/servers/' . $this->identifier($identifier) . '/resources', ['action' => 'client.resources'])['json']);
     }
 
+    /**
+     * Panel-side state of a server (Client API): null when it is ready,
+     * otherwise e.g. "installing", "install_failed", "suspended" or
+     * "restoring_backup".
+     */
+    public function serverStatus(string $identifier): ?string
+    {
+        $attributes = $this->attributes($this->clientApi()->request('GET', '/api/client/servers/' . $this->identifier($identifier), ['action' => 'client.servers.show'])['json']);
+        $status = $attributes['status'] ?? null;
+        if (!is_string($status) && ($attributes['is_installing'] ?? false) === true) {
+            $status = 'installing';
+        }
+
+        return is_string($status) && $status !== '' ? mb_substr($status, 0, 40) : null;
+    }
+
     public function power(string $identifier, string $signal): void
     {
         if ($this->client === null) {

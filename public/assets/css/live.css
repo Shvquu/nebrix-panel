@@ -18,8 +18,21 @@
 .live-task-meta { color: var(--text-muted); font-size: .85rem; white-space: nowrap; }
 @keyframes live-blink { 50% { opacity: .3; } }
 
+.live-task[data-state="finishing"] .live-task-label::before { background: var(--success); }
+
+/* Native <progress>: works without JavaScript and without inline styles (CSP). */
+.live-progress { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: .5rem; border: 0; border-radius: 999px; background: var(--neutral-bg); color: var(--brand-primary); overflow: hidden; }
+.live-progress::-webkit-progress-bar { background: var(--neutral-bg); border-radius: 999px; }
+.live-progress::-webkit-progress-value { background: var(--brand-primary); border-radius: 999px; transition: width .4s ease; }
+.live-progress::-moz-progress-bar { background: var(--brand-primary); border-radius: 999px; }
+.live-progress:indeterminate { background: linear-gradient(90deg, var(--neutral-bg) 0%, var(--brand-primary) 50%, var(--neutral-bg) 100%); background-size: 200% 100%; animation: live-indeterminate 1.6s linear infinite; }
+.live-progress:indeterminate::-webkit-progress-bar { background: transparent; }
+.live-progress:indeterminate::-moz-progress-bar { background: transparent; }
+@keyframes live-indeterminate { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
 .live-reload { display: flex; align-items: center; gap: .75rem; }
 
 @media (prefers-reduced-motion: reduce) {
-  .live-dot::after, .live-task-label::before { animation: none !important; }
+  .live-dot::after, .live-task-label::before, .live-progress:indeterminate { animation: none !important; }
+  .live-progress::-webkit-progress-value { transition: none; }
 }

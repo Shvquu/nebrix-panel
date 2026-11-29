@@ -281,6 +281,35 @@ final class LiveStatusTest extends FeatureTestCase
         self::assertSame('offline', PowerState::normalize('stopped'));
     }
 
+    public function testAdminServicePageFollowsOneServiceWithProgress(): void
+    {
+        $this->settings()->set('live.stream_seconds', 5);
+        $this->db->run('UPDATE nx_services SET remote = ? WHERE id = ?', ['{"step":"configure","node":"pve1"}', $this->second]);
+
+        // Customers cannot use the staff endpoints (also not for their own service).
+        $this->actingAs($this->owner);
+        self::assertSame(403, $this->getJson('/admin/services/' . $this->second . '/live/status')->status());
+        self::assertSame(403, $this->get('/admin/services/' . $this->second . '/live/stream', ['tab' => 'abcdefgh07'])->status());
+
+        $staff = $this->createUser(\Nebrix\Auth\Role::SUPPORT);
+        $this->actingAs($staff);
+        $data = json_decode($this->getJson('/admin/services/' . $this->second . '/live/status')->body(), true);
+        self::assertSame([$this->second], array_column($data['services'], 'id'), 'Only the service of the page.');
+        self::assertSame(['provision', 'running', 'Configuring the server', 60], [
+            $data['services'][0]['tasks'][0]['kind'], $data['services'][0]['tasks'][0]['state'], $data['services'][0]['tasks'][0]['phase'], $data['services'][0]['tasks'][0]['percent'],
+        ]);
+        self::assertSame(404, $this->getJson('/admin/services/999999/live/status')->status());
+
+        $events = $this->events($this->consume($this->get('/admin/services/' . $this->own . '/live/stream', ['tab' => 'abcdefgh08'])));
+        self::assertSame([$this->own], array_column($events[0]['services'], 'id'));
+
+        unset($this->serverOverrides['HTTP_ACCEPT']);
+        $page = $this->get('/admin/services/' . $this->second)->body();
+        self::assertStringContainsString('data-live-stream="/admin/services/' . $this->second . '/live/stream"', $page);
+        self::assertMatchesRegularExpression('#<progress class="live-progress" max="100" value="60" aria-label="Your server is being set up">60 %</progress>#', $page);
+        self::assertStringContainsString('Configuring the server · 60 %', $page);
+    }
+
     private function getJson(string $uri): Response
     {
         $accept = $this->serverOverrides['HTTP_ACCEPT'] ?? null;
