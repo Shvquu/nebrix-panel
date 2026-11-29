@@ -140,12 +140,18 @@ final class GameController extends Controller
             'startup_notes' => 'nullable|string|max:2000',
             'query_protocol' => 'nullable|in:minecraft,source',
             'query_port_offset' => 'nullable|int|min:-1000|max:1000',
+            'mods_enabled' => 'bool',
+            'mod_loader' => 'nullable|in:paper,purpur,spigot,bukkit,folia,fabric,quilt,forge,neoforge',
+            'mod_game_version' => 'nullable|string|max:20|regex:/^(1\.\d{1,2}(\.\d{1,2})?)?$/',
         ], [
             'slug' => 'Address', 'short_description' => 'Short description', 'description' => 'Description', 'nest_id' => 'Nest ID', 'egg_id' => 'Egg ID',
             'docker_image' => 'Docker image', 'environment' => 'Environment', 'min_memory_gb' => 'Minimum memory', 'min_disk_gb' => 'Minimum disk',
             'min_cpu_cores' => 'Minimum CPU cores', 'startup_notes' => 'Notes for the start',
-            'query_protocol' => 'Status query', 'query_port_offset' => 'Query port offset',
+            'query_protocol' => 'Status query', 'query_port_offset' => 'Query port offset', 'mod_loader' => 'Server software', 'mod_game_version' => 'Minecraft version',
         ]);
+        if ($data['mods_enabled'] && ($data['mod_loader'] ?? '') === '') {
+            throw new ValidationException(['mod_loader' => ['Choose the server software for the mod installer.']], Validator::safeInput($request->all()));
+        }
         if ($this->games->slugExists((string) $data['slug'], $id)) {
             throw new ValidationException(['slug' => ['Another game already uses this address.']], Validator::safeInput($request->all()));
         }
@@ -182,6 +188,9 @@ final class GameController extends Controller
             'startup_notes' => $text($data['startup_notes']),
             'query_protocol' => $text($data['query_protocol']),
             'query_port_offset' => (int) ($data['query_port_offset'] ?? 0),
+            'mods_enabled' => $data['mods_enabled'] ? 1 : 0,
+            'mod_loader' => $text($data['mod_loader']),
+            'mod_game_version' => $text($data['mod_game_version']),
         ];
     }
 

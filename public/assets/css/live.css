@@ -72,3 +72,12 @@
   .game-panel-cover { width: 100%; max-width: none; }
   .game-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Mod/plugin installer (customer/services/mods.twig) */
+.mods-search { display: flex; gap: .5rem; flex-wrap: wrap; }
+.mods-search input { flex: 1; min-width: 220px; }
+.mods-results { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: .6rem; }
+.mods-result { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem 1rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
+.mods-result-main { min-width: 0; }
+.mods-result-main p { margin: .25rem 0; }
+.mods-result-title { font-weight: 600; margin-right: .5rem; }

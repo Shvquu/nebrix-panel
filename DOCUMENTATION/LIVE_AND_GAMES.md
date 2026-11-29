@@ -96,3 +96,25 @@ Active game servers get a **Play now** section at the top of their service page:
 * **Requests:** the page renders the cached result; `public/assets/js/game-panel.js` loads `GET /services/{id}/play-status` (own and shared services with `services.view`, 60 requests per minute and user) and refreshes it every 30 s while the page is visible.
 
 **Tested against local fake servers only** (`tests/Support/game_query_server.php`: Minecraft TCP and A2S UDP with challenge, malformed, split, silent and oversized answers) and the Pterodactyl API fake.
+
+## Mod and plugin installer (Minecraft, Modrinth)
+
+Owners and team members with the manage permission (customer group permitting) find **Mods & plugins** on their Minecraft server (`/services/{id}/mods`): search Modrinth (or list the most popular projects), install with one click, see and remove what was installed through the panel. View-only members and other customers get `404`.
+
+### Setup
+
+* **Admin → Games → Mods & plugins (Minecraft):** switch the installer on for the game, choose the **server software** (Paper, Purpur, Spigot, Bukkit, Folia → `plugins/`; Fabric, Quilt, Forge, NeoForge → `mods/`) and optionally the **Minecraft version**. Without a version the panel reads `MINECRAFT_VERSION` (or `MC_VERSION`, `VERSION`, `GAME_VERSION`) from the server's startup variables (Client API, cached 10 minutes); `latest` or an unknown value searches without a version filter.
+* The Pterodactyl integration needs the client API key (as for the console).
+* Settings: `live.mods_transfer` (`upload` default / `pull`), `live.mods_max_mb` (50), `live.modrinth_user_agent` (descriptive User-Agent without personal data – Modrinth asks for one).
+
+### How it works
+
+* **Search:** `GET https://api.modrinth.com/v2/search` with the facets *loader* (compatible loaders: Paper also finds Spigot and Bukkit plugins, Purpur Paper plugins, Quilt Fabric mods), *server side required/optional* (client-only mods such as shaders are excluded) and *version*. Results are cached for 10 minutes; 30 searches per minute and user. No icons are loaded (no requests from the customer's browser to third parties); project links open modrinth.com.
+* **Install** (10 per 10 minutes and server, audit-logged as `service.mod_installed`): the panel asks `GET /v2/project/{id}` (client-only projects are refused) and `GET /v2/project/{id}/version` for the loaders and version, takes the newest **release** (else the newest version) and its primary `.jar`. Only files on `https://cdn.modrinth.com/data/<project>/versions/<version>/…` with a safe file name and a SHA-512 from Modrinth are accepted.
+  * `upload` (default): the panel downloads the file from the CDN (size limit), **verifies the SHA-512** and writes it with `POST /api/client/servers/{id}/files/write?file=/plugins/<file>`. A mismatch installs nothing.
+  * `pull`: Wings downloads the CDN URL itself (`POST …/files/pull`); the panel cannot check the checksum (shown as "Downloaded by the node"). If the node forbids remote downloads (HTTP 4xx), the panel falls back to `upload`.
+  * Required dependencies are not installed automatically; the customer is told to install them as well.
+* **Installed files** are recorded in `nx_service_mods` (project, version, file, SHA-512, verified). Only these can be removed (`POST …/files/delete` in `plugins/` or `mods/`; audit `service.mod_removed`); files uploaded otherwise are never touched. Changes take effect after a server restart.
+* Only the fixed hosts `api.modrinth.com` and `cdn.modrinth.com` are contacted, through the URL guard with the resolved IP pinned, without redirects and with timeouts; project/version IDs are validated before they are placed into paths; directory and file names sent to Pterodactyl are validated (no traversal).
+
+**Tested against mocks only** (`FakeHttp` for Modrinth API/CDN and the Pterodactyl Client API); neither the real Modrinth API nor a real panel/node was contacted. Before going live, install one plugin on a test server and check that `plugins/` (or `mods/`) receives the file.

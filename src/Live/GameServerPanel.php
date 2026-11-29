@@ -16,7 +16,7 @@ use Psr\Log\LoggerInterface;
 /**
  * Data of the game server section on the customer service page
  * (customer/services/_game_server.twig): "Play now" (connection address,
- * game, status query) and the console link.
+ * game, status query) and the links to the console and the mod installer.
  *
  * The connection address is the primary allocation of the Pterodactyl
  * server. It is read once through the Application API and kept in the
@@ -34,6 +34,7 @@ class GameServerPanel
         private readonly ServiceRepository $services,
         private readonly SecureCache $cache,
         private readonly LoggerInterface $logger,
+        private readonly Mods\ModInstaller $mods,
     ) {
     }
 
@@ -48,10 +49,13 @@ class GameServerPanel
         $game = $this->game($service);
         $address = $service->isActive() ? $this->address($service) : null;
         $queryable = $address !== null && $game !== null && $game['query'] !== null;
+        $canManage = $this->access->mayManage($user, $service);
 
         return [
             'console' => $this->console->supports($service),
-            'can_command' => $this->access->mayManage($user, $service),
+            'can_command' => $canManage,
+            // Mod/plugin installer: managers only.
+            'mods' => $canManage && $this->mods->settingsFor($service) !== null,
             'game' => $game,
             'address' => $address,
             'query' => $queryable ? $this->query->cached($service->id, $address, (string) $game['query'], (int) $game['offset']) : null,

@@ -27,8 +27,11 @@
                 </dl>
                 <p class="small muted game-motd{{ q and q.reachable and (q.motd ?? q.name ?? '') ? '' : ' hidden' }}" data-play-field="motd">{{ q ? (q.motd ?? q.name ?? '') : '' }}</p>
             {% endif %}
-            {% if panel.console %}
-                <div class="gap mt-1"><a class="btn btn-outline" href="/services/{{ service.id }}/game-console">{{ panel.can_command ? 'Open server console'|t : 'Show server log'|t }}</a></div>
+            {% if panel.console or panel.mods %}
+                <div class="gap mt-1">
+                    {% if panel.console %}<a class="btn btn-outline" href="/services/{{ service.id }}/game-console">{{ panel.can_command ? 'Open server console'|t : 'Show server log'|t }}</a>{% endif %}
+                    {% if panel.mods %}<a class="btn btn-outline" href="/services/{{ service.id }}/mods">{{ 'Mods & plugins'|t }}</a>{% endif %}
+                </div>
             {% endif %}
         </div>
     </div>
