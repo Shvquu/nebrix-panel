@@ -30,12 +30,7 @@ trait MarketingTestHelpers
 
     protected function removeTemporaryMediaStore(): void
     {
-        if ($this->mediaDir !== '' && is_dir($this->mediaDir)) {
-            foreach (glob($this->mediaDir . '/*') ?: [] as $file) {
-                unlink($file);
-            }
-            rmdir($this->mediaDir);
-        }
+        TemporaryFiles::remove($this->mediaDir);
     }
 
     /**

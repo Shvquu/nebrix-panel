@@ -224,6 +224,59 @@ class ProductRepository
     }
 
     /**
+     * The recorded list prices of several products in one query (instead of
+     * lowestPriceBefore() per product and billing cycle): product ID =>
+     * cycle ('' = the product's own billing cycle) => rows in recording order.
+     *
+     * @param list<int> $ids
+     * @return array<int, array<string, list<array{price: int, recorded_at: string}>>>
+     */
+    public function priceHistories(array $ids): array
+    {
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        if ($ids === []) {
+            return [];
+        }
+        $histories = [];
+        foreach (array_chunk($ids, 500) as $chunk) {
+            $rows = $this->db->fetchAll(
+                'SELECT `product_id`, `billing_cycle`, `price`, `recorded_at` FROM `nx_product_price_history` WHERE `product_id` IN (' . implode(', ', array_fill(0, count($chunk), '?')) . ') ORDER BY `product_id`, `recorded_at`, `id`',
+                $chunk,
+            );
+            foreach ($rows as $row) {
+                $histories[(int) $row['product_id']][(string) ($row['billing_cycle'] ?? '')][] = ['price' => (int) $row['price'], 'recorded_at' => (string) $row['recorded_at']];
+            }
+        }
+
+        return $histories;
+    }
+
+    /**
+     * lowestPriceBefore() on rows of priceHistories() (same result, no
+     * query): the price valid at the start of the window and every price
+     * recorded within it.
+     *
+     * @param list<array{price: int, recorded_at: string}> $history rows of one product and cycle in recording order
+     */
+    public static function lowestInHistory(array $history, string $moment, int $days = 30): ?int
+    {
+        $since = (new \DateTimeImmutable($moment, new \DateTimeZone('UTC')))->modify('-' . $days . ' days')->format('Y-m-d H:i:s');
+        $moment = (new \DateTimeImmutable($moment, new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
+        $atStart = null;
+        $within = null;
+        foreach ($history as $row) {
+            if ($row['recorded_at'] <= $since) {
+                $atStart = $row['price']; // the last one recorded up to the start (recording order)
+            } elseif ($row['recorded_at'] <= $moment) {
+                $within = $within === null ? $row['price'] : min($within, $row['price']);
+            }
+        }
+        $prices = array_values(array_filter([$atStart, $within], static fn (?int $p): bool => $p !== null));
+
+        return $prices !== [] ? min($prices) : null;
+    }
+
+    /**
      * Products for the public website: active, visible, not reserved for a
      * customer group and of no game or an active one – sold-out ones
      * included (shown as sold out).

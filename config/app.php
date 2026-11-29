@@ -50,6 +50,11 @@ return [
         'driver' => Env::get('RATE_LIMIT_DRIVER', 'database'),
     ],
 
+    'cache' => [
+        // Cache of public data (website catalog): "auto" (APCu when enabled, else database), apcu, redis, database, none
+        'driver' => Env::get('CACHE_DRIVER', 'auto'),
+    ],
+
     'redis' => [
         // redis://[user:password@]host:6379/0, rediss://… for TLS, or unix:///path/to/socket
         'url' => Env::get('REDIS_URL', ''),

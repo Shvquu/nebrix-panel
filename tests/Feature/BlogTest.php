@@ -192,7 +192,7 @@ final class BlogTest extends FeatureTestCase
         $this->cookies = [];
         $image = $this->get('/media/' . $cover);
         self::assertSame(200, $image->status());
-        self::assertSame('public, max-age=86400', $image->header('Cache-Control'));
+        self::assertSame('public, max-age=31536000, immutable', $image->header('Cache-Control'));
         $post = $this->get('/blog/neues-rechenzentrum')->body();
         self::assertStringContainsString('<meta property="og:image" content="http://localhost/media/' . $cover . '">', $post);
         self::assertSame('http://localhost/media/' . $cover, $this->nodes($this->jsonLd($post), 'BlogPosting')[0]['image']);

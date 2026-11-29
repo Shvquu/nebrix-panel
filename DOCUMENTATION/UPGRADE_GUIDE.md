@@ -224,3 +224,10 @@ Nebrix 2.0 supports PHP 8.3 and 8.4 (the Docker image uses 8.4). `composer.json`
 * Run the migrations (`2026_11_30_000120`–`000123`).
 * Optional: add a **client API key of an admin account** to the Pterodactyl integration to enable the live game console and the mod installer; the console proxy (`console:proxy`) must run and reach Wings.
 * PHP-FPM: each open live-status stream holds a worker for up to 25 seconds; size `pm.max_children` accordingly or switch the stream off (Settings → System → Live status) to use polling.
+
+## Updating to the performance release
+
+* Run the migrations (`2026_11_30_000130`–`000132`) and rebuild the Docker image (GD with WebP/AVIF, Brotli, Apache `performance.conf`).
+* Optional `.env` setting `CACHE_DRIVER` (`auto` = APCu if installed, otherwise the database; also `redis`, `database`, `none`).
+* The scheduler must run as the web server user so that generated image variants are readable.
+* Existing images get their variants from the scheduler task `media.variants`.

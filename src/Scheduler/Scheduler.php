@@ -72,6 +72,7 @@ class Scheduler
         private readonly \Nebrix\Finance\FinanceTasks $finance,
         private readonly \Nebrix\Shell\ShellTasks $shell,
         private readonly \Nebrix\Live\LiveTasks $live,
+        private readonly \Nebrix\Performance\PerformanceTasks $performance,
     ) {
     }
 
@@ -134,6 +135,7 @@ class Scheduler
                 return sprintf('%d add-on(s) ended, %d unpaid add-on booking(s) cancelled', $result['ended'], $result['expired']);
             }],
             'carts.prune' => [1440, fn (): string => sprintf('%d abandoned cart(s) removed', $this->carts->prune())],
+            ...$this->performance->tasks(),
             ...$this->finance->tasks(),
             // In-app notifications (bell): events without e-mail, retention.
             ...$this->shell->tasks(),

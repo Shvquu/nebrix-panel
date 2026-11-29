@@ -190,8 +190,11 @@ class UserRepository
      */
     public function recentCustomers(int $limit = 5): array
     {
+        // Newest first along the created_at index, stopping after $limit customers (instead of sorting every account).
         return $this->db->fetchAll(
-            self::SELECT . ' WHERE r.`is_staff` = 0 ORDER BY u.`created_at` DESC LIMIT ?',
+            'SELECT STRAIGHT_JOIN u.*, r.`slug` AS role_slug, r.`name` AS role_name, r.`is_staff` AS role_is_staff
+             FROM `nx_users` u FORCE INDEX (`idx_nx_users_created_at`) INNER JOIN `nx_roles` r FORCE INDEX (PRIMARY) ON r.`id` = u.`role_id`
+             WHERE r.`is_staff` = 0 ORDER BY u.`created_at` DESC LIMIT ?',
             [$limit],
         );
     }

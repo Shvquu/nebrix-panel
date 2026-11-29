@@ -29,6 +29,8 @@ class View
 
     /** @var (\Closure(int, string): int)|null unread notifications of a user and area (bell badge) */
     private ?\Closure $unreadCounter = null;
+    /** @var list<\Twig\Extension\ExtensionInterface> */
+    private array $extensions = [];
 
     public function __construct(
         private readonly string $templatePath,
@@ -39,6 +41,17 @@ class View
         private readonly Translator $translator,
         private readonly string $assetPath,
     ) {
+    }
+
+    /**
+     * Registers an additional Twig extension (before the first render).
+     */
+    public function withExtension(\Twig\Extension\ExtensionInterface $extension): self
+    {
+        $this->extensions[] = $extension;
+        $this->twig?->addExtension($extension);
+
+        return $this;
     }
 
     public function twig(): Environment
@@ -52,6 +65,9 @@ class View
             ]);
             $twig->addExtension(new TwigExtension($this));
             $twig->addExtension(new \Nebrix\Shell\ShellTwigExtension($this, fn (int $userId, string $audience): int => $this->unreadCounter !== null ? ($this->unreadCounter)($userId, $audience) : 0));
+            foreach ($this->extensions as $extension) {
+                $twig->addExtension($extension);
+            }
             $this->twig = $twig;
         }
 
@@ -178,6 +194,7 @@ class View
             return '';
         }
 
-        return Csrf::token($request->session());
+        // Masked per call: the secret never repeats in (compressed) pages (BREACH).
+        return Csrf::masked($request->session());
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Nebrix\Marketing;
 
 use Nebrix\Core\Config;
+use Psr\Log\LoggerInterface;
 use RuntimeException;
 
 /**
@@ -35,6 +36,8 @@ class MediaStore
 
     private readonly string $directory;
 
+    private ?ImageVariants $variants = null;
+
     /**
      * @param bool $requireHttpUpload false only in tests (files that were not uploaded through PHP)
      */
@@ -42,8 +45,54 @@ class MediaStore
         Config $config,
         ?string $directory = null,
         private readonly bool $requireHttpUpload = true,
+        private readonly ?LoggerInterface $logger = null,
     ) {
         $this->directory = rtrim($directory ?? $config->string('paths.base') . '/storage/uploads/marketing', '/');
+    }
+
+    /** Responsive variants (AVIF/WebP in several widths) of the stored images. */
+    public function variants(): ImageVariants
+    {
+        return $this->variants ??= new ImageVariants($this->directory . '/variants', $this->logger);
+    }
+
+    /**
+     * Creates the variants of a stored image (on upload and by the
+     * scheduler for older images). A failure never loses the upload: it is
+     * logged and the original is shown.
+     */
+    public function generateVariants(string $name): bool
+    {
+        $file = $this->path($name);
+        if ($file === null) {
+            return false;
+        }
+        try {
+            $this->variants()->generate($name, $file);
+
+            return true;
+        } catch (\Throwable $exception) {
+            $this->logger?->warning('Image variants could not be created', ['image' => $name, 'message' => $exception->getMessage()]);
+
+            return false;
+        }
+    }
+
+    /**
+     * Names of all stored images.
+     *
+     * @return list<string>
+     */
+    public function names(): array
+    {
+        $names = [];
+        foreach (glob($this->directory . '/*.{png,jpg}', GLOB_BRACE) ?: [] as $file) {
+            if (preg_match(self::NAME_PATTERN, basename($file)) === 1) {
+                $names[] = basename($file);
+            }
+        }
+
+        return $names;
     }
 
     /**
@@ -96,6 +145,7 @@ class MediaStore
         if (!$this->requireHttpUpload) {
             unlink($tmp); // HTTP uploads are removed by PHP at the end of the request
         }
+        $this->generateVariants($name);
 
         return $name;
     }
@@ -142,6 +192,7 @@ class MediaStore
         $file = $name !== null ? $this->path($name) : null;
         if ($file !== null) {
             unlink($file);
+            $this->variants()->delete((string) $name);
         }
     }
 }

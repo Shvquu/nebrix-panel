@@ -77,6 +77,8 @@ final class HttpKernel
 
         $global = array_map(fn (string $class): Middleware => $this->container->get($class), $stateless ? $this->statelessMiddleware : $this->globalMiddleware);
         $response = $this->pipeline($global, $core)($request);
+        // ETag/304 for the public pages of guests and public resources (never for signed-in users).
+        $response = PublicCache::apply($request, $response);
 
         if ($request->method() === 'HEAD') {
             $response = new Response('', $response->status(), $response->headers());

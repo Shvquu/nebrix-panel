@@ -14,7 +14,7 @@
     </header>
     <div class="site-section site-section-tight">
         <div class="site-container site-narrow">
-            {% if post.cover_image %}<img class="site-post-image" src="/media/{{ post.cover_image }}" alt="">{% endif %}
+            {% if post.cover_image %}{{ picture('media', post.cover_image, {class: 'site-post-image', sizes: '(min-width: 860px) 820px, 100vw', eager: true}) }}{% endif %}
             <div class="site-markdown">{{ body }}</div>
             <p class="site-actions"><a class="site-btn site-btn-ghost" href="/blog">&larr; {{ 'All posts'|t }}</a></p>
         </div>

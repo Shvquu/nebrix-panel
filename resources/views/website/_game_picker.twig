@@ -8,7 +8,7 @@
     {% for g in games %}
     <a class="site-game-card{{ g.sold_out ? ' is-sold-out' : '' }}" href="/products/gameserver/{{ g.slug }}">
         <div class="site-game-media">
-            {% if g.image %}<img src="/media/games/{{ g.image }}" alt="" width="640" height="360" loading="lazy">{% else %}<span class="site-game-placeholder">{{ i.icon('gamepad') }}</span>{% endif %}
+            {% if g.image %}{{ picture('games', g.image, {sizes: '(min-width: 1180px) 270px, (min-width: 600px) 50vw, 100vw'}) }}{% else %}<span class="site-game-placeholder">{{ i.icon('gamepad') }}</span>{% endif %}
             {% if g.sold_out %}<span class="site-game-badge is-muted">{{ 'Sold out'|t }}</span>{% elseif g.promo %}<span class="site-game-badge">{{ i.icon('percent') }} {{ 'Promotion'|t }}</span>{% endif %}
         </div>
         <div class="site-game-body">

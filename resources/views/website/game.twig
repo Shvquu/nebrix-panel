@@ -18,7 +18,7 @@
             </ul>
             {% endif %}
         </div>
-        {% if game.image %}<div class="site-game-hero-media"><img src="/media/games/{{ game.image }}" alt="{{ game.name }}" width="640" height="360"></div>{% endif %}
+        {% if game.image %}<div class="site-game-hero-media">{{ picture('games', game.image, {alt: game.name, sizes: '(min-width: 861px) 530px, 100vw', eager: true}) }}</div>{% endif %}
     </div>
 </section>
 

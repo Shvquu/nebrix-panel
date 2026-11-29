@@ -205,6 +205,12 @@ Report vulnerabilities privately to the repository owner. Do not open public iss
 * Status queries (Minecraft ping, Steam A2S) only go to the service's own allocation and pass the existing URL guard; timeouts 1.5 s, results cached 30 s.
 * The mod installer uses the fixed Modrinth API host, verifies SHA-512 hashes, only removes files the panel installed and needs the manage permission.
 
+### Performance
+* CSRF tokens are masked per response (BREACH): compressed pages never repeat the raw token.
+* Only guest pages of the public website, the sitemap, the feed, the brand stylesheet and public images get ETags/304 and public caching; pages of signed-in users stay `no-store`. Live status streams are never compressed or buffered.
+* The catalog cache only stores public data; orders always calculate prices live. Cache entries expire at promotion/sale boundaries and when the § 11 PAngV comparison window changes.
+* Web Vitals: `POST /rum` (CSRF-exempt, origin-checked, rate-limited, bots ignored) stores only daily histograms per route pattern – no cookies, IP addresses, user IDs or full URLs.
+
 ## Security review
 
 After implementation an independent review of the new code base was performed (read-only, all files). It reported no critical issues; one high, five medium and five low findings were verified and fixed with regression tests (see CHANGELOG.md, "Security"). Areas confirmed as correct included CSRF enforcement, parameterised SQL, output escaping/CSP, customer data scoping, redirect handling, webhook verification, payment binding, admin route permissions, upload handling and secret storage.

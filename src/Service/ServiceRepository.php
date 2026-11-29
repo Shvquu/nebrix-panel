@@ -179,7 +179,7 @@ class ServiceRepository
                         u.`email`, p.`name` AS product_name, i.`name` AS integration_name ' . $from . ' WHERE ' . $whereSql . ' ORDER BY s.`id` DESC LIMIT ? OFFSET ?',
                 [...$params, $perPage, max(0, ($page - 1) * $perPage)],
             ),
-            'total' => (int) $this->db->fetchValue('SELECT COUNT(*) ' . $from . ' WHERE ' . $whereSql, $params),
+            'total' => (int) $this->db->fetchValue('SELECT COUNT(*) ' . self::countFrom($filters) . ' WHERE ' . $whereSql, $params),
         ];
     }
 
@@ -198,7 +198,7 @@ class ServiceRepository
                 'SELECT s.* ' . $from . ' WHERE ' . $whereSql . ' ORDER BY s.`id` DESC LIMIT ? OFFSET ?',
                 [...$params, $perPage, max(0, ($page - 1) * $perPage)],
             )),
-            'total' => (int) $this->db->fetchValue('SELECT COUNT(*) ' . $from . ' WHERE ' . $whereSql, $params),
+            'total' => (int) $this->db->fetchValue('SELECT COUNT(*) ' . self::countFrom($filters) . ' WHERE ' . $whereSql, $params),
         ];
     }
 
@@ -234,6 +234,18 @@ class ServiceRepository
         $from = 'FROM `nx_services` s JOIN `nx_users` u ON u.`id` = s.`user_id` LEFT JOIN `nx_products` p ON p.`id` = s.`product_id` LEFT JOIN `nx_integrations` i ON i.`id` = s.`integration_id`';
 
         return [implode(' AND ', $where), $params, $from];
+    }
+
+    /**
+     * FROM clause of the total of paginate(): the joins only when the search
+     * needs the e-mail address (every service has a user – foreign key), so
+     * the count reads one index instead of joining every row.
+     *
+     * @param array{search?: string} $filters
+     */
+    private static function countFrom(array $filters): string
+    {
+        return ($filters['search'] ?? '') !== '' ? 'FROM `nx_services` s JOIN `nx_users` u ON u.`id` = s.`user_id`' : 'FROM `nx_services` s';
     }
 
     /**

@@ -127,10 +127,7 @@ final class MarketingHelpersTest extends TestCase
             $store->delete($name);
             self::assertNull($store->path($name));
         } finally {
-            foreach (glob($dir . '/*') ?: [] as $leftover) {
-                unlink($leftover);
-            }
-            @rmdir($dir);
+            \Nebrix\Tests\Support\TemporaryFiles::remove($dir);
         }
     }
 
@@ -169,12 +166,9 @@ final class MarketingHelpersTest extends TestCase
             } catch (RuntimeException $exception) {
                 self::assertSame('The file is not a valid image (max. 4096×4096 pixels).', $exception->getMessage());
             }
-            self::assertCount(2, glob($dir . '/*') ?: [], 'Nothing stored for the rejected file.');
+            self::assertCount(2, glob($dir . '/*.*') ?: [], 'Nothing stored for the rejected file.');
         } finally {
-            foreach (glob($dir . '/*') ?: [] as $leftover) {
-                unlink($leftover);
-            }
-            @rmdir($dir);
+            \Nebrix\Tests\Support\TemporaryFiles::remove($dir);
         }
     }
 

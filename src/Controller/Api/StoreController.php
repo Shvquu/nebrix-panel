@@ -38,7 +38,8 @@ final class StoreController extends ApiController
             }
         }
 
-        return $this->pageOf($request, $items, fn (array $product): array => Resource::product($product, $this->orderService->quote($product, $user->customerGroupId, $user)));
+        // One read of the running sales and the customer group for all prices of the page.
+        return $this->orderService->previewing(fn (): Response => $this->pageOf($request, $items, fn (array $product): array => Resource::product($product, $this->orderService->quote($product, $user->customerGroupId, $user))));
     }
 
     public function product(Request $request, int $id): Response

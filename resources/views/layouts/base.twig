@@ -16,6 +16,7 @@
     <script src="{{ asset('js/app.js') }}" defer></script>
     {% block head_extra %}{% endblock %}
     {% include 'live/_head.twig' %}
+    {% include 'partials/performance_head.twig' %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
 {% block body %}{% endblock %}

@@ -161,7 +161,7 @@ final class MarketingSeoTest extends FeatureTestCase
     {
         // Development installations render with strict_variables: every page must define what it uses.
         $config = $this->app->container()->get(\Nebrix\Core\Config::class);
-        $this->app->container()->set(\Nebrix\View\View::class, static fn ($c): \Nebrix\View\View => new \Nebrix\View\View(
+        $this->app->container()->set(\Nebrix\View\View::class, static fn ($c): \Nebrix\View\View => (new \Nebrix\View\View(
             $config->string('paths.views'),
             null,
             true,
@@ -169,7 +169,7 @@ final class MarketingSeoTest extends FeatureTestCase
             $c->get(\Nebrix\Authorization\Gate::class),
             $c->get(\Nebrix\View\Translator::class),
             $config->string('paths.public') . '/assets',
-        ));
+        ))->withExtension(new \Nebrix\View\PerformanceExtension($c)));
         foreach (['blog.enabled', 'newsletter.enabled', 'reviews.enabled'] as $key) {
             $this->settings->set($key, true);
         }

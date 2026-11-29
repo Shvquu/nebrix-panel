@@ -26,9 +26,25 @@ final class Csrf
         return $token;
     }
 
+    /**
+     * The token as written into pages: XOR-masked with a fresh random pad
+     * on every call (pad + masked token, 128 hex characters), so the
+     * secret never appears twice in compressed responses (BREACH).
+     */
+    public static function masked(Session $session): string
+    {
+        $pad = random_bytes(32);
+
+        return bin2hex($pad) . bin2hex($pad ^ (string) hex2bin(self::token($session)));
+    }
+
     public static function validate(Session $session, mixed $submitted): bool
     {
         $expected = $session->get(self::SESSION_KEY);
+        if (is_string($submitted) && strlen($submitted) === 128 && ctype_xdigit($submitted)) {
+            // A masked token: remove the pad.
+            $submitted = bin2hex((string) hex2bin(substr($submitted, 0, 64)) ^ (string) hex2bin(substr($submitted, 64)));
+        }
 
         return is_string($expected)
             && is_string($submitted)

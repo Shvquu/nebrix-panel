@@ -41,7 +41,7 @@ final class GameImageController extends Controller
             'Content-Security-Policy' => "default-src 'none'; sandbox",
             // Public covers are also the preview image of the game page in social networks.
             'Cross-Origin-Resource-Policy' => $public ? 'cross-origin' : 'same-origin',
-            'Cache-Control' => $public ? 'public, max-age=86400' : 'private, no-store',
+            'Cache-Control' => $public ? 'public, max-age=31536000, immutable' : 'private, no-store', // random name per upload: the content never changes
         ]);
     }
 }

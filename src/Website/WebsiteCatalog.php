@@ -11,7 +11,6 @@ use Nebrix\Catalog\BillingCycle;
 use Nebrix\Catalog\ProductCategory;
 use Nebrix\Catalog\ProductConfigurator;
 use Nebrix\Catalog\ProductPricing;
-use Nebrix\Core\Clock;
 use Nebrix\Game\GameRepository;
 use Nebrix\Repository\ProductRepository;
 use Nebrix\Settings\SettingsRepository;
@@ -40,34 +39,37 @@ final class WebsiteCatalog
         'cloud' => ['categories' => [ProductCategory::NEXTCLOUD], 'title' => 'Cloud storage', 'icon' => 'cloud', 'teaser' => 'Nextcloud storage for files, calendars and contacts.'],
     ];
 
-    /** @var list<array<string, mixed>>|null */
-    private ?array $products = null;
+    /** Game fields the website uses (the cached catalog keeps only these). */
+    private const GAME_FIELDS = ['id', 'slug', 'name', 'short_description', 'description', 'image', 'sort_order', 'min_memory_mb', 'min_disk_mb', 'min_cpu_percent', 'updated_at'];
 
-    /** @var list<array<string, mixed>>|null running sales (one request) */
-    private ?array $runningSales = null;
+    /**
+     * Prepared products, active games and running sales of this request
+     * (from CatalogCache, which validates them against the database).
+     *
+     * @var array{products: list<array<string, mixed>>, games: array<int, array<string, mixed>>, sales: list<array<string, mixed>>}|null
+     */
+    private ?array $snapshot = null;
 
     /** @var array<string, list<array<string, mixed>>> prepared products per page (one request) */
     private array $byPage = [];
 
-    /** @var array<int, array<string, mixed>>|null active games by ID (one request) */
-    private ?array $activeGames = null;
-
     public function __construct(
         private readonly ProductRepository $repository,
         private readonly SettingsRepository $settings,
-        private readonly Clock $clock,
         private readonly SaleService $sales,
         private readonly GameRepository $games,
+        private readonly CatalogCache $cache,
     ) {
     }
 
     /**
      * A copy with empty caches for one request (the container shares this
-     * service; prices and products must never come from an earlier request).
+     * service; prices and products must never come from an earlier request
+     * without the checks of CatalogCache).
      */
     public function forRequest(): self
     {
-        return new self($this->repository, $this->settings, $this->clock, $this->sales, $this->games);
+        return new self($this->repository, $this->settings, $this->sales, $this->games, $this->cache);
     }
 
     /**
@@ -124,14 +126,8 @@ final class WebsiteCatalog
             return $this->byPage[$page];
         }
         $categories = self::PAGES[$page]['categories'] ?? [];
-        $items = [];
-        foreach ($this->publicProducts() as $product) {
-            if (in_array($product['category'], $categories, true)) {
-                $items[] = $this->present($product);
-            }
-        }
 
-        return $this->byPage[$page] = $items;
+        return $this->byPage[$page] = array_values(array_filter($this->snapshot()['products'], static fn (array $product): bool => in_array($product['category'], $categories, true)));
     }
 
     /**
@@ -284,14 +280,7 @@ final class WebsiteCatalog
      */
     private function activeGames(): array
     {
-        if ($this->activeGames === null) {
-            $this->activeGames = [];
-            foreach ($this->games->active() as $game) {
-                $this->activeGames[(int) $game['id']] = $game;
-            }
-        }
-
-        return $this->activeGames;
+        return $this->snapshot()['games'];
     }
 
     /**
@@ -346,7 +335,7 @@ final class WebsiteCatalog
      */
     public function bannerSale(): ?array
     {
-        foreach ($this->runningSales ??= $this->sales->running() as $sale) {
+        foreach ($this->snapshot()['sales'] as $sale) {
             if ($sale['show_banner']) {
                 return $sale;
             }
@@ -383,34 +372,86 @@ final class WebsiteCatalog
     }
 
     /**
-     * @return list<array<string, mixed>>
+     * @return array{products: list<array<string, mixed>>, games: array<int, array<string, mixed>>, sales: list<array<string, mixed>>}
      */
-    private function publicProducts(): array
+    private function snapshot(): array
     {
+        /** @var array{products: list<array<string, mixed>>, games: array<int, array<string, mixed>>, sales: list<array<string, mixed>>} */
+        return $this->snapshot ??= $this->cache->remember($this->build(...));
+    }
+
+    /**
+     * Builds the catalog for a moment: active games, running sales and the
+     * public products prepared for display (ONE query for the price history
+     * of all promoted products), and the next moment the result changes by
+     * time alone (a promotion or sale starts or ends, a recorded price
+     * enters or leaves the 30-day window of a previous price).
+     *
+     * @return array{data: array{products: list<array<string, mixed>>, games: array<int, array<string, mixed>>, sales: list<array<string, mixed>>}, changes_at: string|null}
+     */
+    private function build(\DateTimeImmutable $now): array
+    {
+        $nowString = $now->format('Y-m-d H:i:s');
+        $games = [];
+        foreach ($this->games->active() as $game) {
+            $games[(int) $game['id']] = array_intersect_key($game, array_flip(self::GAME_FIELDS));
+        }
+        $sales = $this->sales->running($now);
         // Products of a deactivated game are hidden with it.
-        return $this->products ??= array_values(array_filter(
+        $rows = array_values(array_filter(
             $this->repository->publicListing(),
-            fn (array $product): bool => ($product['game_id'] ?? null) === null || isset($this->activeGames()[(int) $product['game_id']]),
+            static fn (array $product): bool => ($product['game_id'] ?? null) === null || isset($games[(int) $product['game_id']]),
         ));
+        $changes = [$this->sales->nextChange($now)];
+        $discounts = [];
+        foreach ($rows as $product) {
+            // Product promotion or global sale – the higher discount (they never add up).
+            $discounts[(int) $product['id']] = ProductPricing::discounts($product, SaleService::bestFor($sales, $product), $now);
+            if ((int) ($product['promo_bp'] ?? 0) > 0) {
+                $changes[] = (string) ($product['promo_starts_at'] ?? '') > $nowString ? (string) $product['promo_starts_at'] : null;
+                $changes[] = (string) ($product['promo_ends_at'] ?? '') > $nowString ? (string) $product['promo_ends_at'] : null;
+            }
+        }
+        $histories = $this->repository->priceHistories(array_keys(array_filter($discounts, static fn (array $d): bool => $d['first_bp'] > 0)));
+        $products = [];
+        foreach ($rows as $product) {
+            $id = (int) $product['id'];
+            $products[] = $this->present($product, $discounts[$id], $histories[$id] ?? [], $nowString);
+            if ($discounts[$id]['first_bp'] > 0 && $discounts[$id]['starts_at'] === null) {
+                // No start: the window of the previous price ends now and moves with the clock.
+                foreach ($histories[$id] ?? [] as $cycleRows) {
+                    foreach ($cycleRows as $row) {
+                        $leaves = (new \DateTimeImmutable($row['recorded_at'], new \DateTimeZone('UTC')))->modify('+30 days')->format('Y-m-d H:i:s');
+                        $changes[] = $row['recorded_at'] > $nowString ? $row['recorded_at'] : ($leaves > $nowString ? $leaves : null);
+                    }
+                }
+            }
+        }
+        $changes = array_values(array_filter($changes, static fn (?string $at): bool => $at !== null && $at !== ''));
+
+        return [
+            'data' => ['products' => $products, 'games' => $games, 'sales' => $sales],
+            'changes_at' => $changes !== [] ? min($changes) : null,
+        ];
     }
 
     /**
      * @param array<string, mixed> $product
+     * @param array{permanent_bp: int, first_bp: int, sale: array<string, mixed>|null, starts_at: string|null, ends_at: string|null} $discounts
+     * @param array<string, list<array{price: int, recorded_at: string}>> $history recorded list prices per cycle ('' = own cycle, ProductRepository::priceHistories())
      * @return array<string, mixed>
      */
-    private function present(array $product): array
+    private function present(array $product, array $discounts, array $history, string $now): array
     {
         $rate = $this->taxRate((int) $product['tax_rate_bp']);
         $gross = static fn (int $net): int => $net + Money::tax($net, $rate);
         $config = is_array($product['provisioning_config']) ? $product['provisioning_config'] : [];
         $list = (int) $product['price'];
-        // Product promotion or global sale – the higher discount (they never add up).
-        $discounts = ProductPricing::discounts($product, SaleService::bestFor($this->runningSales ??= $this->sales->running(), $product), $this->clock->now());
         $promoBp = $discounts['first_bp'];
         $promo = null;
         if ($promoBp > 0) {
             // Previous price = lowest list price of the 30 days before the promotion started (§ 11 PAngV).
-            $reference = $this->repository->lowestPriceBefore((int) $product['id'], $discounts['starts_at'] ?? $this->clock->nowString()) ?? $list;
+            $reference = ProductRepository::lowestInHistory($history[''] ?? [], $discounts['starts_at'] ?? $now) ?? $list;
             $promoted = $list - $this->firstDiscount($list, (string) $product['billing_cycle'], $discounts);
             $promo = [
                 'bp' => $promoBp,
@@ -449,7 +490,7 @@ final class WebsiteCatalog
             $cycleNet = $cycleList - $this->firstDiscount($cycleList, $cycle, $discounts);
             $undiscounted = ProductPricing::undiscounted($list, $default, $cycle);
             $cycleReference = $promo !== null
-                ? ($this->repository->lowestPriceBefore((int) $product['id'], $discounts['starts_at'] ?? $this->clock->nowString(), 30, $cycle === $default ? null : $cycle) ?? $cycleList)
+                ? (ProductRepository::lowestInHistory($history[$cycle === $default ? '' : $cycle] ?? [], $discounts['starts_at'] ?? $now) ?? $cycleList)
                 : $cycleList;
             $cycles[] = [
                 'cycle' => $cycle,

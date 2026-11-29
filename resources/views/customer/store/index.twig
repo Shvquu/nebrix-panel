@@ -14,7 +14,7 @@
     {% if category == 'minecraft' and game %}
     {# One game chosen: its header, then its packages and configurators. #}
     <div class="game-header">
-        {% if game.image %}<img src="/media/games/{{ game.image }}" alt="">{% endif %}
+        {% if game.image %}{{ picture('games', game.image, {sizes: '(max-width: 640px) 100vw, 200px', eager: true}) }}{% endif %}
         <div>
             <h2>{{ game.name }}</h2>
             {% if game.short_description %}<p>{{ game.short_description }}</p>{% endif %}
@@ -28,7 +28,7 @@
     <div class="game-grid">
         {% for c in game_cards %}
         <a class="game-card" href="/store?group=gameserver&amp;game={{ c.game.slug }}">
-            <div class="game-card-media">{% if c.game.image %}<img src="/media/games/{{ c.game.image }}" alt="" loading="lazy">{% else %}{{ i.icon('gamepad') }}{% endif %}</div>
+            <div class="game-card-media">{% if c.game.image %}{{ picture('games', c.game.image, {sizes: '(min-width: 900px) 260px, 100vw'}) }}{% else %}{{ i.icon('gamepad') }}{% endif %}</div>
             <div class="game-card-body">
                 <h3>{{ c.game.name }}</h3>
                 {% if c.game.short_description %}<p>{{ c.game.short_description }}</p>{% endif %}

@@ -1,0 +1,76 @@
+{% extends 'layouts/admin.twig' %}
+{% block title %}{{ 'Performance'|t }}{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ asset('css/performance.css') }}">
+{% set ratings = {'good': ['badge-success', 'Good'], 'needs-improvement': ['badge-warning', 'Needs improvement'], 'poor': ['badge-danger', 'Poor'], 'none': ['badge-neutral', 'No data']} %}
+<div class="page-header"><div><h1>{{ 'Performance'|t }}</h1><p class="muted">{{ 'Loading speed measured in the browsers of real visitors (75th percentile, as used by search engines) and the state of the catalog cache.'|t }}</p></div>
+    {% if can('settings.system') %}<a class="btn btn-outline" href="/admin/settings/system#settings-performance">{{ 'Settings'|t }}</a>{% endif %}</div>
+
+{% if not rum.panel and not rum.website %}
+<div class="alert alert-info">{{ 'The measurement is switched off. Switch it on under Settings → System → Performance.'|t }}</div>
+{% endif %}
+
+<nav class="tabs" aria-label="{{ 'Period'|t }}">
+    {% for p in periods %}<a href="/admin/performance?days={{ p }}" class="{{ days == p ? 'is-active' : '' }}"{% if days == p %} aria-current="page"{% endif %}>{{ 'Last :n days'|t({n: p}) }}</a>{% endfor %}
+</nav>
+
+<div class="grid grid-4 perf-cards">
+    {% for metric, c in cards %}
+    <div class="card perf-card">
+        <div class="perf-card-label">{{ c.label|t }}</div>
+        <div class="perf-card-value">{{ c.value }} <span class="badge {{ ratings[c.rating][0] }}">{{ ratings[c.rating][1]|t }}</span></div>
+        <div class="small muted">{{ ':n % good'|t({n: c.good}) }} · {{ ':n measurements'|t({n: c.samples}) }}</div>
+        {% if c.spark %}<svg class="perf-spark perf-spark-{{ c.rating }}" viewBox="0 0 160 36" role="img" aria-label="{{ 'Daily 75th percentile of the period'|t }}"><polyline points="{{ c.spark }}" /></svg>{% else %}<div class="perf-spark-empty small muted">{{ 'No trend yet'|t }}</div>{% endif %}
+    </div>
+    {% endfor %}
+</div>
+
+<div class="card">
+    <div class="card-header"><h2>{{ 'By page type'|t }}</h2><span class="small muted">{{ 'Measured share of page views: :n %'|t({n: rum.rate}) }}</span></div>
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th>{{ 'Page type'|t }}</th><th class="text-right">{{ 'Measurements'|t }}</th><th>LCP</th><th>INP</th><th>CLS</th><th>TTFB</th></tr></thead>
+        <tbody>
+        {% for row in pages %}
+            <tr><td><code>{{ row.page }}</code></td><td class="text-right">{{ row.samples }}</td>
+            {% for metric in ['lcp', 'inp', 'cls', 'ttfb'] %}
+                {% set m = row[metric] is null and metric == 'inp' ? row.fid : row[metric] %}
+                <td class="nowrap">{% if m %}<span class="badge badge-sentence perf-value {{ ratings[m.rating][0] }}">{{ m.value }}</span>{% if metric == 'inp' and row.inp is null %} <span class="small muted">FID</span>{% endif %}{% else %}<span class="muted">–</span>{% endif %}</td>
+            {% endfor %}</tr>
+        {% else %}<tr><td colspan="6" class="empty">{{ 'No measurements in this period yet.'|t }}</td></tr>{% endfor %}
+        </tbody>
+    </table></div>
+</div>
+
+<div class="card">
+    <div class="card-header"><h2>{{ 'Production checks'|t }}</h2><span class="small muted">{{ production ? 'APP_ENV=production: problems are warnings.'|t : 'Not a production installation: problems are shown as information.'|t }}</span></div>
+    <div class="card-body"><ul class="perf-checks">
+        {% set levels = {'ok': ['badge-success', 'OK'], 'warning': ['badge-warning', 'Warning'], 'info': ['badge-info', 'Hint']} %}
+        {% for check in checks %}
+        <li><span class="badge {{ levels[check.status][0] }}">{{ levels[check.status][1]|t }}</span><div><strong>{{ check.label|t }}</strong><div class="small muted">{{ check.message|t(check.params) }}</div></div></li>
+        {% endfor %}
+    </ul></div>
+</div>
+
+<div class="grid grid-2">
+    <div class="card">
+        <div class="card-header"><h2>{{ 'Catalog cache'|t }}</h2>
+            <form method="post" action="/admin/performance/cache/clear" class="inline">{{ csrf_field() }}<button class="btn btn-sm btn-outline" type="submit">{{ 'Clear cache'|t }}</button></form></div>
+        <div class="card-body">
+            <dl class="perf-facts">
+                <dt>{{ 'Storage'|t }}</dt><dd><code>{{ cache.driver }}</code></dd>
+                <dt>{{ 'Lifetime'|t }}</dt><dd>{{ cache.ttl > 0 ? ':n seconds'|t({n: cache.ttl}) : 'Off'|t }}</dd>
+                <dt>{{ 'State'|t }}</dt><dd>{% if cache.current %}<span class="badge badge-success">{{ 'Current'|t }}</span>{% elseif cache.cached %}<span class="badge badge-warning">{{ 'Outdated – rebuilt on the next page view'|t }}</span>{% else %}<span class="badge badge-neutral">{{ 'Empty'|t }}</span>{% endif %}</dd>
+                {% if cache.built_at %}<dt>{{ 'Prepared'|t }}</dt><dd>{{ cache.built_at|dt }}</dd><dt>{{ 'Valid until'|t }}</dt><dd>{{ cache.expires_at|dt }}</dd>{% endif %}
+            </dl>
+            <p class="small muted">{{ 'Prices, stock, promotions, sales and games are checked on every page view; a change or the start or end of a promotion makes the next page view prepare the catalog again.'|t }}</p>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-header"><h2>{{ 'Privacy'|t }}</h2></div>
+        <div class="card-body small">
+            <p>{{ 'Measured: the page type (for example /services/{id}) and LCP, CLS, INP or FID, and TTFB of a sample of page views. Not stored: addresses, users, cookies, URLs or single measurements – only daily counts per value range.'|t }}</p>
+            <p class="muted">{{ 'Customer area and administration: :panel. Public website and visitors who are not signed in: :website.'|t({panel: (rum.panel ? 'on' : 'off')|t, website: (rum.website ? 'on' : 'off')|t}) }}</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
