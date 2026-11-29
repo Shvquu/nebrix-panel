@@ -37,6 +37,9 @@ class TextGenerator
     public const MAX_FACTS = 3000;
     public const MAX_SOURCE = 20000;
 
+    /** Tokens of the message framing (roles, separators) on top of the texts of a request. */
+    private const FRAMING_TOKENS = 64;
+
     private const TONES = [
         'professional' => 'professional and trustworthy',
         'friendly' => 'friendly and approachable',
@@ -107,8 +110,8 @@ class TextGenerator
         $instructions = $this->instructions($request, $template);
         $prompt = $this->prompt($request);
         $maxOutput = $this->maxOutputTokens();
-        // Reserved against the daily budget until the provider reports the real counts (about 3 characters per token).
-        $estimate = $maxOutput + (int) ceil(mb_strlen($instructions . $prompt) / 3);
+        $schema = TextTemplates::schema($request['template']);
+        $estimate = $maxOutput + self::inputTokenBound($instructions, $prompt, $schema);
         $model = $this->model();
         $effort = $this->settings->string('ai.reasoning_effort');
 
@@ -121,11 +124,13 @@ class TextGenerator
                 $prompt,
                 $maxOutput,
                 'nebrix_' . $request['template'],
-                TextTemplates::schema($request['template']),
+                $schema,
                 in_array($effort, self::EFFORTS, true) ? $effort : null,
             ));
         } catch (AiException $exception) {
-            $this->usage->finish($usageId, UsageLog::FAILED, $exception->inputTokens, $exception->outputTokens, $exception->requestId);
+            // The reservation is released only when the request certainly was not processed;
+            // e.g. after a timeout while waiting for the answer it keeps counting for the day.
+            $this->usage->finish($usageId, UsageLog::FAILED, $exception->inputTokens, $exception->outputTokens, $exception->requestId, $exception->notProcessed);
 
             throw $exception;
         } catch (\Throwable $exception) {
@@ -190,6 +195,20 @@ class TextGenerator
             'input_tokens' => $result->inputTokens,
             'output_tokens' => $result->outputTokens,
         ];
+    }
+
+    /**
+     * Upper bound of the input tokens of a request, reserved against the
+     * daily budget until the provider reports the real counts: a token is
+     * at least one byte of UTF-8 text, so the byte length of the
+     * instructions, the input and the output schema (part of the prompt
+     * with Structured Outputs) plus the message framing is never less.
+     *
+     * @param array<string, mixed> $schema
+     */
+    public static function inputTokenBound(string $instructions, string $input, array $schema): int
+    {
+        return strlen($instructions) + strlen($input) + strlen((string) json_encode($schema)) + self::FRAMING_TOKENS;
     }
 
     /**

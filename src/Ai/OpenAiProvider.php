@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Nebrix\Ai;
 
 use GuzzleHttp\ClientInterface;
+use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\GuzzleException;
+use GuzzleHttp\Exception\RequestException;
 use Nebrix\Settings\SettingsRepository;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Log\LoggerInterface;
@@ -20,7 +22,12 @@ use Psr\Log\LoggerInterface;
  * - "store": false – OpenAI is asked not to keep the response for later
  *   retrieval. Structured Outputs (text.format json_schema, strict).
  * - Up to 2 retries for 429 (not for quota/billing errors) and 5xx answers
- *   and network errors, with backoff (Retry-After, capped) and a deadline.
+ *   and for connection errors that happened before the request was sent
+ *   (DNS, TCP connect, TLS handshake), with backoff (Retry-After, capped)
+ *   and a deadline. Never after a timeout while waiting for the answer or
+ *   another error after sending: OpenAI has then probably processed and
+ *   billed the request, so it is not sent again and its token reservation
+ *   keeps counting (AiException::$notProcessed false).
  * - Errors are logged with status, type, code and param only – never the
  *   key, the prompt or the provider's error message.
  */
@@ -108,6 +115,8 @@ class OpenAiProvider implements TextProvider
         }
 
         $started = microtime(true);
+        // Whether one of the attempts may have been processed (and billed) by OpenAI.
+        $maybeProcessed = false;
         for ($attempt = 0; ; $attempt++) {
             $retryAfter = null;
             try {
@@ -120,25 +129,30 @@ class OpenAiProvider implements TextProvider
                     'http_errors' => false,
                 ]);
             } catch (GuzzleException $exception) {
-                $this->logger->warning('AI texts: OpenAI API not reachable', ['error' => $exception::class, 'attempt' => $attempt + 1]);
-                if ($this->retry($attempt, $started, null)) {
+                $notSent = self::notSent($exception);
+                $this->logger->warning('AI texts: OpenAI API not reachable', ['error' => $exception::class, 'errno' => self::curlErrno($exception), 'sent' => !$notSent, 'attempt' => $attempt + 1]);
+                // Only a request that never left this server is sent again: after a timeout while
+                // waiting for the answer OpenAI has probably processed (and billed) it.
+                if ($notSent && $this->retry($attempt, $started, null)) {
                     continue;
                 }
 
-                throw new AiException('The AI service is not reachable right now. Please try again later.', 'unavailable');
+                throw new AiException('The AI service is not reachable right now. Please try again later.', 'unavailable', [], 0, 0, null, $notSent && !$maybeProcessed);
             }
 
             $status = $response->getStatusCode();
             if ($status === 200) {
                 return $this->parse($response);
             }
+            // Error answers (4xx) are rejections without processing; anything else may have been processed.
+            $maybeProcessed = $maybeProcessed || $status < 400 || $status >= 500;
 
             $error = $this->error($response);
             $requestId = $this->requestId($response);
             $this->logger->warning('AI texts: OpenAI API error', ['status' => $status, 'type' => $error['type'], 'code' => $error['code'], 'param' => $error['param'], 'attempt' => $attempt + 1, 'request_id' => $requestId]);
 
             if ($status === 429 && (in_array($error['code'], self::QUOTA_CODES, true) || $error['type'] === 'insufficient_quota')) {
-                throw new AiException('The OpenAI account has no credit left or reached its spending limit. Please inform an administrator.', 'quota', [], 0, 0, $requestId);
+                throw new AiException('The OpenAI account has no credit left or reached its spending limit. Please inform an administrator.', 'quota', [], 0, 0, $requestId, !$maybeProcessed);
             }
             if ($status === 429 || $status >= 500) {
                 $header = $response->getHeaderLine('Retry-After');
@@ -147,17 +161,55 @@ class OpenAiProvider implements TextProvider
                     continue;
                 }
 
-                throw new AiException('The AI service is busy or not available right now. Please try again in a few minutes.', 'unavailable', [], 0, 0, $requestId);
+                throw new AiException('The AI service is busy or not available right now. Please try again in a few minutes.', 'unavailable', [], 0, 0, $requestId, !$maybeProcessed);
             }
             if ($status === 401 || $status === 403) {
-                throw new AiException('The AI service rejected the API key or this server. Please ask an administrator to check the AI settings.', 'auth', [], 0, 0, $requestId);
+                throw new AiException('The AI service rejected the API key or this server. Please ask an administrator to check the AI settings.', 'auth', [], 0, 0, $requestId, !$maybeProcessed);
             }
             if ($status === 404 || $error['code'] === 'model_not_found') {
-                throw new AiException('The configured model is not available for this API key. Please ask an administrator to check the model in the AI settings.', 'model', [], 0, 0, $requestId);
+                throw new AiException('The configured model is not available for this API key. Please ask an administrator to check the model in the AI settings.', 'model', [], 0, 0, $requestId, !$maybeProcessed);
             }
 
-            throw new AiException('The AI service could not process the request. Please try again or change your input.', 'bad_request', [], 0, 0, $requestId);
+            throw new AiException('The AI service could not process the request. Please try again or change your input.', 'bad_request', [], 0, 0, $requestId, !$maybeProcessed);
         }
+    }
+
+    /**
+     * Whether a transport error certainly happened before the request was
+     * sent: resolving the host or proxy, the TCP connect or the TLS
+     * handshake failed (cURL errors 5, 6, 7, 35, or a timeout while
+     * resolving or connecting), and cURL counted no bytes sent. A read
+     * timeout ("Operation timed out … bytes received"), an empty or broken
+     * answer and errors without these details count as sent.
+     */
+    private static function notSent(GuzzleException $exception): bool
+    {
+        if (!$exception instanceof ConnectException) {
+            return false;
+        }
+        $context = $exception->getHandlerContext();
+        foreach (['request_size', 'size_upload'] as $key) {
+            if (!is_numeric($context[$key] ?? 0) || (float) ($context[$key] ?? 0) > 0) {
+                return false;
+            }
+        }
+
+        return match (self::curlErrno($exception)) {
+            5, 6, 7, 35 => true, // could not resolve proxy / host, could not connect, TLS handshake failed
+            28 => preg_match('/^cURL error 28: (?:Connection timed out|Resolving timed out|Failed to connect to)\b/i', $exception->getMessage()) === 1,
+            default => false,
+        };
+    }
+
+    /** The cURL error number of a transport error (0 = unknown). */
+    private static function curlErrno(GuzzleException $exception): int
+    {
+        $context = $exception instanceof ConnectException || $exception instanceof RequestException ? $exception->getHandlerContext() : [];
+        if (is_int($context['errno'] ?? null)) {
+            return $context['errno'];
+        }
+
+        return preg_match('/^cURL error (\d{1,4}):/', $exception->getMessage(), $match) === 1 ? (int) $match[1] : 0;
     }
 
     /** Whether another attempt is made (waits before it). */

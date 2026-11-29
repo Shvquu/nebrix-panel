@@ -8,8 +8,11 @@ use DateTimeImmutable;
 use DateTimeZone;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Psr7\Response as PsrResponse;
 use Nebrix\Ai\OpenAiProvider;
+use Nebrix\Ai\TextGenerator;
+use Nebrix\Ai\UsageLog;
 use Nebrix\Auth\Role;
 use Nebrix\Auth\User;
 use Nebrix\Http\Response;
@@ -498,18 +501,123 @@ final class AiTextTest extends FeatureTestCase
         self::assertSame('unavailable', $this->json($response)['code']);
         self::assertCount(6, $this->http->history);
 
-        // Network errors are retried too.
-        $this->queue = array_fill(0, 3, static fn (RequestInterface $request): PsrResponse => throw new ConnectException('Connection refused', $request));
+        // 5xx answers may have been processed: the reservation keeps counting.
+        self::assertGreaterThan(6000, (int) $this->db->fetchValue('SELECT reserved_tokens FROM nx_ai_usage ORDER BY id DESC LIMIT 1'));
+
+        // Connection errors before anything was sent are retried: host not resolved, connect timeout, refused.
+        $this->queue = [
+            self::curlError(6, 'Could not resolve host: api.openai.com'),
+            self::curlError(28, 'Connection timed out after 10001 milliseconds'),
+            self::curlError(7, "Failed to connect to api.openai.com port 443 after 3 ms: Couldn't connect to server"),
+        ];
         self::assertSame('unavailable', $this->json($this->generate())['code']);
         self::assertCount(9, $this->http->history);
+        // Nothing reached OpenAI: the reservation is released.
+        self::assertSame(0, (int) $this->db->fetchValue('SELECT reserved_tokens FROM nx_ai_usage ORDER BY id DESC LIMIT 1'));
+        // A failed TLS handshake is retried, too.
+        $this->queue = [self::curlError(35, 'OpenSSL SSL_connect: Connection reset by peer in connection to api.openai.com:443')];
+        self::assertSame(200, $this->generate()->status());
+        self::assertCount(11, $this->http->history);
 
-        // Quota and billing errors are not retried.
+        // Quota and billing errors are not retried (and were not processed).
         $this->queue = [$this->failure(429, ['type' => 'insufficient_quota', 'code' => 'insufficient_quota']), $this->answer($this->blogPost())];
         $response = $this->generate();
         self::assertSame(503, $response->status());
         self::assertSame('quota', $this->json($response)['code']);
-        self::assertCount(10, $this->http->history);
-        self::assertSame(['completed' => 1, 'failed' => 3], $this->statuses());
+        self::assertCount(12, $this->http->history);
+        self::assertSame(0, (int) $this->db->fetchValue('SELECT reserved_tokens FROM nx_ai_usage ORDER BY id DESC LIMIT 1'));
+        self::assertSame(['completed' => 2, 'failed' => 3], $this->statuses());
+    }
+
+    public function testRequestsThatMayHaveBeenProcessedAreNeitherRetriedNorReleased(): void
+    {
+        $this->enable();
+        $this->admin();
+        $usage = $this->app->container()->get(UsageLog::class);
+
+        // The reservation of this request (same input = same size), then a budget for exactly one.
+        self::assertSame(200, $this->generate()->status());
+        $reserved = (int) $this->db->fetchValue('SELECT reserved_tokens FROM nx_ai_usage');
+        self::assertGreaterThan(6000, $reserved);
+        $this->db->run('DELETE FROM nx_ai_usage');
+        $this->settings->set('ai.daily_token_budget', $reserved);
+
+        // Every attempt times out while waiting for the answer: OpenAI has probably processed and
+        // billed the request, so it is sent once only and its reservation keeps counting – the
+        // budget is used up instead of being released after each timeout.
+        $this->queue = array_fill(0, 5, self::curlError(28, 'Operation timed out after 60001 milliseconds with 0 bytes received', ['request_size' => 2400, 'size_upload' => 2200.0]));
+        $codes = [];
+        for ($i = 0; $i < 5; $i++) {
+            $codes[] = $this->json($this->generate())['code'];
+        }
+        self::assertSame(['unavailable', 'budget', 'budget', 'budget', 'budget'], $codes);
+        self::assertCount(2, $this->http->history, 'One request to learn the size, one attempt – no retry after a read timeout.');
+        self::assertSame([['failed', $reserved, 0, 0]], array_map(static fn (array $r): array => [$r['status'], (int) $r['reserved_tokens'], (int) $r['input_tokens'], (int) $r['output_tokens']], $this->db->fetchAll('SELECT * FROM nx_ai_usage')));
+        self::assertSame($reserved, $usage->tokensToday());
+
+        // Other errors after sending are not retried either and keep their reservation: a read timeout
+        // reported without cURL details, a broken or empty answer, bytes already sent, an unknown error.
+        $this->settings->set('ai.daily_token_budget', 1000000);
+        $errors = [
+            'timeout (message only)' => static fn (RequestInterface $r): PsrResponse => throw new ConnectException('cURL error 28: Operation timed out after 60001 milliseconds with 0 bytes received', $r),
+            'connection reset' => static fn (RequestInterface $r): PsrResponse => throw new RequestException('cURL error 56: Recv failure: Connection reset by peer', $r, null, null, ['errno' => 56]),
+            'empty reply' => self::curlError(52, 'Empty reply from server'),
+            'bytes sent' => self::curlError(7, 'Failed to connect to api.openai.com port 443', ['request_size' => 120]),
+            'unknown' => static fn (RequestInterface $r): PsrResponse => throw new ConnectException('Connection refused', $r),
+        ];
+        foreach ($errors as $name => $error) {
+            $count = count($this->http->history);
+            $this->queue = [$error, $this->answer($this->blogPost())];
+            self::assertSame('unavailable', $this->json($this->generate())['code'], $name);
+            self::assertCount($count + 1, $this->http->history, 'Not retried: ' . $name);
+        }
+        self::assertSame(6 * $reserved, $usage->tokensToday(), 'Every reservation still counts.');
+
+        // A rejection with an error answer was not processed: released. Reported usage counts as reported.
+        $this->queue = [$this->failure(401, ['code' => 'invalid_api_key'])];
+        self::assertSame('auth', $this->json($this->generate())['code']);
+        self::assertSame(6 * $reserved, $usage->tokensToday());
+        $this->queue = [$this->answer('', ['status' => 'failed', 'error' => ['code' => 'server_error'], 'output' => []], 300, 20)];
+        self::assertSame('unavailable', $this->json($this->generate())['code']);
+        self::assertSame(6 * $reserved + 320, $usage->tokensToday());
+        // A pending request (e.g. its PHP process died) keeps its reservation too.
+        $this->db->insert('nx_ai_usage', ['user_id' => null, 'provider' => 'openai', 'template' => 'seo', 'model' => 'm', 'status' => 'pending', 'reserved_tokens' => 7000, 'created_at' => $this->clock()->nowString()]);
+        self::assertSame(6 * $reserved + 7320, $usage->tokensToday());
+    }
+
+    public function testTheReservationIsAnUpperBoundOfTheInputTokens(): void
+    {
+        $this->enable();
+        $this->admin();
+        // 5,000 characters, 15,000 bytes: never fewer bytes than tokens, unlike characters / 3.
+        $source = str_repeat('€', 5000);
+        self::assertSame(200, $this->generate(['mode' => 'improve', 'source' => $source])->status());
+        $body = $this->sent();
+        $instructions = (string) $body['instructions'];
+        $input = (string) $body['input'];
+        self::assertStringContainsString($source, $input);
+        $reserved = (int) $this->db->fetchValue('SELECT reserved_tokens FROM nx_ai_usage');
+        self::assertGreaterThanOrEqual(6000 + strlen($instructions) + strlen($input), $reserved);
+        self::assertGreaterThan(6000 + (int) ceil(mb_strlen($instructions . $input) / 3) + 10000, $reserved);
+        self::assertSame(strlen($instructions) + strlen($input) + strlen((string) json_encode(\Nebrix\Ai\TextTemplates::schema('blog_post'))) + 64, TextGenerator::inputTokenBound($instructions, $input, \Nebrix\Ai\TextTemplates::schema('blog_post')));
+    }
+
+    /**
+     * A transport error as Guzzle's cURL handler reports it: errno and the
+     * transfer info (nothing sent unless $info says otherwise) in the
+     * handler context.
+     *
+     * @param array<string, mixed> $info
+     * @return \Closure(RequestInterface): PsrResponse
+     */
+    private static function curlError(int $errno, string $error, array $info = []): \Closure
+    {
+        return static fn (RequestInterface $request): PsrResponse => throw new ConnectException(
+            sprintf('cURL error %d: %s (see https://curl.se/libcurl/c/libcurl-errors.html) for %s', $errno, $error, OpenAiProvider::API_URL),
+            $request,
+            null,
+            ['errno' => $errno, 'error' => $error] + $info + ['request_size' => 0, 'size_upload' => 0.0],
+        );
     }
 
     /**
