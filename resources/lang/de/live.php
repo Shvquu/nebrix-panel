@@ -153,4 +153,6 @@ return [
     'Polling interval without live streams (seconds)' => 'Abfrageintervall ohne Live-Stream (Sekunden)',
     'Open live streams per user (browser tabs)' => 'Offene Live-Streams pro Benutzer (Browser-Tabs)',
     'Further tabs poll the status instead.' => 'Weitere Tabs fragen den Status stattdessen in Abständen ab.',
+    'Open live streams in total (all users)' => 'Offene Live-Streams insgesamt (alle Benutzer)',
+    'Each open stream holds a PHP worker. Keep this well below the number of PHP workers (PHP-FPM pm.max_children); further streams are refused and those pages poll the status instead.' => 'Jeder offene Stream belegt einen PHP-Worker. Halten Sie den Wert deutlich unter der Zahl der PHP-Worker (PHP-FPM pm.max_children); weitere Streams werden abgelehnt, und diese Seiten fragen den Status stattdessen in Abständen ab.',
 ];

@@ -8,6 +8,7 @@ use Closure;
 use DateTimeImmutable;
 use Nebrix\Auth\User;
 use Nebrix\Http\Response;
+use Nebrix\Live\LiveResponses;
 use Nebrix\Live\LiveStatus;
 use Nebrix\Live\LiveStream;
 use Nebrix\Live\PowerState;
@@ -202,7 +203,10 @@ final class LiveStatusTest extends FeatureTestCase
         self::assertSame(200, $this->get('/live/stream', ['tab' => 'tab-two-0001'])->status());
         self::assertSame(429, $this->get('/live/stream', ['tab' => 'tab-three-01'])->status(), 'Further tabs are refused (they poll).');
 
-        // The same tab again (reconnect): the newer stream takes the slot, the older one ends at once.
+        // The same tab again (reconnect, reload): refused while the slot is brand new …
+        self::assertSame(429, $this->get('/live/stream', ['tab' => 'tab-one-0001'])->status());
+        // … afterwards the newer stream takes the slot, the older one ends at once.
+        $this->clock()->freeze(new DateTimeImmutable('2026-11-30 12:00:05'));
         $again = $this->get('/live/stream', ['tab' => 'tab-one-0001']);
         self::assertSame(200, $again->status());
         $output = $this->consume($first);
@@ -215,6 +219,120 @@ final class LiveStatusTest extends FeatureTestCase
         // Expired slots (a worker died) are reclaimed.
         $this->db->run('UPDATE nx_live_streams SET expires_at = ? WHERE user_id = ?', ['2026-11-30 11:00:00', $this->owner->id]);
         self::assertSame(200, $this->get('/live/stream', ['tab' => 'tab-three-01'])->status());
+    }
+
+    /**
+     * Regression (security review): a request for an already open tab
+     * always took the slot over, without any rate limit, so a loop of
+     * requests for one tab held ever more PHP workers.
+     */
+    public function testSameTabTakeoversAreThrottledAndStreamStartsRateLimited(): void
+    {
+        $this->actingAs($this->owner);
+        foreach (['tab-aaaa-01', 'tab-aaaa-02', 'tab-aaaa-03', 'tab-aaaa-04'] as $tab) {
+            self::assertSame(200, $this->get('/live/stream', ['tab' => $tab])->status());
+        }
+        self::assertSame(429, $this->get('/live/stream', ['tab' => 'tab-aaaa-05'])->status());
+
+        $recent = $this->get('/live/stream', ['tab' => 'tab-aaaa-01']);
+        self::assertSame(429, $recent->status(), 'No takeover while the slot is brand new.');
+        self::assertSame('This tab has just opened a live stream.', $recent->body());
+        self::assertSame('5', $recent->header('Retry-After'));
+        self::assertNull($recent->streamProducer(), 'A refused stream holds no worker.');
+
+        $accepted = 0;
+        for ($i = 0; $i < 50; $i++) {
+            $accepted += $this->get('/live/stream', ['tab' => 'tab-aaaa-01'])->status() === 200 ? 1 : 0;
+        }
+        self::assertSame(0, $accepted, 'A loop of requests for one tab gets no stream.');
+
+        // Stream starts per user and minute: 4 tabs × (⌈60 / 25 s⌉ + 1) = 16 with the defaults.
+        self::assertSame(16, LiveResponses::startsPerMinute(4, 25));
+        self::assertSame(10, LiveResponses::startsPerMinute(1, 55), 'At least 10.');
+        $this->clock()->freeze(new DateTimeImmutable('2026-11-30 12:00:30'));
+        $limited = $this->get('/live/stream', ['tab' => 'tab-aaaa-01']);
+        self::assertSame(429, $limited->status(), 'The slot is old enough, but the user is over the limit.');
+        self::assertSame('Too many live stream requests.', $limited->body());
+
+        // A new minute (the old slots have expired meanwhile): the tab gets its stream again.
+        $this->clock()->freeze(new DateTimeImmutable('2026-11-30 12:01:01'));
+        self::assertSame(200, $this->get('/live/stream', ['tab' => 'tab-aaaa-01'])->status());
+    }
+
+    public function testStreamStartsAreRateLimitedPerClientNetwork(): void
+    {
+        $this->settings()->set('live.max_streams_per_user', 1);
+        $this->settings()->set('live.stream_seconds', 55);
+        // 10 starts per user and minute, 50 per client network.
+        $limit = LiveResponses::startsPerMinute(1, 55) * LiveResponses::NETWORK_FACTOR;
+        self::assertSame(50, $limit);
+        $this->clientIp = '2001:db8:5:7::10';
+        $requests = 0;
+        while ($requests < $limit) {
+            $this->actingAs($this->createUser());
+            for ($i = 0; $i < 10 && $requests < $limit; $i++, $requests++) {
+                self::assertNotSame('Too many live stream requests.', $this->get('/live/stream', ['tab' => 'tab-net-' . $i . '-01'])->body());
+            }
+        }
+        $this->actingAs($this->createUser());
+        $this->clientIp = '2001:db8:5:7::99';
+        self::assertSame('Too many live stream requests.', $this->get('/live/stream', ['tab' => 'tab-net-x-01'])->body(), 'Another address of the same /64.');
+        $this->clientIp = '2001:db8:5:8::1';
+        self::assertSame(200, $this->get('/live/stream', ['tab' => 'tab-net-x-01'])->status(), 'Another network has its own allowance.');
+    }
+
+    public function testOpenStreamsAreCappedInTotal(): void
+    {
+        $this->settings()->set('live.max_streams_total', 3);
+        $this->share(['services.view'], null);
+        $this->actingAs($this->owner);
+        self::assertSame(200, $this->get('/live/stream', ['tab' => 'tab-total-01'])->status());
+        self::assertSame(200, $this->get('/live/stream', ['tab' => 'tab-total-02'])->status());
+        $this->actingAs($this->member);
+        self::assertSame(200, $this->get('/live/stream', ['tab' => 'tab-total-03'])->status());
+
+        $this->actingAs($this->stranger);
+        $busy = $this->get('/live/stream', ['tab' => 'tab-total-04']);
+        self::assertSame(429, $busy->status(), 'The page polls instead.');
+        self::assertSame('The live status is busy.', $busy->body());
+        self::assertSame('30', $busy->header('Retry-After'));
+        self::assertSame(3, $this->app->container()->get(StreamSlots::class)->openStreams());
+
+        // Taking over an own slot adds no stream.
+        $this->actingAs($this->member);
+        $this->clock()->freeze(new DateTimeImmutable('2026-11-30 12:00:10'));
+        self::assertSame(200, $this->get('/live/stream', ['tab' => 'tab-total-03'])->status());
+
+        // Expired slots (a worker died) do not count.
+        $this->db->run('UPDATE nx_live_streams SET expires_at = ? WHERE user_id = ?', ['2026-11-30 12:00:05', $this->owner->id]);
+        $this->actingAs($this->stranger);
+        self::assertSame(200, $this->get('/live/stream', ['tab' => 'tab-total-04'])->status());
+    }
+
+    /**
+     * The slot bookkeeping is serialized with its own named lock per user,
+     * not with a row lock on the user in nx_users.
+     */
+    public function testSlotBookkeepingUsesItsOwnLock(): void
+    {
+        $other = new \PDO(
+            sprintf('mysql:host=%s;port=%d;dbname=%s', (string) getenv('TEST_DB_HOST'), (int) (getenv('TEST_DB_PORT') ?: 3306), (string) getenv('TEST_DB_DATABASE')),
+            getenv('TEST_DB_USERNAME') ?: 'nebrix',
+            getenv('TEST_DB_PASSWORD') ?: 'nebrix',
+        );
+        $lock = $other->prepare('SELECT GET_LOCK(' . StreamSlots::LOCK_NAME_SQL . ', 0)');
+        $lock->execute([$this->owner->id]);
+        self::assertSame(1, (int) $lock->fetchColumn());
+
+        $slots = $this->app->container()->get(StreamSlots::class);
+        self::assertSame(['token' => null, 'refused' => StreamSlots::REFUSED_BUSY], $slots->acquire($this->owner->id, 'tab-lock-01', 4, 40));
+        self::assertNotNull($slots->acquire($this->member->id, 'tab-lock-01', 4, 40)['token'], 'Other users are not blocked.');
+        $this->actingAs($this->owner);
+        self::assertSame('The live status is busy.', $this->get('/live/stream', ['tab' => 'tab-lock-02'])->body());
+
+        $other->prepare('SELECT RELEASE_LOCK(' . StreamSlots::LOCK_NAME_SQL . ')')->execute([$this->owner->id]);
+        self::assertNotNull($slots->acquire($this->owner->id, 'tab-lock-01', 4, 40)['token']);
+        self::assertStringNotContainsString('FOR UPDATE', (string) file_get_contents(dirname(__DIR__, 2) . '/src/Live/StreamSlots.php'));
     }
 
     public function testStreamsDoNotWriteOrConsumeTheSession(): void
