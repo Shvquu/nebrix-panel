@@ -15,8 +15,25 @@ RUN composer dump-autoload --no-dev --optimize --classmap-authoritative --no-int
 # --------------------------------------------------------------------- runtime
 FROM php:8.4-apache AS runtime
 
-RUN docker-php-ext-install pdo_mysql opcache \
-    && a2enmod rewrite headers \
+# GD with JPEG, WebP, AVIF and FreeType: responsive AVIF/WebP variants of
+# uploaded images (DOCUMENTATION/PERFORMANCE.md). Only the runtime
+# libraries stay in the image; the -dev packages are removed after the build.
+RUN set -eux; \
+    savedAptMark="$(apt-mark showmanual)"; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends libpng-dev libjpeg62-turbo-dev libwebp-dev libavif-dev libfreetype-dev; \
+    docker-php-ext-configure gd --with-jpeg --with-webp --with-avif --with-freetype; \
+    docker-php-ext-install -j"$(nproc)" gd pdo_mysql opcache; \
+    apt-mark auto '.*' > /dev/null; \
+    [ -z "$savedAptMark" ] || apt-mark manual $savedAptMark > /dev/null; \
+    find /usr/local/lib/php/extensions -type f -name '*.so' -exec ldd '{}' ';' \
+        | awk '/=>/ { so = $(NF-1); if (index(so, "/usr/local/") == 1) { next }; gsub("^/(usr/)?", "", so); printf "*%s\n", so }' \
+        | sort -u | xargs -r dpkg-query --search | cut -d: -f1 | sort -u | xargs -r apt-mark manual; \
+    apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false; \
+    rm -rf /var/lib/apt/lists/*; \
+    php -r 'foreach (["imagewebp", "imageavif", "imagejpeg"] as $f) { if (!function_exists($f)) { fwrite(STDERR, "GD without $f\n"); exit(1); } }'
+
+RUN a2enmod rewrite headers \
     && mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 
 COPY .docker/php/nebrix.ini "$PHP_INI_DIR/conf.d/zz-nebrix.ini"

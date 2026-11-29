@@ -6,6 +6,7 @@ namespace Nebrix\Game;
 
 use Nebrix\Core\Config;
 use Nebrix\Marketing\MediaStore;
+use Psr\Log\LoggerInterface;
 
 /**
  * Cover images of games. Same safe handling as the images of the marketing
@@ -20,8 +21,8 @@ final class GameImageStore extends MediaStore
     /**
      * @param bool $requireHttpUpload false only in tests and the demo seed (files that were not uploaded through PHP)
      */
-    public function __construct(Config $config, ?string $directory = null, bool $requireHttpUpload = true)
+    public function __construct(Config $config, ?string $directory = null, bool $requireHttpUpload = true, ?LoggerInterface $logger = null)
     {
-        parent::__construct($config, $directory ?? $config->string('paths.base') . '/storage/uploads/games', $requireHttpUpload);
+        parent::__construct($config, $directory ?? $config->string('paths.base') . '/storage/uploads/games', $requireHttpUpload, $logger);
     }
 }

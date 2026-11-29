@@ -3,6 +3,7 @@
 ## User-visible changes
 
 * Website pages (start page, product pages, game pages, domains, sitemap, landing pages, blog layout) are served from a validated catalog cache: 92 → 3 SQL statements and about 4× less server time per page. Prices, stock, promotions, sales and games are never stale (fingerprint per request, expiry at every promotion/sale boundary).
+* Responsive images: uploaded marketing images and game covers get AVIF/WebP variants (480/960/1600 px) on upload and by the scheduler; the website, the blog and the shop show them with `<picture>`/`srcset`, explicit width/height and lazy loading below the fold. Variants are served immutable for a year under content-hashed names.
 * Customer shop: 55 → 8 statements (running sales read once per page). Admin dashboard: 26 → 20 statements, revenue from a covering index. Admin service list: the total no longer joins every service.
 
 ## Migrations, tables, columns
@@ -17,7 +18,9 @@
 
 ## Permissions, routes, scheduler tasks, mail templates
 
-* None for the catalog cache.
+* Routes (`config/routes/performance.php`): `GET /media/v/{variant}`, `GET /media/games/v/{variant}` (same visibility as the originals).
+* Scheduler task `media.variants` (every 15 minutes): creates missing variants (20 images per run).
+* No new permissions or mail templates.
 
 ## Shared files touched
 
@@ -25,11 +28,17 @@
 * `src/Database/Connection.php`: `listen()` for query counting (no effect unless a listener is set).
 * `src/Website/WebsiteCatalog.php`, `src/Repository/ProductRepository.php` (`priceHistories()`, `lowestInHistory()`), `src/Billing/Sales/SaleService.php` (`nextChange()`), `src/Billing/OrderService.php` (`previewing()`), `src/Controller/Customer/StoreController.php`, `src/Controller/Api/StoreController.php`, `src/Admin/DashboardStats.php`, `src/Repository/UserRepository.php` (`recentCustomers()`), `src/Service/ServiceRepository.php` (count of `paginate()`).
 
+* Images: `src/Marketing/MediaStore.php` (variants on upload, deleted with the image), `src/Game/GameImageStore.php` (logger), `src/View/View.php` (`withExtension()`), templates `website/_game_picker.twig`, `website/game.twig`, `website/_post_card.twig`, `website/blog/show.twig`, `customer/store/index.twig`, `admin/games/index.twig` (attributes only), `public/assets/css/games.css` (one rule), `src/Scheduler/Scheduler.php` (task), `.docker/Dockerfile` (GD with WebP/AVIF/JPEG/FreeType).
+* Tests of other areas adjusted to the `variants/` subdirectory of the image stores: `tests/Unit/Marketing/MarketingHelpersTest.php`, `tests/Support/MarketingTestHelpers.php`, `tests/Feature/GameCatalogTest.php`, `tests/Feature/MarketingSeoTest.php` (registers the new Twig extension in its own View).
+
 ## Tested only against fakes / not tested
 
 * The Redis driver of the cache (`RedisCacheStore`) is not covered by tests (no Redis in the test environment); the APCu driver is not tested (APCu is not installed for the CLI). The database driver is used by the tests.
+
+* Variant generation runs in the tests where GD can write AVIF/WebP (PHP 8.3 locally: WebP; the production image: AVIF + WebP, checked once by running ImageVariantsTest in a build of the new image); the PHP 8.4 test image has no GD, there the size-only fallback is tested and the serving test is skipped.
 
 ## Limitations
 
 * The fingerprint is a CRC32-based checksum (count, XOR and sum per table): an accidental collision after a change is theoretically possible (≈ 1 : 2^64 per change); the entry then still ends after `performance.catalog_cache_seconds`.
 * The consistency of the fingerprint and the cached data relies on InnoDB's default isolation level REPEATABLE READ.
+* Public originals and variants may stay in browser and proxy caches after a post is unpublished or a game deactivated (they were public before); the server answers 404 from then on.

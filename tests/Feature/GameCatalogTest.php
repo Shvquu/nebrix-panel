@@ -36,12 +36,7 @@ final class GameCatalogTest extends FeatureTestCase
 
     protected function tearDown(): void
     {
-        if ($this->imageDir !== '' && is_dir($this->imageDir)) {
-            foreach (glob($this->imageDir . '/*') ?: [] as $file) {
-                unlink($file);
-            }
-            rmdir($this->imageDir);
-        }
+        \Nebrix\Tests\Support\TemporaryFiles::remove($this->imageDir);
         parent::tearDown();
     }
 

@@ -11,7 +11,7 @@
         <tbody>
         {% for g in games %}
             <tr>
-                <td class="game-thumb-cell">{% if g.image %}<img class="game-thumb" src="/media/games/{{ g.image }}" alt="">{% endif %}</td>
+                <td class="game-thumb-cell">{% if g.image %}<img class="game-thumb" src="/media/games/{{ g.image }}" alt="" loading="lazy" decoding="async">{% endif %}</td>
                 <td><a href="/admin/games/{{ g.id }}"><strong>{{ g.name }}</strong></a><div class="small muted mono">/products/gameserver/{{ g.slug }}</div></td>
                 <td>{% if g.is_active %}<span class="badge badge-success">{{ 'active'|t }}</span>{% else %}<span class="badge badge-neutral">{{ 'inactive'|t }}</span>{% endif %}</td>
                 <td class="small mono">{% if g.egg_id %}{{ g.nest_id ? g.nest_id ~ ' / ' : '' }}{{ g.egg_id }}{% else %}–{% endif %}</td>

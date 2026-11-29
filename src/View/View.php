@@ -27,6 +27,9 @@ class View
 
     private ?Request $request = null;
 
+    /** @var list<\Twig\Extension\ExtensionInterface> */
+    private array $extensions = [];
+
     public function __construct(
         private readonly string $templatePath,
         private readonly ?string $cachePath,
@@ -36,6 +39,17 @@ class View
         private readonly Translator $translator,
         private readonly string $assetPath,
     ) {
+    }
+
+    /**
+     * Registers an additional Twig extension (before the first render).
+     */
+    public function withExtension(\Twig\Extension\ExtensionInterface $extension): self
+    {
+        $this->extensions[] = $extension;
+        $this->twig?->addExtension($extension);
+
+        return $this;
     }
 
     public function twig(): Environment
@@ -48,6 +62,9 @@ class View
                 'auto_reload' => true,
             ]);
             $twig->addExtension(new TwigExtension($this));
+            foreach ($this->extensions as $extension) {
+                $twig->addExtension($extension);
+            }
             $this->twig = $twig;
         }
 

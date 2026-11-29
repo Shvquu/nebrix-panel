@@ -60,3 +60,20 @@ How to repeat the measurement: see "Measuring" below.
 
 * **Server time and statements per page**: serve a copy with `php -d opcache.enable_cli=1 -S 127.0.0.1:8080 -t public router.php`, where the router boots `Nebrix\Core\Application` like `public/index.php`, counts statements with `Connection::listen()` and adds the PHP time and the count as response headers. Request each page 3 times as warm-up, then 20 times, and take the median.
 * **Query budgets**: `vendor/bin/phpunit tests/Feature/Performance/QueryCountTest.php`.
+
+## Responsive images
+
+Uploaded marketing images (blog covers, preview image for social networks) and game covers get resized variants:
+
+| What | How |
+|---|---|
+| Sizes | 480, 960 and 1600 px wide – only below the original's width, plus one variant in the original width (max. 1600 px); never enlarged. |
+| Formats | AVIF (quality 52, speed 8) and WebP (quality 80) – whatever the GD build of the server can write, detected at runtime (`ImageVariants::formats()`). Without GD, or GD without both formats, only the size of the original is recorded and the original is shown. |
+| When | On upload (≈ 0.3 s for six variants of a 1600×900 image in the Docker image) and by the scheduler task `media.variants` (every 15 minutes, 20 images per run) for images uploaded earlier or before the server could write AVIF/WebP. Never while a page renders. A failure is logged; the upload and the original are kept. |
+| Storage | `storage/uploads/marketing/variants/` and `storage/uploads/games/variants/` (outside the document root), named `<original>.<width>.<content hash>.<avif\|webp>`, plus a manifest `<original>.json` (size of the original, variants). Deleting an image deletes its variants. |
+| Delivery | `/media/v/{name}` and `/media/games/v/{name}` with the visibility rules of the originals (public preview image / cover of a public post / image of an active game; otherwise only staff with `content.view` / `products.view`), as attachment with `nosniff` and a sandbox policy. Public variants: `Cache-Control: public, max-age=31536000, immutable` and an `ETag` (304 on `If-None-Match`); a new encoding gets a new name. |
+| Markup | Twig function `picture('media'\|'games', name, {alt, sizes, class, eager})`: `<picture>` with an AVIF and a WebP `<source>` (`srcset` with `w` descriptors, `sizes` per place), the original as `<img>` fallback with the original's `width`/`height` (no layout shift), `loading="lazy" decoding="async"` below the fold, `fetchpriority="high"` for the image above the fold (game page hero, blog post cover, game header in the shop). `picture { display: contents; }` keeps the layout of the existing CSS. Used on the game picker, game pages, blog list and post, and the game cards of the shop. |
+
+Demo game covers (six 640×360 PNGs): 83 KB as PNG, 14 KB as WebP in 480 px (what a desktop browser loads for the 270 px wide cards; AVIF is smaller still). A 1600×900 photo: JPEG 73 KB → AVIF 33 KB / WebP 25 KB at 1600 px, 5–6 KB at 480 px.
+
+The production image (`.docker/Dockerfile`) builds GD with JPEG, WebP, AVIF (libavif) and FreeType and fails the build if `imagewebp()`/`imageavif()` are missing; the build-only `-dev` packages are removed again (+33 MB for the runtime libraries).
