@@ -6,6 +6,7 @@
 /* ------------------------------------------------------------ keyboard keys */
 kbd { display: inline-block; min-width: 1.5em; padding: .05rem .35rem; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 6px; background: var(--surface); color: var(--text-muted); font: 600 .72rem/1.4 var(--font); text-align: center; }
 .p-search-kbd { margin-right: .35rem; white-space: nowrap; }
+.p-search-kbd[hidden] { display: none; }
 @media (max-width: 760px), (hover: none) { .p-search-kbd { display: none; } }
 
 /* ---------------------------------------------------------- command palette */
@@ -60,4 +61,52 @@ kbd { display: inline-block; min-width: 1.5em; padding: .05rem .35rem; border: 1
 @media (prefers-reduced-motion: reduce) {
   .nx-skeleton { animation: none; }
   .cp::backdrop { backdrop-filter: none; }
+}
+
+/* ------------------------------------------------------------------- toasts */
+/* Fixed in the corner, so they never move the page content. Without JavaScript
+   success/info messages hide themselves (CSS); errors and warnings stay. */
+.nx-toasts { position: fixed; right: 1.25rem; bottom: calc(1.25rem + var(--nx-bottom-offset, 0px) + env(safe-area-inset-bottom, 0px)); z-index: 60; display: flex; flex-direction: column; align-items: flex-end; gap: .6rem; width: min(420px, calc(100vw - 2rem)); pointer-events: none; }
+.nx-toasts:empty { display: none; }
+.nx-toast { pointer-events: auto; display: flex; align-items: flex-start; gap: .7rem; width: 100%; padding: .8rem .9rem; border-radius: 12px; border: 1px solid var(--border); border-left-width: 4px; background: var(--surface); color: var(--text); box-shadow: 0 12px 32px rgba(15, 23, 42, .18), 0 2px 6px rgba(15, 23, 42, .08); animation: nx-toast-in .22s ease-out both; }
+.nx-toast-success, .nx-toast-info { animation: nx-toast-in .22s ease-out both, nx-toast-auto-hide .3s ease-in 8s forwards; }
+.nx-toast.is-managed { animation: nx-toast-in .22s ease-out both; }
+.nx-toast.is-leaving { animation: nx-toast-out .2s ease-in forwards; }
+.nx-toast-text { margin: 0; flex: 1; min-width: 0; font-size: .92rem; overflow-wrap: anywhere; }
+.nx-toast-icon { flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: .85rem; }
+.nx-toast-icon .icon { width: 16px; height: 16px; }
+.nx-toast-success { border-left-color: var(--success); } .nx-toast-success .nx-toast-icon { background: var(--success-bg); color: var(--success); }
+.nx-toast-error { border-left-color: var(--danger); } .nx-toast-error .nx-toast-icon { background: var(--danger-bg); color: var(--danger); }
+.nx-toast-warning { border-left-color: var(--warning); } .nx-toast-warning .nx-toast-icon { background: var(--warning-bg); color: var(--warning); }
+.nx-toast-info { border-left-color: var(--info); } .nx-toast-info .nx-toast-icon { background: var(--info-bg); color: var(--info); }
+.nx-toast-close { flex-shrink: 0; border: 0; background: transparent; color: var(--text-muted); cursor: pointer; padding: .1rem .3rem; border-radius: 6px; font-size: .9rem; line-height: 1.4; }
+.nx-toast-close:hover { color: var(--text); background: var(--surface-2); }
+.nx-toast-close:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 1px; }
+@keyframes nx-toast-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes nx-toast-out { to { opacity: 0; transform: translateX(16px); } }
+@keyframes nx-toast-auto-hide { to { opacity: 0; visibility: hidden; } }
+@media (max-width: 640px) { .nx-toasts { right: 1rem; left: 1rem; width: auto; bottom: calc(1rem + var(--nx-bottom-offset, 0px) + env(safe-area-inset-bottom, 0px)); } }
+
+/* ------------------------------------------------------ cross-document view transitions */
+/* Same-origin page changes cross-fade the content while the menu and the top bar stay. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}
+@media (min-width: 901px) {
+  .portal .p-sidebar { view-transition-name: nx-sidebar; }
+  .portal .p-topbar { view-transition-name: nx-topbar; }
+  .portal .p-content { view-transition-name: nx-main; }
+}
+::view-transition-group(nx-sidebar), ::view-transition-group(nx-topbar) { animation: none; }
+::view-transition-old(nx-main) { animation: nx-vt-out .12s ease-in both; }
+::view-transition-new(nx-main) { animation: nx-vt-in .2s ease-out both; }
+@keyframes nx-vt-out { to { opacity: 0; } }
+@keyframes nx-vt-in { from { opacity: 0; transform: translateY(6px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .nx-toast, .nx-toast.is-managed { animation: none; }
+  .nx-toast-success, .nx-toast-info { animation: nx-toast-auto-hide 0s linear 8s forwards; }
+  .nx-toast.is-managed { animation: none; }
+  .nx-toast.is-leaving { animation: none; opacity: 0; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }

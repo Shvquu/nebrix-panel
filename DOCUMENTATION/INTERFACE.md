@@ -41,3 +41,27 @@ Without JavaScript the top-bar field keeps working as before (product search in 
 * Matching: customers – anywhere in service names, host names, IP addresses, invoice/order numbers and ticket subjects, within the account's own rows (small, index-scoped sets). Staff – **prefix** matches (`LIKE 'term%'`) on indexed columns, each as its own small lookup: e-mail, first name, last name, company, "first last" combinations, customer number (`123` or `#123`); service name, host name (`nx_services.search_host`), IP address (`nx_ip_addresses.address`), service ID; invoice and order numbers or IDs; ticket ID or subject.
 
 Migration `2026_11_30_000100_add_search_indexes` adds the indexes `nx_users(last_name)`, `(first_name)`, `(company)`, `nx_services(name)`, `nx_ip_addresses(address)`, `nx_tickets(subject)` and the virtual generated column `nx_services.search_host` (host name or domain from the order options in `config._options`) with an index. The column is computed by the database, needs no backfill and is never written by the application.
+
+## App-like navigation
+
+### Prefetch on hover, focus and touch
+
+`public/assets/js/shell/navigation.js` loads a page in the background when the pointer rests on a link for 80 ms, when a link gets the keyboard focus or when it is touched. It inserts a speculation rule (`<script type="speculationrules">` with a list rule, JSON only) per URL, so Chromium-based browsers keep the response in their prefetch cache and the following click shows the page immediately (also for our `Cache-Control: no-store` pages; the prefetch request carries `Sec-Purpose: prefetch`). Other browsers load pages normally.
+
+Only pages that are safe to load without a click are prefetched (allow-list in `navigation.js`): the menu pages, invoice and ticket pages, account settings pages, help center pages, admin list pages and the admin detail pages of customers, invoices, orders, tickets, products and similar records. Never prefetched: other origins, links with `download`, `target`, `rel="nofollow"` or `data-no-prefetch`, sign-out, downloads and exports (PDF, XML, CSV, `export`, `download`), service pages (they ask the integrations for the live status), consoles, access data, two-factor setup, OAuth/payment returns, previews, confirmations and anything with a file extension. At most 25 prefetches per page; nothing on slow connections (2G) or with data saving.
+
+Settings → System → Interface → **Load pages in advance** (`shell.prefetch`, default on) switches it off.
+
+The Content Security Policy now ends `script-src` with `'inline-speculation-rules'`. This keyword allows only inline speculation rules (JSON, never executed) – not inline JavaScript; browsers that do not know it ignore it.
+
+### View transitions
+
+Same-origin page changes in the panels use cross-document view transitions (`@view-transition { navigation: auto; }` in `shell.css`): on wide screens the side menu and the top bar stay in place while the content cross-fades; on small screens the whole page cross-fades. Only with `prefers-reduced-motion: no-preference`; browsers without support navigate normally. A transition the browser skips has no effect on the navigation.
+
+### Toasts
+
+Flash messages of the customer and admin areas are rendered by the server as toasts in a fixed corner region (`partials/shell/toasts.twig`) instead of the box at the top of the page, so they never move the content. Success and info messages disappear after 6 / 8 seconds, warnings after 12 seconds, errors stay until they are closed. The timer pauses while the pointer or the keyboard focus is on a toast; Escape or the × button closes it. Messages are announced through polite (errors: assertive) live regions.
+
+Without JavaScript the toasts are still shown; success and info messages hide themselves after 8 seconds (CSS), errors stay. The sign-in pages keep the classic message box above the form.
+
+Other scripts can show a toast with `window.NebrixToast.show(type, text)` (`success`, `info`, `warning`, `error`; the text is set with `textContent`).

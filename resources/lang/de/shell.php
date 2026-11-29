@@ -52,4 +52,10 @@ return [
     'customer area portal' => 'kundenbereich portal',
     'Open the status page' => 'Statusseite öffnen',
     'status incident maintenance' => 'status störung wartung',
+
+    // Navigation, toasts, settings
+    'Messages' => 'Meldungen',
+    'Interface' => 'Oberfläche',
+    'Load pages in advance when the pointer rests on a link' => 'Seiten vorab laden, wenn der Mauszeiger auf einem Link ruht',
+    'Uses speculation rules (Chromium-based browsers). Only menu pages and list/detail pages without calls to integrations – never downloads, exports, actions or sign-out. Off on slow connections and with data saving.' => 'Nutzt Speculation Rules (Chromium-basierte Browser). Nur Menüseiten sowie Listen- und Detailseiten ohne Abfragen bei Integrationen – nie Downloads, Exporte, Aktionen oder die Abmeldung. Bei langsamen Verbindungen und aktivem Datensparmodus aus.',
 ];

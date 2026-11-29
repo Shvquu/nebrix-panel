@@ -17,7 +17,8 @@ final class SecurityHeaders
     /**
      * The default Content Security Policy, optionally extended with extra
      * sources for single pages (e.g. the console WebSocket or a CAPTCHA
-     * provider). Never adds 'unsafe-inline' or 'unsafe-eval'.
+     * provider). Never adds 'unsafe-inline' or 'unsafe-eval'; script-src ends with
+     * 'inline-speculation-rules' (prefetch rules, see below).
      *
      * @param array<string, list<string>> $extra directive => additional sources
      */
@@ -46,6 +47,11 @@ final class SecurityHeaders
                 }
             }
         }
+
+        // Allows inline <script type="speculationrules"> (JSON, never executed) for link
+        // prefetching in the panels (public/assets/js/shell/navigation.js). It does not
+        // allow inline JavaScript; browsers without speculation rules ignore it.
+        $directives['script-src'][] = "'inline-speculation-rules'";
 
         $parts = [];
         foreach ($directives as $directive => $sources) {

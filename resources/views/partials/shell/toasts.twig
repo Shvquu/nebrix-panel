@@ -1,0 +1,16 @@
+{#
+  Flash messages as toasts (customer and admin areas). Rendered by the server, so they
+  also work without JavaScript: success and info messages hide themselves after a few
+  seconds (CSS), errors stay. public/assets/js/shell/navigation.js adds the close
+  buttons, pauses the timer on hover/focus and announces the messages (aria-live).
+#}
+{% import 'macros/icons.twig' as i %}
+<div class="nx-toasts" data-toasts aria-label="{{ 'Messages'|t }}" role="region"
+     data-close-label="{{ 'Close'|t }}">
+    {% for flash in flashes %}
+    <div class="nx-toast nx-toast-{{ flash.type }}" role="{{ flash.type == 'error' ? 'alert' : 'status' }}" data-toast="{{ flash.type }}">
+        <span class="nx-toast-icon">{{ i.icon(flash.type == 'success' ? 'check' : (flash.type == 'error' ? 'x-circle' : (flash.type == 'warning' ? 'alert' : 'info'))) }}</span>
+        <p class="nx-toast-text">{{ flash.message|t }}</p>
+    </div>
+    {% endfor %}
+</div>

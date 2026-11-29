@@ -10,11 +10,12 @@
 
 {% block head_extra %}
     <script src="{{ asset('js/shell/palette.js') }}" defer></script>
+    <script src="{{ asset('js/shell/navigation.js') }}" defer></script>
 {% endblock %}
 
 {% block body %}
 {% import _self as m %}
-<div class="app">
+<div class="app" data-shell data-prefetch="{{ setting('shell.prefetch') ? 'on' : 'off' }}">
     <aside class="sidebar p-sidebar" id="admin-sidebar">
         <a class="sidebar-brand p-brand" href="/admin">
             {% if brand.logo %}<img src="{{ brand.logo }}" alt="{{ brand.name }}">{% else %}<span class="brand-mark">{{ brand.name|first|upper }}</span> <span>{{ brand.name }}</span>{% endif %}
@@ -104,7 +105,7 @@
             </div>
         </header>
         <main class="content p-content">
-            {% include 'partials/flash.twig' %}
+            {% include 'partials/shell/toasts.twig' %}
             {% block content %}{% endblock %}
         </main>
     </div>
