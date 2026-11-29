@@ -154,6 +154,14 @@ Details: [ORDERS.md](ORDERS.md).
 * **Add-ons** (*Sales → Add-ons*, `products.view` / `products.manage`): kind (IPv4, backup storage, priority support, custom), monthly price, setup fee, maximum quantity and the products/categories that offer them. Customers book them with the order or later (prorated invoice); they renew with the service and are cancelled for the end of the term. Additional IPv4 addresses on Proxmox are set up automatically from the service's IP pool.
 * **Add-ons to set up** (*Overview → Add-ons to set up*, `services.view`; actions `services.manage`): add-ons without an automatic provisioner, failed automatic set-ups and ended add-ons to remove by hand – *Mark as set up*, *Retry*, *Mark as removed*.
 
+## Games
+
+Admin → **Games** (permission `products.manage`) lists the games offered as game servers. Each game has a name, address (slug), descriptions, a cover image, the Pterodactyl egg (and nest for Pterodactyl 1.x), optionally a Docker image, environment overrides and minimum resources. Assign game-server products and configurator products to a game in the product form; products without a game keep using their own egg. The website and the store show a game picker first. Details: [GAMES.md](GAMES.md).
+
+## AI texts (ChatGPT)
+
+Admin → Settings → Marketing → *AI texts (ChatGPT)* (off by default): enter an OpenAI API key, check the model and the limits, then enable. Staff with `ai.use` use the **AI text studio** (Admin → AI texts) or the "Mit KI erstellen" buttons in the content forms; results are drafts that must be reviewed before saving. Operator steps (OpenAI project key, spending limit, DPA/AVV) and the data sent: [AI_TEXTS.md](AI_TEXTS.md).
+
 ## Fraud check
 
 Admin → Settings → General → *Fraud check* (off by default). When switched on, every paid order is checked before it is set up, and every paid **gift card purchase** before its code is issued. Each matching rule adds points; from the *Review score* (default 50) on, the order or purchase waits in **Orders → Order review** and the customer receives the e-mail `order_review` (orders) or `gift_card_review` (gift cards).

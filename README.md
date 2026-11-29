@@ -17,6 +17,8 @@ It is the modernized successor of the open-source **RED-Host Panel** by Björn S
 * **Customer backups** – Proxmox (vzdump, restore, delete) and Pterodactyl (create, restore, download, delete) with per-product limits.
 * **Customer portal & Discord** – dashboard with services by product group, product search, support PIN and monthly costs; Discord account link with server join and automatic customer roles.
 * **Marketing** – generated sitemap and robots.txt, canonical/OpenGraph tags and schema.org data, landing pages, blog with Atom feed, consent-based review invitations (Trustpilot) and a newsletter with double opt-in and one-click unsubscribe.
+* **Game catalog** – many games on Pterodactyl (Minecraft, Rust, Satisfactory, …): game picker on the website and in the store, packages and configurator per game, the game's egg used for provisioning.
+* **AI texts** – ChatGPT (OpenAI) drafts for blog posts, landing pages, newsletters, product texts, SEO texts, help articles and canned responses, with budget, limits and usage log (off by default).
 * **Support** – public help center with search and article suggestions, optional AI assistant (Claude API) answering from the help articles, ticket attachments, canned responses, e-mail replies to tickets, ratings, notification preferences, Discord direct messages and staff channel posts, status page subscriptions.
 * **Server self-service** – DNS records for SKRIME/INWX domains, SSH keys, server templates, Proxmox snapshots and resource graphs, reverse DNS through Hetzner Robot (also for IP pools), additional IPv4 addresses.
 * **Orders** – several billing cycles per product with discounts, cart with one checkout, bundles and bookable add-ons with their own renewal and cancellation.
@@ -67,6 +69,8 @@ Full instructions, including a manual installation: [INSTALLATION.md](DOCUMENTAT
 | [SERVER_FEATURES.md](DOCUMENTATION/SERVER_FEATURES.md) | DNS records, SSH keys, server templates, snapshots, graphs, reverse DNS, additional IPv4 |
 | [ORDERS.md](DOCUMENTATION/ORDERS.md) | Billing cycles, cart, bundles, add-ons |
 | [FINANCE.md](DOCUMENTATION/FINANCE.md) | Accounting export, lexoffice, bank import, gift cards, partner program, reseller tiers |
+| [GAMES.md](DOCUMENTATION/GAMES.md) | Game catalog for Pterodactyl game servers, game picker on the website and in the store |
+| [AI_TEXTS.md](DOCUMENTATION/AI_TEXTS.md) | AI texts for staff with ChatGPT (OpenAI): setup, limits, data sent |
 | [SECURITY.md](DOCUMENTATION/SECURITY.md) | Protections and remaining risks |
 | [ARCHITECTURE.md](DOCUMENTATION/ARCHITECTURE.md) | Code structure and main flows |
 | [DATABASE.md](DOCUMENTATION/DATABASE.md) | Schema, migrations, backups |

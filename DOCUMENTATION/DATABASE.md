@@ -81,6 +81,8 @@ php bin/nebrix migrate
 | `2026_11_30_000071_create_account_members` | team access (`nx_account_members`) |
 | `2026_11_30_000072_add_order_fraud_review` | fraud check result and staff decision on `nx_orders` (`fraud_score`, `fraud_status`, `fraud_reasons`, `fraud_checked_at`, `fraud_reviewed_by`, `fraud_reviewed_at`) |
 | `2026_11_30_000073_add_invoice_fraud_review` | fraud check of gift card purchases on `nx_invoices` (`fraud_score`, `fraud_status`, `fraud_reasons`, `fraud_checked_at`, `fraud_reviewed_by`, `fraud_reviewed_at`) |
+| `2026_11_30_000080_create_games` | game catalog (`nx_games`: name, slug, descriptions, cover image, Pterodactyl egg/nest, Docker image, environment overrides, minimum resources, start notes, active flag); `game_id` on `nx_products`, `game_id`/`game_name` on `nx_order_items` and `nx_services` (`ON DELETE SET NULL`) |
+| `2026_11_30_000090_create_ai_usage` | usage log of AI texts for staff (`nx_ai_usage`: user, provider, template, model, status, reserved/input/output tokens, request ID – no prompt or output text); permission `ai.use` for the admin role |
 
 ## Tables
 
