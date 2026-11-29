@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Nebrix\Performance;
 
+use Nebrix\Auth\User;
 use Nebrix\Controller\WebsiteController;
 use Nebrix\Http\Request;
 use Nebrix\Http\Route;
@@ -20,7 +21,8 @@ use Nebrix\Settings\SettingsRepository;
  * - a share of performance.rum_sample_percent of the page views (default
  *   10 %), decided in the browser,
  * - only page types (route patterns) of real GET routes – a beacon cannot
- *   invent page names.
+ *   invent page names – and page types of the administration (/admin…)
+ *   only from staff sessions.
  */
 class RealUserMonitoring
 {
@@ -65,8 +67,19 @@ class RealUserMonitoring
         return ['page' => WebVitals::pageType($route), 'rate' => $this->sampleRate()];
     }
 
-    /** The route of a page type sent by a beacon, when it is measured; otherwise null. */
-    public function acceptedPage(string $page, bool $signedIn): ?Route
+    /** Pages of the administration. */
+    public static function isAdmin(Route $route): bool
+    {
+        return $route->path === '/admin' || str_starts_with($route->path, '/admin/');
+    }
+
+    /**
+     * The route of a page type sent by a beacon, when it is measured;
+     * otherwise null. Only staff report pages of the administration.
+     *
+     * @param User|null $user the signed-in user of the beacon's session
+     */
+    public function acceptedPage(string $page, ?User $user): ?Route
     {
         if ($this->pages === null) {
             $this->pages = [];
@@ -77,8 +90,11 @@ class RealUserMonitoring
             }
         }
         $route = $this->pages[$page] ?? null;
+        if ($route === null || (self::isAdmin($route) && !($user?->isStaff() ?? false))) {
+            return null;
+        }
 
-        return $route !== null && $this->measures($route, $signedIn) ? $route : null;
+        return $this->measures($route, $user !== null) ? $route : null;
     }
 
     public function sampleRate(): int

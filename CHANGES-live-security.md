@@ -26,3 +26,9 @@ server console and the Web Vitals beacon. Details in
 
 * **User-visible:** customer consoles no longer show the installation log (`install output`) and show a generic message instead of the details of `daemon error` ("The game server reported an error. If this persists, please contact our support."). Staff consoles (admin service page) keep both.
 * Wings sends these events because the client API key belongs to a root administrator. No migration, no setting. Tested against the fake Wings socket only.
+
+## Web Vitals beacon `POST /rum`: fake measurements (LOW)
+
+* An `Origin` header is now required and must match scheme, host and port of `APP_URL` or of the address the request was sent to (before: only checked when present, host only). Browsers send `Origin` with every POST, also with same-origin `sendBeacon` (checked with Chromium against the demo).
+* Page types of the administration (`/admin…`) are counted only from staff sessions; from customers and visitors they are dropped (204, not stored).
+* Rate limits unchanged. No migration, no setting.

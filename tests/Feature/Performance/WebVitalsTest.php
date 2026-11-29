@@ -96,14 +96,46 @@ final class WebVitalsTest extends FeatureTestCase
         }
         self::assertSame(403, $this->beacon(['p' => '/dashboard', 'lcp' => 100], self::BROWSER, 'https://evil.example')->status());
         self::assertSame(403, $this->beacon(['p' => '/dashboard', 'lcp' => 100], self::BROWSER, 'null')->status());
-        self::assertSame(204, $this->beacon(['p' => '/dashboard', 'lcp' => 100], self::BROWSER, null)->status(), 'Without Origin (some privacy tools remove it).');
         foreach (['Googlebot/2.1 (+http://www.google.com/bot.html)', 'Mozilla/5.0 (X11; Linux x86_64) HeadlessChrome/130.0 Safari/537.36', 'Chrome-Lighthouse', 'curl/8.5.0', ''] as $bot) {
             self::assertSame(204, $this->beacon(['p' => '/dashboard', 'lcp' => 100], $bot)->status(), $bot);
         }
-        self::assertSame(['/dashboard lcp 1' => 1], $this->stored(), 'Only the beacon without Origin was counted.');
+        self::assertSame([], $this->stored(), 'Neither foreign origins nor bots are counted.');
+        self::assertSame(204, $this->beacon(['p' => '/dashboard', 'lcp' => 100])->status());
+        self::assertSame(['/dashboard lcp 1' => 1], $this->stored());
         // Implausible values are dropped.
         $this->beacon(['p' => '/dashboard', 'lcp' => 999999]);
         self::assertSame(['/dashboard lcp 1' => 1], $this->stored());
+    }
+
+    /**
+     * Regression (security review): POST /rum accepted fake measurements –
+     * beacons without Origin (any script) and page types of the
+     * administration from customers and visitors.
+     */
+    public function testBeaconsNeedAMatchingOriginAndAdminPagesAStaffSession(): void
+    {
+        $this->actingAs($this->createUser());
+        self::assertSame(403, $this->beacon(['p' => '/dashboard', 'lcp' => 100], self::BROWSER, null)->status(), 'Browsers send Origin with every POST; scripts that leave it out are refused.');
+        self::assertSame(403, $this->beacon(['p' => '/dashboard', 'lcp' => 100], self::BROWSER, '')->status());
+        self::assertSame(403, $this->beacon(['p' => '/dashboard', 'lcp' => 100], self::BROWSER, 'http://localhost:8080')->status(), 'Another port.');
+        self::assertSame(403, $this->beacon(['p' => '/dashboard', 'lcp' => 100], self::BROWSER, 'https://localhost')->status(), 'Another scheme.');
+        self::assertSame(403, $this->beacon(['p' => '/dashboard', 'lcp' => 100], self::BROWSER, 'http://localhost.evil.example')->status());
+        self::assertSame(403, $this->beacon(['p' => '/dashboard', 'lcp' => 100], self::BROWSER, 'http://user@localhost')->status());
+        self::assertSame([], $this->stored());
+        self::assertSame(204, $this->beacon(['p' => '/dashboard', 'lcp' => 100], self::BROWSER, 'http://LOCALHOST:80')->status(), 'Same origin, spelled differently.');
+        self::assertSame(['/dashboard lcp 1' => 1], $this->stored());
+
+        // Page types of the administration: customers and visitors cannot report them.
+        self::assertSame(204, $this->beacon(['p' => '/admin/performance', 'lcp' => 100])->status());
+        self::assertSame(204, $this->beacon(['p' => '/admin/services/{id}', 'lcp' => 100])->status());
+        $this->app->container()->get(SettingsRepository::class)->set('performance.rum_website', true);
+        $this->cookies = [];
+        self::assertSame(204, $this->beacon(['p' => '/admin/performance', 'lcp' => 100])->status());
+        self::assertSame(['/dashboard lcp 1' => 1], $this->stored(), 'Not counted.');
+
+        $this->actingAs($this->staffWith(['services.view']));
+        self::assertSame(204, $this->beacon(['p' => '/admin/services/{id}', 'lcp' => 100])->status());
+        self::assertSame(['/admin/services/{id} lcp 1' => 1, '/dashboard lcp 1' => 1], $this->stored(), 'Staff sessions report pages of the administration.');
     }
 
     public function testVisitorsAreOnlyCountedWhenTheWebsiteMeasurementIsOn(): void
