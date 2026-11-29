@@ -1,0 +1,2 @@
+{# Power indicator next to a status badge, updated live. Parameters: service_id, state (live state payload or null). #}
+<span class="live-dot{{ state.power|default(null) ? '' : ' hidden' }}" data-live-service="{{ service_id }}" data-live-field="power" data-power="{{ state.power|default('') }}" role="img" aria-label="{{ state.power_label|default('') }}" title="{{ state.power_label|default('') }}"></span>

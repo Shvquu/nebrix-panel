@@ -1,0 +1,7 @@
+{# Open tasks of a service, updated live by live.js. Parameters: service, state (live state payload or null), reload (reload the page when the status leaves a setup state or a task ends). #}
+{% set tasks = state.tasks|default([]) %}
+<div class="live-tasks{{ tasks is empty ? ' hidden' : '' }}" data-live-service="{{ service.id }}" data-live-field="tasks"{% if reload|default(false) %} data-live-reload="{{ service.status }}"{% endif %} role="status" aria-live="polite">
+    {% for task in tasks %}
+        <div class="live-task" data-kind="{{ task.kind }}" data-state="{{ task.state }}"><span class="live-task-label">{{ task.label }}</span></div>
+    {% endfor %}
+</div>

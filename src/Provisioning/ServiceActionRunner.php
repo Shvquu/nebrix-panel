@@ -20,6 +20,7 @@ class ServiceActionRunner
         private readonly ProvisionerRegistry $provisioners,
         private readonly ServiceManager $manager,
         private readonly AuditLogger $audit,
+        private readonly ?\Nebrix\Live\PowerState $power = null,
     ) {
     }
 
@@ -68,6 +69,8 @@ class ServiceActionRunner
 
         $message = $this->provisioners->for($service->category)->perform($service, $key, $values);
         $this->audit->log($actorId, 'service.action', 'service', $service->id, $audit, $ip);
+        // Live status: "starting"/"stopping" until the next observed state (power actions only).
+        $this->power?->recordAction($service->id, $key);
 
         return ['message' => $message, 'redirect' => null];
     }

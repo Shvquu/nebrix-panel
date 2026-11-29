@@ -1,0 +1,25 @@
+/* Nebrix – live status: power indicator, open tasks, progress (live.js). */
+
+.live-dot { display: inline-block; width: .65rem; height: .65rem; border-radius: 50%; margin-left: .4rem; vertical-align: middle; background: var(--text-muted); position: relative; }
+.live-dot[data-power="online"] { background: var(--success); }
+.live-dot[data-power="offline"] { background: var(--danger); }
+.live-dot[data-power="starting"], .live-dot[data-power="stopping"] { background: var(--warning); }
+.live-dot[data-power="online"]::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--success); opacity: .6; animation: live-pulse 1.8s ease-out infinite; }
+.live-dot[data-power="starting"]::after, .live-dot[data-power="stopping"]::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--warning); opacity: .6; animation: live-pulse 1s ease-out infinite; }
+@keyframes live-pulse { 0% { transform: scale(1); opacity: .6; } 100% { transform: scale(2.6); opacity: 0; } }
+
+.live-tasks { display: grid; gap: .6rem; margin-bottom: 1.25rem; padding: .9rem 1.1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.live-task { display: grid; gap: .35rem; }
+.live-task-head { display: flex; justify-content: space-between; gap: 1rem; font-size: .92rem; }
+.live-task-label { font-weight: 600; }
+.live-task-label::before { content: ""; display: inline-block; width: .5rem; height: .5rem; border-radius: 50%; margin-right: .5rem; vertical-align: middle; background: var(--warning); }
+.live-task[data-state="running"] .live-task-label::before { background: var(--info); animation: live-blink 1.2s ease-in-out infinite; }
+.live-task[data-state="scheduled"] .live-task-label::before, .live-task[data-state="waiting"] .live-task-label::before { background: var(--text-muted); }
+.live-task-meta { color: var(--text-muted); font-size: .85rem; white-space: nowrap; }
+@keyframes live-blink { 50% { opacity: .3; } }
+
+.live-reload { display: flex; align-items: center; gap: .75rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .live-dot::after, .live-task-label::before { animation: none !important; }
+}

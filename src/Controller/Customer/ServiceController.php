@@ -64,6 +64,7 @@ final class ServiceController extends Controller
             $provisioner = $this->provisioners->for($service->category);
             try {
                 $live = $provisioner->status($service);
+                $this->container->get(\Nebrix\Live\PowerState::class)->record($service->id, $live['state'] ?? null, 'page');
                 $actions = $this->mayManage($request, $service) ? $this->runner->available($service) : [];
             } catch (IntegrationException $exception) {
                 // Customers get a generic message; details are in the integration log.
@@ -92,6 +93,8 @@ final class ServiceController extends Controller
             'addons' => $service->userId === $this->user($request)->id ? $this->container->get(\Nebrix\Service\Addon\AddonService::class)->overview($service, $this->user($request)) : null,
             'cycle_change' => $service->userId === $this->user($request)->id ? $this->container->get(\Nebrix\Service\CycleChangeService::class)->options($service) : null,
             'may_manage' => $this->mayManage($request, $service),
+            // Status, power state and open tasks, updated live by live.js (live area).
+            'live_state' => $this->container->get(\Nebrix\Live\LiveStatus::class)->forService($service->id),
             // Game servers: the notes of the game for the first start (game catalog).
             'game_notes' => (int) ($service->attributes['game_id'] ?? 0) > 0
                 ? $this->container->get(\Nebrix\Game\GameRepository::class)->find((int) $service->attributes['game_id'])['startup_notes'] ?? null
