@@ -1,0 +1,36 @@
+{# Dashboard widget "Services overview": services by product group as cards. #}
+{% import 'macros/icons.twig' as i %}
+<header class="dash-widget-head">
+    <h2 id="widget-services-title">{{ 'My services'|t }}</h2>
+    <a class="dash-widget-link" href="/services">{{ 'All services'|t }} {{ i.icon('arrow-right') }}</a>
+</header>
+<div class="p-tabs" role="tablist" data-tabs>
+    {% for key, group in groups %}
+    <button type="button" role="tab" id="tab-{{ key }}" aria-controls="panel-{{ key }}" aria-selected="{{ loop.first ? 'true' : 'false' }}" class="p-tab{{ loop.first ? ' is-active' : '' }}" data-tab="panel-{{ key }}">
+        {{ i.icon(group.icon) }}<span>{{ group.label|t }}</span>{% if by_group[key]|length > 0 %}<span class="p-tab-count">{{ by_group[key]|length }}</span>{% endif %}
+    </button>
+    {% endfor %}
+</div>
+{% for key, group in groups %}
+<section class="p-panel{{ loop.first ? '' : ' hidden' }}" id="panel-{{ key }}" role="tabpanel" aria-labelledby="tab-{{ key }}">
+    {% if by_group[key]|length > 0 %}
+    <div class="dash-cards">
+        {% for card in by_group[key] %}{{ include('customer/services/_card.twig', {card: card, compact: true}) }}{% endfor %}
+    </div>
+    {% else %}
+    <div class="p-card p-empty">
+        <div>
+            <strong>{{ 'You have no product in this area yet.'|t }}</strong>
+            <div class="muted">{{ 'Order a product now to start your project.'|t }}</div>
+        </div>
+        <div class="p-empty-actions">
+            {% for category, label in orderable[key]|default({}) %}
+            <a class="btn btn-gradient" href="/store?category={{ category }}">{{ i.icon(group.icon) }} {{ label|t }}</a>
+            {% else %}
+            <a class="btn btn-outline" href="/store">{{ i.icon('cart') }} {{ 'Order new service'|t }}</a>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</section>
+{% endfor %}

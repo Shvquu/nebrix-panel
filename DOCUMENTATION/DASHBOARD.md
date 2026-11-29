@@ -113,3 +113,37 @@ colored top edge on the card, a dot in the table) and up to **5 tags**.
   number (`#12`); tags match case-insensitively, unknown tags are ignored. While
   typing, the list is filtered instantly in the browser as well; the number of
   shown services is announced to screen readers.
+
+## Customizable dashboard
+
+The start page (`/dashboard`) shows the status notices, the welcome text, the
+unpaid-invoice notice and the profile card at the top, then the **widgets** in the
+customer's order (`Nebrix\Dashboard\DashboardLayout`, data in
+`Nebrix\Dashboard\DashboardWidgets`, partials in `resources/views/customer/dashboard/`):
+
+| Widget | Content | Offered when |
+|---|---|---|
+| `services` – Services overview | service cards by product group (tabs), order buttons for empty groups | always |
+| `invoices` – Open invoices | up to 5 unpaid invoices with "Pay now" | always |
+| `credit` – Credit balance | balance, whether renewals are paid from credit, the last 3 credit changes, top-up link | always |
+| `figures` – Key figures | support PIN, number of products, monthly costs incl. VAT | always |
+| `tickets` – Support tickets | open tickets (latest 4) | tickets enabled |
+| `news` – News and system status | overall state of the status page, planned maintenance, latest 3 blog posts (blog enabled) | always |
+| `community` – Discord community | link/unlink, invite | Discord configured or linked |
+
+* **Customize**: the "Customize" button opens a panel listing all offered widgets
+  with a checkbox (shown/hidden), a drag handle (drag and drop) and up/down
+  buttons (keyboard alternative; the new position is announced in a live region;
+  Escape closes the panel). "Save dashboard" posts `POST /dashboard/layout`
+  (`order[]`, `visible[]`); "Restore default" posts `POST /dashboard/layout/reset`.
+  Without JavaScript the panel opens via `/dashboard?customize=1` and every up/down
+  button submits the form (`move=<widget>:up|down`), so the order can be changed
+  with plain form posts.
+* **Storage**: per user in `nx_dashboard_preferences` (`layout` JSON with `order`
+  and `hidden`); no row = default layout (the order of the table above, all
+  shown). Unknown IDs are dropped. Widgets added in later versions appear after the
+  widget that precedes them in the default order. Widgets that are not offered at
+  the moment (e.g. tickets switched off) keep their stored state.
+* Only the visible widgets load their data; every query is scoped to the signed-in
+  user (team members see their own dashboard).
+* Rate limit: 60 layout changes per user and 10 minutes.

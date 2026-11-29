@@ -1,0 +1,21 @@
+{# Dashboard widget "Open invoices". #}
+{% import 'macros/icons.twig' as i %}
+<div class="p-card dash-panel">
+    <header class="dash-widget-head">
+        <h2 id="widget-invoices-title">{{ i.icon('invoice') }} {{ 'Open invoices'|t }}</h2>
+        <a class="dash-widget-link" href="/invoices">{{ 'All invoices'|t }} {{ i.icon('arrow-right') }}</a>
+    </header>
+    {% if unpaid is not empty %}
+    <ul class="dash-list">
+        {% for invoice in unpaid|slice(0, 5) %}
+        <li>
+            <div><a href="/invoices/{{ invoice.id }}" class="mono">{{ invoice.number }}</a><div class="small muted">{{ invoice.type|humanize|t }} · {{ 'Due'|t }} {{ invoice.due_at|d }}</div></div>
+            <div class="dash-list-end"><strong>{{ invoice.total|money(invoice.currency) }}</strong><a class="btn btn-sm btn-primary" href="/invoices/{{ invoice.id }}">{{ 'Pay now'|t }}</a></div>
+        </li>
+        {% endfor %}
+    </ul>
+    {% if unpaid|length > 5 %}<p class="small muted dash-panel-foot">{{ 'and :count more'|t({count: unpaid|length - 5}) }}</p>{% endif %}
+    {% else %}
+    <p class="dash-panel-empty">{{ i.icon('check') }} {{ 'All invoices are paid.'|t }}</p>
+    {% endif %}
+</div>

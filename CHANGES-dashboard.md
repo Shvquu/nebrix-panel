@@ -15,11 +15,17 @@ Details: `DOCUMENTATION/DASHBOARD.md`.
   (`IP:Port`) is read once a day and stored with the service.
 * **Nicknames, colors and tags** for services (owner and team members with
   `services.manage`), search and tag filter on the service list.
+* **Customizable dashboard**: widgets (services, open invoices, credit balance, key
+  figures, tickets, news and system status, Discord) can be shown/hidden and
+  reordered (drag and drop or up/down buttons, also without JavaScript); stored
+  per user.
 
 ## Migrations, tables, columns
 
 * `2026_11_30_000110_create_service_labels`: `nx_service_labels` (service_id PK → `nx_services`
   ON DELETE CASCADE, nickname, color, tags JSON, updated_by → `nx_users` SET NULL, timestamps)
+* `2026_11_30_000111_create_dashboard_preferences`: `nx_dashboard_preferences` (user_id PK →
+  `nx_users` ON DELETE CASCADE, layout JSON, timestamps)
 * Game servers: new keys `address`, `address_at` in `nx_services.remote`;
   cache keys `dash-sparkline:<id>`, `dash-samples:<id>` in `nx_cache`
 
@@ -36,6 +42,8 @@ Details: `DOCUMENTATION/DASHBOARD.md`.
 
 * `GET /services/{id}/sparkline.json` (`config/routes/dashboard.php`; `auth`, `verified`)
 * `POST /services/{id}/labels`
+* `POST /dashboard/layout`, `POST /dashboard/layout/reset`
+* `GET /dashboard?customize=1` opens the layout panel
 * `GET /services` renders the new cards (query `q`, `tag`)
 
 ## Audit log
