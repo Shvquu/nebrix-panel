@@ -23,6 +23,7 @@
 {% endif %}
 {% endif %}
 
+{% if editable and can('newsletter.manage') %}<div class="mt-2">{% include 'admin/ai/_assist.twig' with {gen_id: 'ai-newsletter', templates: {newsletter: 'Newsletter campaign'}, targets: {subject: 'subject', body: 'body'}, sources: ['body']} only %}</div>{% endif %}
 <form method="post" action="{{ c ? '/admin/newsletter/campaigns/' ~ c.id : '/admin/newsletter/campaigns' }}" class="card mt-2" novalidate>
     {{ csrf_field() }}
     <div class="card-header"><h2>{{ 'Campaign'|t }}</h2></div>

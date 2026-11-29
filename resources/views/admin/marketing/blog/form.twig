@@ -9,6 +9,7 @@
     </div>
 </div>
 {% if not blog_enabled %}<div class="alert alert-info">{{ 'The blog is not shown on the website yet. Switch it on in Settings → Marketing.'|t }}</div>{% endif %}
+{% if can('content.manage') %}{% include 'admin/ai/_assist.twig' with {gen_id: 'ai-blog', templates: {blog_post: 'Blog post', blog_teaser: 'Blog teaser'}, targets: {title: 'title', teaser: 'teaser', body: 'body'}, sources: ['body']} only %}{% endif %}
 <form method="post" action="{{ p ? '/admin/blog/' ~ p.id : '/admin/blog' }}" enctype="multipart/form-data" novalidate>
     {{ csrf_field() }}
     <div class="grid grid-2">

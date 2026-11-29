@@ -5,6 +5,7 @@
 {% block content %}
 <link rel="stylesheet" href="{{ asset('css/support.css') }}">
 <div class="page-header"><div><h1>{{ a ? a.title : 'New article'|t }}</h1><p class="muted"><a href="/admin/help">&larr; {{ 'Help center'|t }}</a>{% if a and a.is_published %} · <a href="/help/{{ a.category_slug }}/{{ a.slug }}" target="_blank" rel="noopener">{{ 'View public page'|t }}</a>{% endif %}{% if a %} · {{ 'Helpful'|t }}: {{ a.helpful_yes }} / {{ 'Not helpful'|t }}: {{ a.helpful_no }}{% endif %}</p></div></div>
+{% include 'admin/ai/_assist.twig' with {gen_id: 'ai-help', templates: {help_article: 'Help center article'}, targets: {title: 'title', body: 'body'}, sources: ['body']} only %}
 <form method="post" action="{{ a ? '/admin/help/articles/' ~ a.id : '/admin/help/articles' }}" novalidate>
     {{ csrf_field() }}
     <div class="grid grid-2">

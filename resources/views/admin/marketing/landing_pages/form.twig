@@ -9,6 +9,7 @@
     </div>
 </div>
 {% if shadowed %}<div class="alert alert-danger">{{ 'Another page of the panel now uses this address, so the landing page is not shown. Please choose another address.'|t }}</div>{% endif %}
+{% if can('content.manage') %}{% include 'admin/ai/_assist.twig' with {gen_id: 'ai-landing', templates: {landing_page: 'Landing page', seo: 'SEO title and meta description'}, targets: {hero_title: 'hero_title', hero_teaser: 'hero_teaser', intro: 'intro', features: 'features', faq: 'faq', seo_title: 'seo_title', meta_description: 'meta_description'}, sources: ['intro']} only %}{% endif %}
 <form method="post" action="{{ l ? '/admin/landing-pages/' ~ l.id : '/admin/landing-pages' }}" novalidate>
     {{ csrf_field() }}
     <div class="grid grid-2">

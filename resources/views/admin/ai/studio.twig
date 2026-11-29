@@ -1,0 +1,55 @@
+{% extends 'layouts/admin.twig' %}
+{% block title %}{{ 'AI text studio'|t }}{% endblock %}
+{% macro n(value, locale) %}{{ value|number_format(0, locale == 'de' ? ',' : '.', locale == 'de' ? '.' : ',') }}{% endmacro %}
+{% block content %}
+{% import _self as m %}
+<link rel="stylesheet" href="{{ asset('css/ai.css') }}">
+<div class="page-header">
+    <div><h1>✨ {{ 'AI text studio'|t }}</h1>
+        <p class="muted">{{ 'Drafts for blog posts, landing pages, newsletters, product descriptions, help articles and more – written by ChatGPT (OpenAI API).'|t }}</p>
+    </div>
+    {% if may_configure %}<a class="btn btn-outline btn-sm" href="/admin/settings/marketing#settings-ai">{{ 'AI settings'|t }}</a>{% endif %}
+</div>
+
+{% if not enabled %}
+<div class="alert alert-info">
+    {% if switched_on %}{{ 'AI texts are switched on, but no OpenAI API key is stored yet.'|t }}{% else %}{{ 'AI texts are switched off.'|t }}{% endif %}
+    {% if may_configure %}{{ 'An administrator can set them up in Settings → Marketing → AI texts (ChatGPT).'|t }}{% endif %}
+</div>
+{% else %}
+<div class="alert alert-warning">{{ 'Privacy: your input is sent to OpenAI (ChatGPT) to write the draft. Do not enter personal data of customers (names, e-mail addresses, ticket contents). Company facts from the settings and the product data you choose are sent along.'|t }}</div>
+<div class="card">
+    <div class="card-header"><h2>{{ 'New draft'|t }}</h2><span class="small muted">{{ 'Model'|t }}: <code>{{ model }}</code></span></div>
+    <div class="card-body">
+        {% include 'admin/ai/_generator.twig' with {gen_id: 'ai-studio', templates: templates, hints: hints, selected: selected, products: products} only %}
+    </div>
+</div>
+<script src="{{ asset('js/ai-texts.js') }}" defer></script>
+{% endif %}
+
+<div class="card mt-2">
+    <div class="card-header"><h2>{{ 'AI usage'|t }}</h2>{% if not may_configure %}<span class="small muted">{{ 'Your requests'|t }}</span>{% endif %}</div>
+    <div class="card-body">
+        <div class="grid grid-3">
+            <div><div class="stat-label">{{ 'Today'|t }}</div><div class="stat-value">{{ m.n(summary.today.requests, locale) }}</div><div class="small muted">{{ ':in input and :out output tokens'|t({in: m.n(summary.today.input_tokens, locale), out: m.n(summary.today.output_tokens, locale)}) }}</div></div>
+            <div><div class="stat-label">{{ 'This month'|t }}</div><div class="stat-value">{{ m.n(summary.month.requests, locale) }}</div><div class="small muted">{{ ':in input and :out output tokens'|t({in: m.n(summary.month.input_tokens, locale), out: m.n(summary.month.output_tokens, locale)}) }}</div></div>
+            <div><div class="stat-label">{{ 'Daily budget of the installation'|t }}</div><div class="stat-value">{{ m.n(summary.used_today, locale) }}</div><div class="small muted">{{ 'of :budget tokens used today'|t({budget: m.n(budget, locale)}) }}</div>
+                <progress class="ai-budget" max="{{ budget }}" value="{{ min(summary.used_today, budget) }}">{{ summary.used_today }}</progress></div>
+        </div>
+        <p class="help">{{ 'Limit per staff member: :n requests per hour. Token counts as reported by OpenAI; the texts themselves are not stored.'|t({n: hourly_limit}) }}</p>
+    </div>
+    {% if summary.users|length > 0 %}
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>{{ 'Staff member'|t }}</th><th class="text-right">{{ 'Requests'|t }}</th><th class="text-right">{{ 'Input tokens'|t }}</th><th class="text-right">{{ 'Output tokens'|t }}</th><th class="text-right">{{ 'Not completed'|t }}</th></tr></thead>
+            <tbody>
+            {% for row in summary.users %}
+                <tr><td>{{ row.name ?: row.email ?: ('deleted user'|t) }}{% if row.name and row.email %} <span class="small muted">{{ row.email }}</span>{% endif %}</td><td class="text-right">{{ m.n(row.requests, locale) }}</td><td class="text-right">{{ m.n(row.input_tokens, locale) }}</td><td class="text-right">{{ m.n(row.output_tokens, locale) }}</td><td class="text-right">{{ m.n(row.failed, locale) }}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="card-footer small muted">{{ 'This month, per staff member.'|t }}</div>
+    {% endif %}
+</div>
+{% endblock %}

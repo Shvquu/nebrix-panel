@@ -4,6 +4,7 @@
 {% block title %}{{ r ? r.title : 'New canned response'|t }}{% endblock %}
 {% block content %}
 <div class="page-header"><div><h1>{{ r ? r.title : 'New canned response'|t }}</h1><p class="muted"><a href="/admin/canned-responses">&larr; {{ 'Canned responses'|t }}</a></p></div></div>
+{% include 'admin/ai/_assist.twig' with {gen_id: 'ai-canned', templates: {canned_response: 'Canned response'}, targets: {title: 'title', body: 'body'}, sources: ['body']} only %}
 <form method="post" action="{{ r ? '/admin/canned-responses/' ~ r.id : '/admin/canned-responses' }}" novalidate>
     {{ csrf_field() }}
     <div class="card"><div class="card-body">
