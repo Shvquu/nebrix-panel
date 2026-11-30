@@ -1,0 +1,13 @@
+{# Server software of a game server card or configurator (only with more than one variant). Parameters: p (presented product), configurator (bool). The order checks the choice again on the server. #}
+{% if p.variants|default([])|length > 1 %}
+{% set chosen = p.variants|filter(v => v.selected)|first %}
+<div class="site-software" data-software-scope>
+    <label class="site-small site-muted" for="software-{{ p.id }}">{{ 'Server software'|t }}</label>
+    <select id="software-{{ p.id }}" name="server_software" class="site-cycle-select" data-software-select{% if configurator|default(false) %} data-software-memory="#cfg-{{ p.id }}-memory_gb"{% endif %}>
+        {% for v in p.variants %}
+        <option value="{{ v.id }}"{% if v.selected %} selected{% endif %} data-min-memory="{{ v.min_memory_gb }}" data-description="{{ v.description }}">{{ v.name }}{% if configurator|default(false) and v.min_memory_gb > 0 %} · {{ 'from :n GB memory'|t({n: v.min_memory_gb}) }}{% endif %}</option>
+        {% endfor %}
+    </select>
+    <p class="site-small site-muted site-software-description" data-software-description>{{ chosen ? chosen.description : '' }}</p>
+</div>
+{% endif %}

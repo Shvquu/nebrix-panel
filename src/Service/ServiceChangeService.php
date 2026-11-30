@@ -176,6 +176,10 @@ class ServiceChangeService
             throw new ServiceChangeException('The resources of this service cannot be changed here.');
         }
         $choice = ProductConfigurator::resolve($product, $input);
+        // The server software (game variant) of the server needs its minimum memory.
+        if (isset($choice['memory_gb']) && $choice['memory_gb'] * 1024 < $this->variantMinimumMb($service)) {
+            throw \Nebrix\Security\ValidationException::withMessages(['memory_gb' => 'The server software of this server needs more memory.']);
+        }
         $category = (string) $product['category'];
         $current = ProductConfigurator::choiceOf($category, $service->config);
         $wanted = array_diff_key($choice, ['price' => true]);
@@ -603,6 +607,14 @@ class ServiceChangeService
         return null;
     }
 
+    /** Minimum memory (MB) of the server software a game server runs (0 = none). */
+    private function variantMinimumMb(Service $service): int
+    {
+        $variant = (int) ($service->attributes['game_variant_id'] ?? 0);
+
+        return $variant > 0 ? (int) $this->db->fetchValue('SELECT `min_memory_mb` FROM `nx_game_variants` WHERE `id` = ?', [$variant]) : 0;
+    }
+
     /**
      * Products the service could switch to.
      *
@@ -641,6 +653,11 @@ class ServiceChangeService
             // A game server stays with its game (a package change never changes the installed game).
             $gameId = (int) ($service->attributes['game_id'] ?? 0);
             if ($gameId > 0 && (int) ($product['game_id'] ?? 0) !== $gameId) {
+                continue;
+            }
+            // ... and keeps at least the memory its server software (game variant) needs.
+            $config = is_array($product['provisioning_config'] ?? null) ? $product['provisioning_config'] : [];
+            if (!ProductConfigurator::enabled($product) && (int) ($config['memory_mb'] ?? 0) < $this->variantMinimumMb($service)) {
                 continue;
             }
             // Products reserved for a customer group are only offered to its members.

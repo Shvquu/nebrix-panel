@@ -138,4 +138,14 @@ return [
     'Choose one of the Docker images of the egg.' => 'Wählen Sie eines der Docker-Images des Eggs.',
     'Server software saved: :created added, :updated updated, :deactivated deactivated.' => 'Server-Software gespeichert: :created hinzugefügt, :updated aktualisiert, :deactivated deaktiviert.',
     'Synchronised with Pterodactyl: :updated updated, :unavailable no longer available.' => 'Mit Pterodactyl synchronisiert: :updated aktualisiert, :unavailable nicht mehr verfügbar.',
+
+    // Server software at order and provisioning
+    'Empty = the default software of the game.' => 'Leer = die Standard-Software des Spiels.',
+    'Server software: :name' => 'Server-Software: :name',
+    'Choose one of the offered server software variants.' => 'Wählen Sie eine der angebotenen Server-Software-Varianten.',
+    'This server software needs more memory than this package has.' => 'Diese Server-Software benötigt mehr Arbeitsspeicher, als dieses Paket bietet.',
+    'The server software you chose is no longer available. Please check your order.' => 'Die gewählte Server-Software ist nicht mehr verfügbar. Bitte prüfen Sie Ihre Bestellung.',
+    'Other server software needs a package with more memory.' => 'Andere Server-Software benötigt ein Paket mit mehr Arbeitsspeicher.',
+    'The server software of this server needs more memory.' => 'Die Server-Software dieses Servers benötigt mehr Arbeitsspeicher.',
+    'Servers with a server software variant (see below) use the loader of their variant.' => 'Server mit einer Server-Software-Variante (siehe unten) verwenden den Loader ihrer Variante.',
 ];

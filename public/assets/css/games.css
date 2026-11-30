@@ -77,3 +77,9 @@ picture { display: contents; }
 .software-egg { min-width: 12rem; max-width: 20rem; }
 .software-desc { margin-top: .2rem; }
 .software-table tr.is-muted td { opacity: .7; }
+
+/* ------------------------------------------------------------------ server software select (website cards, configurator; customer store) */
+.site-software { display: flex; flex-direction: column; gap: .3rem; margin: .5rem 0 .75rem; text-align: left; }
+.site-software-description { margin: 0; min-height: 1.2em; line-height: 1.4; }
+.site-software-description:empty { display: none; }
+.software-choice-note { margin: .25rem 0 0; }

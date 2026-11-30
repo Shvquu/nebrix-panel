@@ -33,6 +33,7 @@ final class CartController extends Controller
         private readonly OrderService $orders,
         private readonly ProductRepository $products,
         private readonly RateLimiter $limiter,
+        private readonly \Nebrix\Game\GameVariantRepository $variants,
     ) {
     }
 
@@ -49,6 +50,8 @@ final class CartController extends Controller
                 'product' => $this->products->find($item['product_id']),
                 'line' => $preview['lines'][$item['id']] ?? null,
                 'problem' => $preview['problems'][$item['id']] ?? null,
+                // The server software chosen for the item (checked again by the preview and the checkout).
+                'software' => $this->softwareName($item['input']['server_software'] ?? null),
             ];
         }
 
@@ -60,6 +63,13 @@ final class CartController extends Controller
             'can_checkout' => $items !== [] && $preview['problems'] === [] && $preview['prices'] !== null,
             'cycles' => BillingCycle::labels(),
         ]);
+    }
+
+    private function softwareName(mixed $id): ?string
+    {
+        $variant = is_int($id) || (is_string($id) && ctype_digit($id)) ? $this->variants->find((int) $id) : null;
+
+        return $variant !== null ? (string) $variant['name'] : null;
     }
 
     public function add(Request $request): Response

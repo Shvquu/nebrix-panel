@@ -53,7 +53,19 @@
                 {% if p.description %}<p class="mt-1">{{ p.description }}</p>{% endif %}
                 {% if p.feature_list|length > 0 %}<ul>{% for feature in p.feature_list %}<li>{{ feature }}</li>{% endfor %}</ul>{% endif %}
             </div>
+            {% if p.software|default([])|length > 1 %}
+            <form class="card-footer" method="get" action="/store/{{ p.slug }}">
+                <div class="form-row">
+                    <label for="software-{{ p.id }}">{{ 'Server software'|t }}</label>
+                    <select id="software-{{ p.id }}" name="server_software">
+                        {% for v in p.software %}<option value="{{ v.id }}"{% if v.id == p.software_selected %} selected{% endif %}>{{ v.name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <button class="btn btn-primary btn-block" type="submit">{{ 'Configure & order'|t }}</button>
+            </form>
+            {% else %}
             <div class="card-footer"><a class="btn btn-primary btn-block" href="/store/{{ p.slug }}">{{ 'Configure & order'|t }}</a></div>
+            {% endif %}
         </div>
         {% endfor %}
     </div>

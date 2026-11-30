@@ -14,7 +14,7 @@ class ServiceRepository
         'user_id', 'product_id', 'order_item_id', 'integration_id', 'category', 'name', 'status', 'billing_cycle',
         'recurring_amount', 'tax_rate_bp', 'currency', 'next_due_at', 'external_id', 'config', 'suspension_reason',
         'last_error', 'provisioned_at', 'suspended_at', 'terminated_at', 'cancelled_at', 'cancel_at', 'cancellation_id',
-        'next_billing_cycle', 'next_recurring_amount', 'bundle_discount', 'game_id', 'game_name',
+        'next_billing_cycle', 'next_recurring_amount', 'bundle_discount', 'game_id', 'game_name', 'game_variant_id', 'game_variant_name',
     ];
 
     public function __construct(
@@ -175,7 +175,7 @@ class ServiceRepository
 
         return [
             'items' => $this->db->fetchAll(
-                'SELECT s.`id`, s.`user_id`, s.`name`, s.`category`, s.`game_name`, s.`status`, s.`next_due_at`, s.`recurring_amount`, s.`currency`, s.`billing_cycle`, s.`created_at`, s.`last_error`,
+                'SELECT s.`id`, s.`user_id`, s.`name`, s.`category`, s.`game_name`, s.`game_variant_name`, s.`status`, s.`next_due_at`, s.`recurring_amount`, s.`currency`, s.`billing_cycle`, s.`created_at`, s.`last_error`,
                         u.`email`, p.`name` AS product_name, i.`name` AS integration_name ' . $from . ' WHERE ' . $whereSql . ' ORDER BY s.`id` DESC LIMIT ? OFFSET ?',
                 [...$params, $perPage, max(0, ($page - 1) * $perPage)],
             ),

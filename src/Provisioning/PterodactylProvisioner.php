@@ -34,6 +34,7 @@ final class PterodactylProvisioner implements Provisioner, PackageChangeable
         private readonly Connection $db,
         private readonly LoggerInterface $logger,
         private readonly GameRepository $games,
+        private readonly \Nebrix\Game\GameVariantRepository $variants,
     ) {
     }
 
@@ -83,7 +84,9 @@ final class PterodactylProvisioner implements Provisioner, PackageChangeable
         if ($server === null) {
             // Egg, image and environment of the product, missing values from the service's game.
             $gameId = (int) ($service->attributes['game_id'] ?? 0);
-            $settings = GameServerSettings::resolve($service->config, $gameId > 0 ? $this->games->find($gameId) : null);
+            // The server software the customer chose (its egg unless the product sets one).
+            $variantId = (int) ($service->attributes['game_variant_id'] ?? 0);
+            $settings = GameServerSettings::resolve($service->config, $gameId > 0 ? $this->games->find($gameId) : null, $variantId > 0 ? $this->variants->find($variantId) : null);
             $egg = $client->egg($settings['nest_id'], $settings['egg_id']);
             $environment = array_merge($egg['variables'], $settings['environment']);
 

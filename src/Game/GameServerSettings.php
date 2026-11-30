@@ -22,20 +22,43 @@ use Nebrix\Integration\IntegrationException;
  * - Environment: the game's values (with the game's egg), overridden key by
  *   key by the product's values; variables set by neither use the egg
  *   defaults.
+ * - Server software (game variant, chosen by the customer): for products
+ *   without their own egg the variant's egg and nest replace the game's.
+ *   Docker image: product → variant → game (only when the variant uses the
+ *   game's egg) → egg default; environment: egg defaults ← game values
+ *   (only with the game's egg) ← product values. A product with its own egg
+ *   ignores the variant (product-level egg wins).
  */
 final class GameServerSettings
 {
     /**
      * @param array<string, mixed> $config service (or product) configuration
      * @param array<string, mixed>|null $game row of nx_games
+     * @param array<string, mixed>|null $variant row of nx_game_variants (the service's server software)
      * @return array{nest_id: int|null, egg_id: int, docker_image: string, environment: array<string, string>}
      *
      * @throws IntegrationException when neither the product nor the game names an egg
      */
-    public static function resolve(array $config, ?array $game): array
+    public static function resolve(array $config, ?array $game, ?array $variant = null): array
     {
         $ownEgg = (int) ($config['egg_id'] ?? 0);
         $gameEgg = $game !== null ? (int) ($game['egg_id'] ?? 0) : 0;
+        $variantEgg = $variant !== null ? (int) ($variant['egg_id'] ?? 0) : 0;
+        if ($ownEgg <= 0 && $variantEgg > 0) {
+            $gameEggUsed = $game !== null && $gameEgg === $variantEgg;
+            $image = trim((string) ($config['docker_image'] ?? ''));
+            $image = $image !== '' ? $image : trim((string) ($variant['docker_image'] ?? ''));
+            if ($image === '' && $gameEggUsed) {
+                $image = trim((string) ($game['docker_image'] ?? ''));
+            }
+
+            return [
+                'nest_id' => (int) ($variant['nest_id'] ?? 0) > 0 ? (int) $variant['nest_id'] : null,
+                'egg_id' => $variantEgg,
+                'docker_image' => $image,
+                'environment' => array_merge($gameEggUsed ? self::environment($game['environment'] ?? null) : [], self::environment($config['environment'] ?? null)),
+            ];
+        }
         if ($ownEgg <= 0 && $gameEgg <= 0) {
             throw new IntegrationException('No Pterodactyl egg is configured: set the egg of the game or of the product.');
         }

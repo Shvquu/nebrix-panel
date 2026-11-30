@@ -225,7 +225,7 @@ final class GameController extends Controller
             'query_protocol' => 'nullable|in:minecraft,source',
             'query_port_offset' => 'nullable|int|min:-1000|max:1000',
             'mods_enabled' => 'bool',
-            'mod_loader' => 'nullable|in:paper,purpur,spigot,bukkit,folia,fabric,quilt,forge,neoforge',
+            'mod_loader' => 'nullable|in:' . implode(',', array_keys(\Nebrix\Live\Mods\ModInstaller::LOADERS)),
             'mod_game_version' => 'nullable|string|max:20|regex:/^(1\.\d{1,2}(\.\d{1,2})?)?$/',
         ], [
             'slug' => 'Address', 'short_description' => 'Short description', 'description' => 'Description', 'nest_id' => 'Nest ID', 'egg_id' => 'Egg ID',

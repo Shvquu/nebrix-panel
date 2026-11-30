@@ -22,7 +22,8 @@ use Nebrix\Settings\SettingsRepository;
  * - **Self-validating**: every request computes a fingerprint of the data
  *   the catalog is built from with ONE aggregate query – a checksum over
  *   every catalog column of nx_products (price, stock, promotion, visibility,
- *   game, texts, …), nx_games, nx_sales and the price history – plus the
+ *   game, texts, …), nx_games, nx_game_variants (server software), nx_sales
+ *   and the price history – plus the
  *   settings that change prices (small business, first-period cap) and the
  *   code version. Any change (admin forms, orders taking the last unit of
  *   stock, imports, direct SQL) gives another fingerprint, so the entry is
@@ -42,15 +43,18 @@ class CatalogCache
     public const KEY = 'website-catalog';
 
     /** Bump when the shape of the cached data changes. */
-    private const FORMAT = 1;
+    private const FORMAT = 2;
 
     /** nx_products columns the catalog reads (all of them are part of the fingerprint). */
     private const PRODUCT_COLUMNS = ['id', 'category', 'name', 'slug', 'description', 'features', 'price', 'setup_fee', 'currency', 'billing_cycle', 'billing_cycles',
-        'tax_rate_bp', 'stock', 'is_visible', 'is_active', 'provisioning_config', 'customer_group_id', 'website_line', 'game_id', 'promo_bp', 'promo_starts_at',
+        'tax_rate_bp', 'stock', 'is_visible', 'is_active', 'provisioning_config', 'customer_group_id', 'website_line', 'game_id', 'integration_id', 'promo_bp', 'promo_starts_at',
         'promo_ends_at', 'sort_order', 'updated_at'];
 
     private const GAME_COLUMNS = ['id', 'slug', 'name', 'short_description', 'description', 'image', 'sort_order', 'is_active', 'min_memory_mb', 'min_disk_mb',
         'min_cpu_percent', 'updated_at'];
+
+    /** Server software of the games (select on the game pages and package cards). */
+    private const VARIANT_COLUMNS = ['id', 'game_id', 'integration_id', 'egg_id', 'name', 'description', 'min_memory_mb', 'sort', 'is_default', 'active', 'available', 'updated_at'];
 
     private const SALE_COLUMNS = ['id', 'name', 'banner_text', 'discount_bp', 'permanent', 'scope', 'categories', 'product_ids', 'starts_at', 'ends_at', 'show_banner',
         'is_active', 'updated_at'];
@@ -153,6 +157,7 @@ class CatalogCache
         $row = $this->db->fetchOne(
             'SELECT (' . self::checksum('nx_products', self::PRODUCT_COLUMNS) . ') AS `products`, ('
             . self::checksum('nx_games', self::GAME_COLUMNS) . ') AS `games`, ('
+            . self::checksum('nx_game_variants', self::VARIANT_COLUMNS) . ') AS `variants`, ('
             . self::checksum('nx_sales', self::SALE_COLUMNS) . ') AS `sales`, '
             . "(SELECT CONCAT_WS('.', COUNT(*), IFNULL(MAX(`id`), 0)) FROM `nx_product_price_history`) AS `history`",
         );
