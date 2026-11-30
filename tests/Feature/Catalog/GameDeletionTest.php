@@ -118,6 +118,7 @@ final class GameDeletionTest extends FeatureTestCase
         ['id' => $game, 'image' => $image] = $this->gameWithCover('Valheim', 'valheim');
         $used = $this->gameProduct('Valheim 8 GB', $game);
         $unused = $this->gameProduct('Valheim 4 GB', $game);
+        $this->coupon('VALHEIM4', [$unused]);
         $owner = $this->createUser();
         $this->service($owner, $used, Service::STATUS_ACTIVE, ['category' => 'minecraft', 'game_id' => $game, 'game_name' => 'Valheim']);
 
@@ -138,7 +139,8 @@ final class GameDeletionTest extends FeatureTestCase
         // Even a request for the deletion only deactivates the game once the products are handled.
         $response = $this->post('/admin/games/' . $game . '/delete', ['mode' => 'delete', 'products' => '1']);
         $this->assertRedirect($response, '/admin/games/' . $game);
-        self::assertStringContainsString('so it has been deactivated instead of deleted. Products: 1 deleted, 1 archived.', $this->followRedirect($response)->body());
+        $page = $this->followRedirect($response)->body();
+        self::assertStringContainsString('so it has been deactivated instead of deleted. Products: 1 deleted, 1 archived. Coupon &quot;VALHEIM4&quot; applied only to this product', $page);
         self::assertSame(['is_active' => 0], $this->db->fetchOne('SELECT is_active FROM nx_games WHERE id = ?', [$game]));
         self::assertNotNull($this->db->fetchValue('SELECT archived_at FROM nx_products WHERE id = ?', [$used]));
         self::assertSame($game, (int) $this->db->fetchValue('SELECT game_id FROM nx_products WHERE id = ?', [$used]), 'The archived product keeps its game.');

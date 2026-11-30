@@ -139,14 +139,16 @@ final class GameController extends Controller
         }
         $translator = $this->container->get(\Nebrix\View\Translator::class);
         $summary = $outcome['products'] !== [] ? ' ' . $translator->translate('Products: :deleted deleted, :archived archived.', ['deleted' => (string) $deleted, 'archived' => (string) $archived]) : '';
-        if ($deactivations !== []) {
-            $this->flash($request, 'warning', implode(' ', $deactivations));
-        }
+        // Coupons, sales, add-ons and bundles left without products (one message per type is kept).
+        $warnings = $deactivations !== [] ? ' ' . implode(' ', $deactivations) : '';
 
         switch ($outcome['result']) {
             case GameRemoval::DELETED:
                 $this->audit($request, 'game.deleted', 'game', $id, ['slug' => $game['slug'], 'name' => $game['name'], 'products_deleted' => $deleted]);
                 $this->flash($request, 'success', $translator->translate('The game ":name" has been deleted.', ['name' => (string) $game['name']]) . $summary);
+                if ($warnings !== '') {
+                    $this->flash($request, 'warning', trim($warnings));
+                }
 
                 return $this->redirect('/admin/games');
             case GameRemoval::DEACTIVATED:
@@ -154,8 +156,14 @@ final class GameController extends Controller
                 if ($outcome['result'] === GameRemoval::DEACTIVATED) {
                     $this->audit($request, 'game.deactivated', 'game', $id, ['slug' => $game['slug'], 'products_deleted' => $deleted, 'products_archived' => $archived] + ($outcome['references'] ?? []));
                 }
-                $message = $deactivate ? 'The game has been deactivated. Its services keep running; it is no longer offered.' : 'The game is still in use (services, orders or archived products), so it has been deactivated instead of deleted.';
-                $this->flash($request, $deactivate ? 'success' : 'warning', $translator->translate($message) . $summary);
+                if ($deactivate) {
+                    $this->flash($request, 'success', $translator->translate('The game has been deactivated. Its services keep running; it is no longer offered.') . $summary);
+                    if ($warnings !== '') {
+                        $this->flash($request, 'warning', trim($warnings));
+                    }
+                } else {
+                    $this->flash($request, 'warning', $translator->translate('The game is still in use (services, orders or archived products), so it has been deactivated instead of deleted.') . $summary . $warnings);
+                }
 
                 return $this->redirect('/admin/games/' . $id);
             default:
@@ -173,7 +181,6 @@ final class GameController extends Controller
         return $this->render($request, 'admin/games/form.twig', [
             'game' => $game,
             'software' => $game !== null ? $this->software($request, (int) $game['id']) : null,
-            'usage' => $game !== null ? $this->games->usage((int) $game['id']) : null,
             'below_minimum' => $game !== null ? $this->games->productsBelowMinimum($game) : [],
             'products' => $game !== null ? $this->container->get(\Nebrix\Database\Connection::class)->fetchAll(
                 'SELECT `id`, `name`, `is_active`, `is_visible`, `archived_at` FROM `nx_products` WHERE `game_id` = ? ORDER BY `archived_at` IS NOT NULL, `sort_order`, `price` LIMIT 200',
