@@ -89,6 +89,7 @@ php bin/nebrix migrate
 | `2026_11_30_000120` … `000124` (live) | stream slots (`nx_live_streams`, with `acquired_at` against fast takeovers), last known power state (`nx_service_live_state`), followed backup/restore tasks (`nx_service_tasks`), status query and mod settings on `nx_games` (`query_protocol`, `query_port_offset`, `mods_enabled`, `mod_loader`, `mod_game_version`), mods installed through the panel (`nx_service_mods`) |
 | `2026_11_30_000130` … `000132` (performance) | shared cache table for the public catalog (`nx_public_cache`), covering index for revenue figures (`idx_nx_transactions_revenue`), daily Web Vitals histograms per route pattern (`nx_web_vitals`, no personal data) |
 | `2026_11_30_000140` … `000142` (games2) | server software variants per game (`nx_game_variants`: game, integration, nest/egg, name, description, Docker image, mod loader, minimum memory, sort, default, active, available, synced time), `game_variant_id`/`game_variant_name` on `nx_order_items` and `nx_services` (`ON DELETE SET NULL`), software change requests (`nx_game_software_changes`) |
+| `2026_11_30_000150_add_product_archive` | archive time of products (`nx_products.archived_at`: archived products stay for services and orders but are no longer orderable), indexes on `nx_service_changes.from_product_id` / `to_product_id` |
 
 ## Tables
 

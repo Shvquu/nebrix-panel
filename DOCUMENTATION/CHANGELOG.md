@@ -117,6 +117,12 @@ Complete modernization of the RED-Host panel as **Nebrix**. The legacy PHP 7 app
 - **Game catalog preset** (Admin → Games → *Import preset*, CLI `games:import-preset --integration=ID [--location=ID] [--dry-run]`): 16 games with German texts, placeholder covers, query and mod settings, packages, configurators and prices (monthly, quarterly −5 %, annually −10 %); eggs matched by name and aliases, unmatched games created inactive, nothing existing overwritten.
 - Mod installer loaders Velocity, BungeeCord and Waterfall; fix for palette PNG uploads breaking WebP/AVIF image variants. Migrations `2026_11_30_000140`–`000142`. See [GAMES.md](GAMES.md).
 
+### Added (deleting and archiving products and games)
+- **Delete products** (Admin → Products): a confirmation page shows where a product is used; never used products are deleted permanently (and removed from coupons, sales, add-ons and bundles, which are deactivated when nothing is left), products in use are **archived** – no longer orderable anywhere, hidden from the product list (tab *Archived*) and pickers, while services keep renewing and can change to other packages; *Restore* brings them back inactive. An order placed in between turns a deletion into archiving.
+- **Bulk deletion** with game/category filter and a confirmation page per product (max. 200 per request).
+- **Delete games**: unused games are deleted with their products, server software variants and cover images; games in use can only be deactivated.
+- REST API `GET /api/v1/admin/products` returns `archived_at` and filters with `?archived=0|1`. Migration `2026_11_30_000150_add_product_archive`. See [CATALOG.md](CATALOG.md).
+
 ### Security (review of server software variants and the catalog preset)
 - Game servers keep the minimum memory of their server software: configurator targets are checked with the configuration that applies, software and package changes block each other, queued package changes and the software change job re-check the minimum.
 - A software change records its steps (startup applied, reinstalling); retries only repeat the reinstall, the service shows the software that is really on the server, and a failed change can be repaired by reinstalling the same software. Status updates only move forward, so an expired change cannot be revived.

@@ -65,7 +65,7 @@ Groups provide a percentage discount on orders and renewals and can disable orde
 * Name, URL slug, description, feature list, price, setup fee, currency, billing cycle (monthly, quarterly, every 6 months, annually, one-time), tax rate, stock (empty = unlimited), visibility and active flags, sort order, optional customer-group restriction.
 * **Provisioning**: integration and category-specific settings (e.g. template, CPU, memory, disk, IPv4/IPv6 pools, reinstall templates, backup storage and number of backups for Proxmox; mode (pool, order, server auction), model, location, images and auction limits for Hetzner dedicated servers; service plan for Plesk; TLD for domains; nest/egg/limits for Pterodactyl; slots for TeamSpeak; quota for Nextcloud). All values are validated. For manual fulfilment leave the integration empty and switch off "Provision automatically" (the form does not accept automation without an integration).
 * For Hetzner pool products set the **stock** to the number of free pool servers so customers cannot order more than you have.
-* Products are not deleted; deactivate or hide them instead. Existing orders and services keep their price snapshot.
+* **Delete products**: *Products → Delete* (or *Delete or archive …* on the edit page, permission `products.manage`) shows where the product is used. A product that was never ordered is deleted permanently and removed from coupons, sales, add-ons and bundles. A product with orders or services is **archived** instead: it disappears from the website, the store and the product list (tab *Archived*), can no longer be ordered, but its services keep renewing and can change to other packages; *Restore* brings it back as inactive. To remove many products at once (e.g. after the game catalog preset), filter the list by game or category, tick the products and use *Delete selected*. Existing orders and services keep their price snapshot. Details: [CATALOG.md](CATALOG.md).
 
 ### Configurator (KVM, LXC, TeamSpeak and game servers)
 Tick *Configurator* in the product's provisioning settings to let customers choose CPU cores, memory and disk (KVM/LXC), the number of slots (TeamSpeak, in slot steps) or memory, CPU cores, disk, backups, databases and additional ports (game servers, Pterodactyl) themselves:
@@ -161,6 +161,8 @@ Admin → **Games** (permission `products.manage`) lists the games offered as ga
 **Server software**: in the game form, *Server software (from Pterodactyl)* loads the eggs of an integration; tick the eggs customers may choose (e.g. Vanilla, Paper, BungeeCord), set name, minimum memory, default, Docker image and mod loader. Customers pick the software when ordering and can switch it later (*Software wechseln*, reinstalls the server); staff can do the same on the admin service page.
 
 **Catalog preset**: *Games → Import preset* (or `bin/nebrix games:import-preset --integration=ID [--location=ID] [--dry-run]`) creates 16 popular games with packages, configurators and prices. Check the preview first: games whose egg was not found are created inactive – assign the egg, then activate the game and its products. Existing games and products are never overwritten. Replace the placeholder covers with licensed artwork. Details: [GAMES.md](GAMES.md).
+
+**Delete a game**: game page → *Delete or deactivate …*. A game without services or orders is deleted with its products, server software and cover; a game in use can only be deactivated (its unused products can be deleted and its used ones archived in the same step).
 
 ## AI texts (ChatGPT)
 
