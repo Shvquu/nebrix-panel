@@ -156,7 +156,11 @@ Details: [ORDERS.md](ORDERS.md).
 
 ## Games
 
-Admin → **Games** (permission `products.manage`) lists the games offered as game servers. Each game has a name, address (slug), descriptions, a cover image, the Pterodactyl egg (and nest for Pterodactyl 1.x), optionally a Docker image, environment overrides and minimum resources. Assign game-server products and configurator products to a game in the product form; products without a game keep using their own egg. The website and the store show a game picker first. Details: [GAMES.md](GAMES.md).
+Admin → **Games** (permission `products.manage`) lists the games offered as game servers. Each game has a name, address (slug), descriptions, a cover image, the Pterodactyl egg (and nest for Pterodactyl 1.x), optionally a Docker image, environment overrides and minimum resources. Assign game-server products and configurator products to a game in the product form; products without a game keep using their own egg. The website and the store show a game picker first.
+
+**Server software**: in the game form, *Server software (from Pterodactyl)* loads the eggs of an integration; tick the eggs customers may choose (e.g. Vanilla, Paper, BungeeCord), set name, minimum memory, default, Docker image and mod loader. Customers pick the software when ordering and can switch it later (*Software wechseln*, reinstalls the server); staff can do the same on the admin service page.
+
+**Catalog preset**: *Games → Import preset* (or `bin/nebrix games:import-preset --integration=ID [--location=ID] [--dry-run]`) creates 16 popular games with packages, configurators and prices. Check the preview first: games whose egg was not found are created inactive – assign the egg, then activate the game and its products. Existing games and products are never overwritten. Replace the placeholder covers with licensed artwork. Details: [GAMES.md](GAMES.md).
 
 ## AI texts (ChatGPT)
 
