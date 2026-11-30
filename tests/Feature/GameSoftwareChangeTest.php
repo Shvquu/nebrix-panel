@@ -389,6 +389,36 @@ final class GameSoftwareChangeTest extends FeatureTestCase
         self::assertSame(429, $this->changeTo('Vanilla')->status());
     }
 
+    public function testSharedEditableVariablesAreKeptAndSoftwareSpecificOnesReset(): void
+    {
+        $this->setUpServer();
+        $this->actingAs($this->owner);
+        $this->panel->egg(7, 'Forge Minecraft', ['Java 17' => 'ghcr.io/pterodactyl/yolks:java_17'], [
+            'MC_VERSION' => 'latest', 'SERVER_JARFILE' => 'server.jar', 'FORGE_BUILD' => 'recommended', 'RCON_PASSWORD' => '', 'MAX_PLAYERS' => '20', 'ADMIN_TOKEN' => 'default',
+        ]);
+        $this->panel->locked = ['ADMIN_TOKEN'];
+        // What the customer set on the Paper server.
+        $this->panel->environment = [
+            'MINECRAFT_VERSION' => '1.20.4', 'SERVER_JARFILE' => 'paper.jar', 'FORGE_BUILD' => 'custom', 'RCON_PASSWORD' => 's3cret-rcon', 'MAX_PLAYERS' => '50', 'ADMIN_TOKEN' => 'old', 'OTHER' => 'x',
+        ];
+        $this->changeTo('Forge');
+        $this->runJob();
+
+        $patch = FakeHttp::json($this->http->requests('PATCH', '/api/application/servers/900/startup')[0]);
+        self::assertSame([
+            'MC_VERSION' => 'latest',          // software-specific: default of the new software
+            'SERVER_JARFILE' => 'custom.jar',  // the product's value wins (never carried over)
+            'FORGE_BUILD' => 'recommended',    // software-specific (build)
+            'RCON_PASSWORD' => 's3cret-rcon',  // kept: same name, editable
+            'MAX_PLAYERS' => '50',             // kept
+            'ADMIN_TOKEN' => 'default',        // not editable in the new egg: default
+        ], $patch['environment']);
+        $audit = (string) $this->db->fetchValue("SELECT details FROM nx_audit_log WHERE action = 'service.software_changed'");
+        self::assertSame(['RCON_PASSWORD', 'MAX_PLAYERS'], json_decode($audit, true)['kept_variables'] ?? null);
+        self::assertStringNotContainsString('s3cret-rcon', $audit, 'Values are never logged.');
+        self::assertStringContainsString('Startup variables that both versions share', $this->get('/services/' . $this->service . '/software')->body());
+    }
+
     public function testAnExpiredChangeIsNeverRevivedByALateJob(): void
     {
         $this->setUpServer();

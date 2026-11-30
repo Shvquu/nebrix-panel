@@ -35,6 +35,9 @@ class SoftwareChangeService
 {
     public const JOB = 'game.software_change';
 
+    /** Startup variables that belong to one server software and are never carried over (MC_VERSION, BUILD_NUMBER, SERVER_JARFILE, …). */
+    private const SOFTWARE_SPECIFIC = '/(^|_)(VERSION|BUILD|JARFILE|JAR|DOWNLOAD|DL|INSTALLER|LOADER|MODPACK|BRANCH|STARTUP)(_|$)/i';
+
     /** States of a change that still runs (also blocks package changes and destructive actions). */
     public const OPEN = ['queued', 'applying', 'egg_applied', 'reinstalling'];
 
@@ -230,8 +233,10 @@ class SoftwareChangeService
             $settings = GameServerSettings::resolve($service->config, $this->games->find($gameId), $variant);
             $egg = $client->egg($settings['nest_id'], $settings['egg_id']);
             $image = $settings['docker_image'] !== '' ? $settings['docker_image'] : $egg['docker_image'];
-            // Egg defaults, overridden by the game's (with the game's egg) and the product's values – only variables the egg has.
-            $environment = array_merge($egg['variables'], array_intersect_key($settings['environment'], $egg['variables']));
+            // Egg defaults ← values the customer set that the new software shares ← the game's (with the game's egg)
+            // and the product's values – only variables the egg has.
+            $kept = self::keptVariables($egg, $client->server($serverId)['container']['environment'] ?? []);
+            $environment = array_merge($egg['variables'], $kept, array_intersect_key($settings['environment'], $egg['variables']));
             $client->updateStartup($serverId, $settings['egg_id'], $egg['startup'], $image, $environment);
 
             // The server now has the new egg: the service records it, whatever happens to the reinstall.
@@ -242,6 +247,7 @@ class SoftwareChangeService
             });
             $this->audit->log($change['requested_by'] !== null ? (int) $change['requested_by'] : null, 'service.software_changed', 'service', $service->id, [
                 'change' => $changeId, 'from' => $change['from_name'], 'to' => (string) $variant['name'], 'egg' => $settings['egg_id'], 'image' => $image,
+                'kept_variables' => array_keys($kept),
             ]);
             if (!$advanced) {
                 $this->logger->warning('Software change ended while the new egg was applied; the server was not reinstalled', ['change' => $changeId, 'service' => $service->id]);
@@ -254,6 +260,35 @@ class SoftwareChangeService
 
         $client->reinstallServer($serverId);
         $this->advance($changeId, ['egg_applied'], 'reinstalling');
+    }
+
+    /**
+     * Startup variables of the server that are kept with the new software:
+     * the current value of every variable that the new egg has under the
+     * same name and lets the customer edit (e.g. server name, passwords,
+     * player limit) – except software-specific ones (versions, builds, JAR
+     * files, downloads, loaders, modpacks), which get the defaults of the
+     * new egg. Values are never logged.
+     *
+     * @param array{variables: array<string, string>, editable: list<string>} $egg the new egg
+     * @param mixed $current environment of the server (Application API)
+     * @return array<string, string>
+     */
+    public static function keptVariables(array $egg, mixed $current): array
+    {
+        if (!is_array($current)) {
+            return [];
+        }
+        $kept = [];
+        foreach ($egg['editable'] as $name) {
+            $value = $current[$name] ?? null;
+            if (!array_key_exists($name, $egg['variables']) || !is_scalar($value) || (string) $value === '' || preg_match(self::SOFTWARE_SPECIFIC, $name) === 1) {
+                continue;
+            }
+            $kept[$name] = mb_substr((string) $value, 0, 191);
+        }
+
+        return $kept;
     }
 
     /**

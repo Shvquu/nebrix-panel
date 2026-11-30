@@ -36,6 +36,12 @@ final class FakePterodactyl
     /** Panel-side state of the servers ("installing" after a reinstall, null when ready). */
     public ?string $serverStatus = null;
 
+    /** @var array<string, string> current startup variables of the servers (Application API "container.environment") */
+    public array $environment = [];
+
+    /** @var list<string> egg variables the server owner may not edit */
+    public array $locked = [];
+
     /** @var array<int, string> locations: ID => short name */
     public array $locations = [2 => 'fsn'];
 
@@ -80,7 +86,10 @@ final class FakePterodactyl
 
                 return $this->json(['attributes' => $this->servers[(string) $data['external_id']]], 201);
             })
-            ->on('GET', '/api/application/servers/(?<id>\d+)', fn ($r, array $m): Response => $this->json(['attributes' => ['id' => (int) $m['id'], 'identifier' => 'abcd1234', 'status' => $this->serverStatus, 'allocation' => 1]]))
+            ->on('GET', '/api/application/servers/(?<id>\d+)', fn ($r, array $m): Response => $this->json(['attributes' => [
+                'id' => (int) $m['id'], 'identifier' => 'abcd1234', 'status' => $this->serverStatus, 'allocation' => 1,
+                'container' => ['startup_command' => 'java -jar server.jar', 'image' => 'ghcr.io/pterodactyl/yolks:java_21', 'installed' => true, 'environment' => $this->environment],
+            ]]))
             // Client API: backups (one finished backup), restore, create and power signals.
             ->on('GET', '/api/client/servers/(?<server>[a-f0-9-]+)/backups', fn (): Response => $this->json(['object' => 'list', 'data' => [['object' => 'backup', 'attributes' => [
                 'uuid' => self::BACKUP, 'name' => 'Nightly', 'bytes' => 1048576, 'created_at' => '2026-11-30T03:00:00+00:00', 'completed_at' => '2026-11-30T03:01:00+00:00', 'is_successful' => true, 'is_locked' => false,
@@ -128,7 +137,7 @@ final class FakePterodactyl
             'id' => $egg['id'], 'nest' => $egg['nest'], 'name' => $egg['name'], 'description' => $egg['description'],
             'docker_image' => (string) reset($egg['images']), 'docker_images' => $egg['images'], 'startup' => $egg['startup'],
             'relationships' => ['variables' => ['object' => 'list', 'data' => array_map(
-                static fn (string $env, string $value): array => ['object' => 'egg_variable', 'attributes' => ['env_variable' => $env, 'name' => ucfirst(strtolower($env)), 'default_value' => $value]],
+                fn (string $env, string $value): array => ['object' => 'egg_variable', 'attributes' => ['env_variable' => $env, 'name' => ucfirst(strtolower($env)), 'default_value' => $value, 'user_editable' => !in_array($env, $this->locked, true)]],
                 array_keys($egg['variables']),
                 $egg['variables'],
             )]],

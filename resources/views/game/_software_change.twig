@@ -14,6 +14,7 @@
             <div class="alert alert-warning software-warning">
                 <strong>{{ 'The server will be reinstalled.'|t }}</strong>
                 {{ 'The new software is installed in place of the current one. Files on the server can be lost or no longer fit – worlds, configurations, plugins and mods. Create a backup first and download what you want to keep.'|t }}
+                <span class="d-block mt-1">{{ 'Startup variables that both versions share and that you may edit (e.g. server name, passwords, player limit) are kept. Software-specific ones (version, build, JAR file) and all others are reset to the defaults of the new software – check them in the game panel afterwards.'|t }}</span>
             </div>
             {% if backup and not blocker %}
             <form method="post" action="{{ base }}/{{ staff ? 'remote' : 'action' }}" class="inline">

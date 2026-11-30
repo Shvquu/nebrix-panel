@@ -221,7 +221,7 @@ class PterodactylClient
      * Docker image, startup command and variable defaults of an egg. 1.x
      * needs the egg's nest; 2.0 addresses eggs directly.
      *
-     * @return array{docker_image: string, startup: string, variables: array<string, string>}
+     * @return array{docker_image: string, startup: string, variables: array<string, string>, editable: list<string>}
      */
     public function egg(?int $nestId, int $eggId): array
     {
@@ -236,10 +236,15 @@ class PterodactylClient
         $attributes = $this->attributes($response['json']);
 
         $variables = [];
+        $editable = [];
         foreach ($attributes['relationships']['variables']['data'] ?? [] as $variable) {
             $variableAttributes = $variable['attributes'] ?? [];
             if (isset($variableAttributes['env_variable'])) {
                 $variables[(string) $variableAttributes['env_variable']] = (string) ($variableAttributes['default_value'] ?? '');
+                // Variables the server owner may change in the panel.
+                if (($variableAttributes['user_editable'] ?? false) === true || ($variableAttributes['user_editable'] ?? null) === 1) {
+                    $editable[] = (string) $variableAttributes['env_variable'];
+                }
             }
         }
 
@@ -253,6 +258,7 @@ class PterodactylClient
             'docker_image' => $image,
             'startup' => (string) ($attributes['startup'] ?? ''),
             'variables' => $variables,
+            'editable' => $editable,
         ];
     }
 
