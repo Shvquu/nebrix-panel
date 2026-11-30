@@ -211,6 +211,34 @@ final class GameSoftwareChangeTest extends FeatureTestCase
         self::assertSame(404, $this->changeTo('Vanilla')->status());
     }
 
+    public function testTheJobChecksTheVariantAgainBeforeTouchingThePanel(): void
+    {
+        $this->setUpServer();
+        $this->actingAs($this->owner);
+        $other = $this->app->container()->get(IntegrationRepository::class)->create('pterodactyl', 'Other', true, ['base_url' => 'https://203.0.113.21', 'verify_tls' => true], ['application_api_key' => 'ptla_' . str_repeat('c', 40)]);
+        foreach ([
+            'deactivated' => 'UPDATE nx_game_variants SET active = 0 WHERE id = ?',
+            'egg gone from the panel' => 'UPDATE nx_game_variants SET available = 0 WHERE id = ?',
+            'needs more memory than the server has' => 'UPDATE nx_game_variants SET min_memory_mb = 16384 WHERE id = ?',
+            'moved to another panel' => 'UPDATE nx_game_variants SET integration_id = ' . $other . ' WHERE id = ?',
+        ] as $case => $sql) {
+            $this->db->run('UPDATE nx_game_variants SET active = 1, available = 1, min_memory_mb = 8192, integration_id = (SELECT integration_id FROM nx_services WHERE id = ?) WHERE id = ?', [$this->service, $this->variants['Forge']]);
+            $this->db->run("UPDATE nx_game_software_changes SET status = 'failed'");
+            $this->db->run("UPDATE nx_service_tasks SET status = 'failed'");
+            $this->app->container()->get(\Nebrix\Security\RateLimiter::class)->clear('service-reinstall:' . $this->service);
+            $this->changeTo('Forge');
+            self::assertSame('queued', $this->db->fetchValue('SELECT status FROM nx_game_software_changes ORDER BY id DESC LIMIT 1'), $case);
+            $this->db->run($sql, [$this->variants['Forge']]);
+            try {
+                $this->runJob();
+                self::fail($case);
+            } catch (\Nebrix\Queue\PermanentJobFailure) {
+            }
+            self::assertSame([], $this->http->requests('PATCH', '/api/application/servers/900/startup'), $case);
+            self::assertSame('Paper', $this->db->fetchValue('SELECT game_variant_name FROM nx_services WHERE id = ?', [$this->service]), $case);
+        }
+    }
+
     public function testFailuresEndTheChangeWithoutTouchingTheService(): void
     {
         $this->setUpServer();

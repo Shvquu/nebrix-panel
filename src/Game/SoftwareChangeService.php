@@ -35,8 +35,8 @@ class SoftwareChangeService
 {
     public const JOB = 'game.software_change';
 
-    /** States of a change that still runs. */
-    private const OPEN = ['queued', 'applying', 'reinstalling'];
+    /** States of a change that still runs (also blocks package changes and destructive actions). */
+    public const OPEN = ['queued', 'applying', 'egg_applied', 'reinstalling'];
 
     public function __construct(
         private readonly Connection $db,
@@ -99,18 +99,23 @@ class SoftwareChangeService
 
     /**
      * Why a change cannot start now (null = it can): another task of the
-     * service runs (setup, backup, restore, package change, an earlier
-     * software change).
+     * service runs (setup, backup, restore, an earlier software change) or
+     * a package change is open – also one waiting for its payment or
+     * scheduled for the end of the term, whose memory could end below the
+     * minimum of the new software.
      */
     public function blocker(Service $service): ?string
     {
         if (!$service->isActive()) {
             return 'The server software can only be changed while the server is active.';
         }
-        $open = $this->db->fetchValue('SELECT COUNT(*) FROM `nx_game_software_changes` WHERE `service_id` = ? AND `status` IN (\'queued\', \'applying\', \'reinstalling\')', [$service->id]);
+        $packageChange = $this->db->fetchValue("SELECT COUNT(*) FROM `nx_service_changes` WHERE `service_id` = ? AND `status` IN ('pending_payment', 'scheduled', 'queued')", [$service->id]);
+        if ((int) $packageChange > 0) {
+            return 'A package change of this server is still open. Please wait until it has been applied or take it back first.';
+        }
         // Tasks waiting for a payment or scheduled for the end of the term do not run yet.
         $running = array_filter($this->live->forService($service->id)['tasks'] ?? [], static fn (array $task): bool => in_array($task['state'] ?? '', ['queued', 'running', 'finishing'], true));
-        if ((int) $open > 0 || $running !== []) {
+        if ($this->running($service) || $running !== []) {
             return 'Another task of this server is still running. Please wait until it has finished.';
         }
 
@@ -196,7 +201,8 @@ class SoftwareChangeService
         }
         $service = $this->services->find((int) $change['service_id']) ?? throw new PermanentJobFailure('Service not found.');
         $variant = $change['to_variant_id'] !== null ? $this->variants->find((int) $change['to_variant_id']) : null;
-        if ($variant === null || !$service->isActive() || $service->integrationId === null || (int) $variant['game_id'] !== (int) ($service->attributes['game_id'] ?? 0)) {
+        // Checked again when the job runs: the variant must still be offered for this server – nothing is sent otherwise.
+        if ($variant === null || !$service->isActive() || $service->integrationId === null || !self::fits($variant, $service)) {
             throw new PermanentJobFailure('The server or the server software is no longer available.');
         }
         $serverId = (int) $service->remote('server_id', 0);
@@ -238,6 +244,20 @@ class SoftwareChangeService
             $this->db->run("UPDATE `nx_service_tasks` SET `status` = 'failed', `updated_at` = ?, `finished_at` = ? WHERE `service_id` = ? AND `kind` = 'software_change' AND `status` = 'running'", [$now, $now, (int) $serviceId]);
         }
         $this->logger->error('Game server software change failed', ['change' => $changeId, 'service' => $serviceId, 'message' => $error]);
+    }
+
+    /**
+     * Whether a variant can run on a service: same game and panel, active,
+     * its egg still in Pterodactyl, and the server has its minimum memory.
+     *
+     * @param array<string, mixed> $variant
+     */
+    private static function fits(array $variant, Service $service): bool
+    {
+        return (int) $variant['game_id'] === (int) ($service->attributes['game_id'] ?? 0)
+            && (int) ($variant['integration_id'] ?? 0) === (int) $service->integrationId
+            && (int) $variant['active'] === 1 && (int) $variant['available'] === 1
+            && (int) ($variant['min_memory_mb'] ?? 0) <= (int) $service->config('memory_mb', 0);
     }
 
     /** Whether a change of the service still runs. */

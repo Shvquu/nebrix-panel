@@ -337,6 +337,109 @@ final class GameVariantOrderTest extends FeatureTestCase
         self::assertSame(['memory_gb' => 8], array_intersect_key($changes->configurationOffer($model, $customer, ['memory_gb' => '8'])['configuration'], ['memory_gb' => 1]));
     }
 
+    public function testConfiguratorTargetsAreOnlyOfferedWhenTheirIncludedMemoryFitsTheSoftware(): void
+    {
+        $this->setUpCatalog();
+        $this->db->run("UPDATE nx_products SET upgrade_group = 'minecraft' WHERE game_id = ?", [$this->game]);
+        $customer = $this->createUser();
+        $this->actingAs($customer);
+        $this->order('mc-8', ['server_software' => (string) $this->variants['Forge']]);
+        $service = $this->fulfil((int) $this->db->fetchValue('SELECT MAX(id) FROM nx_orders'));
+        $repo = $this->app->container()->get(ServiceRepository::class);
+        $model = $repo->find($service) ?? throw new \RuntimeException('missing');
+        $changes = $this->app->container()->get(\Nebrix\Service\ServiceChangeService::class);
+
+        // "Minecraft Flex" includes 2 GB: a change would give Forge (min. 8 GB) 2 GB – not offered, refused.
+        $targets = array_map(static fn (array $t): int => (int) $t['product']['id'], $changes->options($model, $customer)['targets']);
+        self::assertNotContains($this->products['mc-4'], $targets);
+        self::assertNotContains($this->products['mc-flex'], $targets);
+        foreach (['mc-flex', 'mc-4'] as $key) {
+            try {
+                $changes->request($model, $customer, $this->products[$key], $customer->id, '127.0.0.1');
+                self::fail($key . ' must be refused');
+            } catch (\Nebrix\Service\ServiceChangeException) {
+            }
+        }
+        self::assertSame(0, (int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_service_changes'));
+        // Staff cannot pick it either.
+        self::assertNotContains($this->products['mc-flex'], array_map(static fn (array $t): int => (int) $t['product']['id'], $changes->adminTargets($model, $customer)));
+
+        // Without a minimum (Vanilla) the configurator stays a target.
+        $this->db->run('UPDATE nx_services SET game_variant_id = ? WHERE id = ?', [$this->variants['Vanilla'], $service]);
+        $model = $repo->find($service) ?? throw new \RuntimeException('missing');
+        self::assertContains($this->products['mc-flex'], array_map(static fn (array $t): int => (int) $t['product']['id'], $changes->options($model, $customer)['targets']));
+    }
+
+    public function testAQueuedDowngradeNeverGoesBelowTheMinimumOfTheCurrentSoftware(): void
+    {
+        $this->setUpCatalog();
+        $this->db->run("UPDATE nx_products SET upgrade_group = 'minecraft' WHERE game_id = ?", [$this->game]);
+        $customer = $this->createUser();
+        $this->actingAs($customer);
+        $this->order('mc-8', ['server_software' => (string) $this->variants['Vanilla']]);
+        $service = $this->fulfil((int) $this->db->fetchValue('SELECT MAX(id) FROM nx_orders'));
+        $repo = $this->app->container()->get(ServiceRepository::class);
+        $changes = $this->app->container()->get(\Nebrix\Service\ServiceChangeService::class);
+        $down = $changes->request($repo->find($service) ?? throw new \RuntimeException(), $customer, $this->products['mc-4'], $customer->id, '127.0.0.1');
+        self::assertSame('scheduled', $down['status']);
+
+        // The software changed meanwhile (e.g. by staff in the database, or an older state): Forge needs 8 GB.
+        $this->db->run("UPDATE nx_services SET game_variant_id = ?, game_variant_name = 'Forge' WHERE id = ?", [$this->variants['Forge'], $service]);
+        $this->db->run("UPDATE nx_service_changes SET status = 'queued' WHERE id = ?", [$down['change_id']]);
+        $changes->apply($down['change_id']);
+
+        self::assertSame(8192, (int) (($repo->find($service) ?? throw new \RuntimeException())->config('memory_mb')), 'The memory stays.');
+        self::assertSame('failed', $this->db->fetchValue('SELECT status FROM nx_service_changes WHERE id = ?', [$down['change_id']]));
+        self::assertSame([], $this->http->requests('PATCH', '/api/application/servers/\d+/build'), 'Nothing is sent to the panel.');
+        self::assertSame(1, (int) $this->db->fetchValue("SELECT COUNT(*) FROM nx_audit_log WHERE action = 'service.change_failed' AND target_id = ?", [$down['change_id']]));
+
+        // While a software change runs, a queued package change waits.
+        $this->db->run("UPDATE nx_service_changes SET status = 'queued', error = NULL WHERE id = ?", [$down['change_id']]);
+        $this->db->insert('nx_game_software_changes', ['service_id' => $service, 'to_variant_id' => $this->variants['Paper'], 'to_name' => 'Paper', 'status' => 'reinstalling', 'created_at' => '2026-11-30 12:00:00', 'updated_at' => '2026-11-30 12:00:00']);
+        $this->expectException(\Nebrix\Provisioning\RetryLaterException::class);
+        $changes->apply($down['change_id']);
+    }
+
+    public function testOpenPackageChangesAndSoftwareChangesBlockEachOther(): void
+    {
+        $this->setUpCatalog();
+        $this->db->run("UPDATE nx_products SET upgrade_group = 'minecraft' WHERE game_id = ?", [$this->game]);
+        $customer = $this->createUser();
+        $this->actingAs($customer);
+        $this->order('mc-8', ['server_software' => (string) $this->variants['Vanilla']]);
+        $service = $this->fulfil((int) $this->db->fetchValue('SELECT MAX(id) FROM nx_orders'));
+        $repo = $this->app->container()->get(ServiceRepository::class);
+        $changes = $this->app->container()->get(\Nebrix\Service\ServiceChangeService::class);
+        $software = $this->app->container()->get(\Nebrix\Game\SoftwareChangeService::class);
+
+        // A downgrade scheduled for the end of the term blocks a software change (Forge would end with 4 GB).
+        $down = $changes->request($repo->find($service) ?? throw new \RuntimeException(), $customer, $this->products['mc-4'], $customer->id, '127.0.0.1');
+        self::assertSame('scheduled', $down['status']);
+        self::assertSame('A package change of this server is still open. Please wait until it has been applied or take it back first.', $software->blocker($repo->find($service) ?? throw new \RuntimeException()));
+        $this->post('/services/' . $service . '/software', ['variant' => (string) $this->variants['Forge'], 'confirm' => '1']);
+        self::assertSame(0, (int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_game_software_changes'));
+        // Pending payment as well.
+        $this->db->run("UPDATE nx_service_changes SET status = 'pending_payment' WHERE id = ?", [$down['change_id']]);
+        self::assertNotNull($software->blocker($repo->find($service) ?? throw new \RuntimeException()));
+
+        // The other order: a queued software change blocks package change requests.
+        $this->db->run("UPDATE nx_service_changes SET status = 'scheduled' WHERE id = ?", [$down['change_id']]);
+        $changes->withdraw($repo->find($service) ?? throw new \RuntimeException(), $customer->id, '127.0.0.1');
+        self::assertNull($software->blocker($repo->find($service) ?? throw new \RuntimeException()));
+        $this->post('/services/' . $service . '/software', ['variant' => (string) $this->variants['Forge'], 'confirm' => '1']);
+        self::assertSame('queued', $this->db->fetchValue('SELECT status FROM nx_game_software_changes'));
+        $options = $changes->options($repo->find($service) ?? throw new \RuntimeException(), $customer);
+        self::assertSame('The server software is being changed. Please wait until it has finished.', $options['blocker']);
+        self::assertSame([], $options['targets']);
+        try {
+            $changes->request($repo->find($service) ?? throw new \RuntimeException(), $customer, $this->products['mc-4'], $customer->id, '127.0.0.1');
+            self::fail('Refused while the software changes.');
+        } catch (\Nebrix\Service\ServiceChangeException $exception) {
+            self::assertSame('The server software is being changed. Please wait until it has finished.', $exception->getMessage());
+        }
+        self::assertSame(0, (int) $this->db->fetchValue("SELECT COUNT(*) FROM nx_service_changes WHERE status IN ('scheduled', 'pending_payment', 'queued')"));
+    }
+
     public function testTheCachedCatalogFollowsVariantChanges(): void
     {
         $this->setUpCatalog();

@@ -75,6 +75,7 @@ final class FakePterodactyl
                 return $this->json(['attributes' => $this->servers[(string) $data['external_id']]], 201);
             })
             ->on('GET', '/api/application/servers/(?<id>\d+)', fn ($r, array $m): Response => $this->json(['attributes' => ['id' => (int) $m['id'], 'identifier' => 'abcd1234', 'status' => $this->serverStatus, 'allocation' => 1]]))
+            ->on('PATCH', '/api/application/servers/(?<id>\d+)/build', fn (): Response => $this->json(['attributes' => ['id' => 900]]))
             ->on('PATCH', '/api/application/servers/(?<id>\d+)/startup', fn (): Response => $this->failStartup > 0
                 ? new Response($this->failStartup, ['Content-Type' => 'application/json'], '{"errors":[{"code":"ValidationException","detail":"The selected egg is invalid."}]}')
                 : $this->json(['attributes' => ['id' => 900]]))

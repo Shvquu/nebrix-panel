@@ -420,6 +420,24 @@ class ServiceChangeService
         $provisioner = $this->changer($service);
         $configuration = $change['configuration'] !== null ? json_decode((string) $change['configuration'], true) : null;
         $newConfig = is_array($configuration) ? $this->configuredConfig($service, $configuration) : $this->newConfig($service, $product, $provisioner);
+        // Game servers: not while the server software is being changed, and never below the minimum memory of the
+        // server software it runs now (it may have changed since the package change was requested).
+        if ($this->softwareChangeOpen($service)) {
+            throw new \Nebrix\Provisioning\RetryLaterException('The server software is being changed.', 300);
+        }
+        if (!$this->meetsVariantMinimum($service, $newConfig)) {
+            $error = 'The server software of this server needs more memory than the new package has.';
+            $failed = $this->db->run(
+                "UPDATE `nx_service_changes` SET `status` = 'failed', `error` = ?, `updated_at` = ? WHERE `id` = ? AND `status` = 'queued'",
+                [$error, $this->clock->nowString(), $changeId],
+            )->rowCount() > 0;
+            if ($failed) {
+                $this->logger->warning('Package change refused: below the minimum memory of the server software', ['change' => $changeId, 'service' => $service->id, 'memory_mb' => (int) ($newConfig['memory_mb'] ?? 0), 'minimum_mb' => $this->variantMinimumMb($service)]);
+                $this->audit->log(null, 'service.change_failed', 'service_change', $changeId, ['error' => $error, 'service' => $service->id]);
+            }
+
+            return;
+        }
         $note = null;
         if ($provisioner !== null) {
             $blocker = $provisioner->packageChangeBlocker($service, $newConfig);
@@ -603,8 +621,35 @@ class ServiceChangeService
         if ($selfService && $this->changer($service) === null) {
             return 'Please contact our support to change the package of this service.';
         }
+        if ($this->softwareChangeOpen($service)) {
+            return 'The server software is being changed. Please wait until it has finished.';
+        }
 
         return null;
+    }
+
+    /** Whether a change of the server software of a game server is queued or running. */
+    private function softwareChangeOpen(Service $service): bool
+    {
+        $states = \Nebrix\Game\SoftwareChangeService::OPEN;
+
+        return (int) $this->db->fetchValue(
+            'SELECT COUNT(*) FROM `nx_game_software_changes` WHERE `service_id` = ? AND `status` IN (' . implode(', ', array_fill(0, count($states), '?')) . ')',
+            [$service->id, ...$states],
+        ) > 0;
+    }
+
+    /**
+     * Whether a configuration keeps the memory the server software (game
+     * variant) of the service needs.
+     *
+     * @param array<string, mixed> $config the configuration that would apply
+     */
+    private function meetsVariantMinimum(Service $service, array $config): bool
+    {
+        $minimum = $this->variantMinimumMb($service);
+
+        return $minimum <= 0 || (int) ($config['memory_mb'] ?? 0) >= $minimum;
     }
 
     /** Minimum memory (MB) of the server software a game server runs (0 = none). */
@@ -644,6 +689,7 @@ class ServiceChangeService
             $params[] = $group;
         }
         $owner = $this->users->find($service->userId);
+        $changer = $this->changer($service);
         $products = [];
         foreach ($this->db->fetchAll($sql . ' ORDER BY p.`price`, p.`sort_order`, p.`name`', $params) as $row) {
             $product = $this->products->find((int) $row['id']);
@@ -655,9 +701,9 @@ class ServiceChangeService
             if ($gameId > 0 && (int) ($product['game_id'] ?? 0) !== $gameId) {
                 continue;
             }
-            // ... and keeps at least the memory its server software (game variant) needs.
-            $config = is_array($product['provisioning_config'] ?? null) ? $product['provisioning_config'] : [];
-            if (!ProductConfigurator::enabled($product) && (int) ($config['memory_mb'] ?? 0) < $this->variantMinimumMb($service)) {
+            // ... and keeps at least the memory its server software (game variant) needs – with the
+            // configuration that actually applies (a configurator product: its included memory).
+            if (!$this->meetsVariantMinimum($service, $this->newConfig($service, $product, $changer))) {
                 continue;
             }
             // Products reserved for a customer group are only offered to its members.

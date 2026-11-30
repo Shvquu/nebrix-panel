@@ -211,4 +211,7 @@ return [
     'The Pterodactyl location does not exist in this panel.' => 'Den Pterodactyl-Standort gibt es in diesem Panel nicht.',
     'Choose the Pterodactyl location of the products (the panel has several or none).' => 'Wählen Sie den Pterodactyl-Standort der Produkte (das Panel hat mehrere oder keinen).',
     'The game catalog preset is missing or invalid.' => 'Die Spielkatalog-Vorlage fehlt oder ist ungültig.',
+    'A package change of this server is still open. Please wait until it has been applied or take it back first.' => 'Ein Paketwechsel dieses Servers ist noch offen. Bitte warten Sie, bis er durchgeführt ist, oder nehmen Sie ihn zuerst zurück.',
+    'The server software is being changed. Please wait until it has finished.' => 'Die Server-Software wird gerade gewechselt. Bitte warten Sie, bis der Wechsel abgeschlossen ist.',
+    'The server software of this server needs more memory than the new package has.' => 'Die Server-Software dieses Servers benötigt mehr Arbeitsspeicher, als das neue Paket bietet.',
 ];
