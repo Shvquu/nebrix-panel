@@ -123,6 +123,13 @@ Complete modernization of the RED-Host panel as **Nebrix**. The legacy PHP 7 app
 - **Delete games**: unused games are deleted with their products, server software variants and cover images; games in use can only be deactivated.
 - REST API `GET /api/v1/admin/products` returns `archived_at` and filters with `?archived=0|1`. Migration `2026_11_30_000150_add_product_archive`. See [CATALOG.md](CATALOG.md).
 
+### Security (review of deleting and archiving products)
+- Deleting a coupon's last product keeps the coupon restricted (it matches no product) instead of turning it into an "all products" coupon – also for "forever" coupons applied to package changes of existing services.
+- Coupon, sale, add-on and bundle pickers always keep the selected products (also archived ones and beyond 500 entries); a coupon with products can only become an "all products" coupon through the explicit choice.
+- The delete page shows services, customer e-mails and order numbers only with `services.view`, `customers.view` and `orders.view`.
+- Game deletion only handles the products shown on the confirmation page and audits each product immediately; every bundle that loses a product is deactivated.
+- Cart items and product saves that race with a deletion get the normal "not available" / "no longer exists" message instead of a server error or orphan price history.
+
 ### Security (review of server software variants and the catalog preset)
 - Game servers keep the minimum memory of their server software: configurator targets are checked with the configuration that applies, software and package changes block each other, queued package changes and the software change job re-check the minimum.
 - A software change records its steps (startup applied, reinstalling); retries only repeat the reinstall, the service shows the software that is really on the server, and a failed change can be repaired by reinstalling the same software. Status updates only move forward, so an expired change cannot be revived.

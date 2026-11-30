@@ -208,6 +208,11 @@ Report vulnerabilities privately to the repository owner. Do not open public iss
 * Software changes need the manage permission (owner, team members with `services.manage` when the owner's group may manage services, or staff with `services.manage`), share the reinstall rate limit (3 per hour per service, only queued changes count), are refused while a package change or another task is open and block destructive server actions (backups, restore, reinstall, mod installer, package changes) until they end. The job re-checks variant, panel and memory before any panel call, records its steps so retries only repeat the reinstall, never revives a change the expiry gave up, and audits success and failure. Only user-editable startup variables present in both eggs are carried over; the audit lists their names, never values.
 * The game catalog preset only creates games and products whose slug does not exist yet; database errors are logged and shown to staff as a generic message.
 
+### Catalog (deleting and archiving products)
+* Deleting, archiving and restoring products and games need `products.manage` (re-checked in every action, POST with CSRF). Only products that no service, order item or package change references are deleted, inside a transaction that locks the product row and re-checks the usage; everything else is archived and stays for its contracts. Archived products cannot be ordered or chosen as a package-change target on any path, even if they are re-activated by hand.
+* Removing a product never widens a coupon, sale or add-on: a coupon that loses its last product stays restricted to no product; pickers always keep the selected products; every bundle that loses a product is deactivated.
+* The confirmation pages show customer and service details only with the matching view permissions; game deletion only touches the products that were confirmed and audits each one.
+
 ### Performance
 * CSRF tokens are masked per response (BREACH): compressed pages never repeat the raw token.
 * Only guest pages of the public website, the sitemap, the feed, the brand stylesheet and public images get ETags/304 and public caching; pages of signed-in users stay `no-store`. Live status streams are never compressed or buffered.
