@@ -3,7 +3,14 @@
 {% set p = product ?? {} %}
 {% block title %}{{ product ? product.name : 'New product'|t }}{% endblock %}
 {% block content %}
+<link rel="stylesheet" href="{{ asset('css/catalog.css') }}">
 <div class="page-header"><div><h1>{{ product ? product.name : 'New product'|t }}</h1><p class="muted">{{ definition.label|t }} · <a href="/admin/products">&larr; {{ 'All products'|t }}</a></p></div></div>
+{% if product and product.archived_at %}
+<div class="alert alert-warning catalog-archived-note">
+    <span>{{ 'Archived since :date: this product is in use, so it was archived instead of deleted. It cannot be ordered; existing services keep running and renewing. It stays inactive until it is restored.'|t({date: product.archived_at|d}) }}</span>
+    {% if can('products.manage') %}<form method="post" action="/admin/products/{{ product.id }}/restore" class="inline">{{ csrf_field() }}<button class="btn btn-sm btn-outline" type="submit">{{ 'Restore'|t }}</button></form>{% endif %}
+</div>
+{% endif %}
 {% if can('products.manage') %}{% include 'admin/ai/_assist.twig' with {gen_id: 'ai-product', templates: {product: 'Product description'}, targets: {description: 'description', features: 'features'}, sources: ['description', 'features'], collect: {name: 'Name', price: 'Price (net)', setup_fee: 'Setup fee (net)', currency: 'Currency', billing_cycle: 'Billing cycle', tax_rate: 'Tax rate (%)'}, product_id: product ? product.id : null} only %}{% endif %}
 <form method="post" action="{{ product ? '/admin/products/' ~ product.id : '/admin/products' }}" novalidate>
     {{ csrf_field() }}
@@ -39,7 +46,7 @@
                 {% if reference_price is not null %}<p class="small muted">{{ 'The website shows the lowest price of the 30 days before the promotion as previous price (§ 11 PAngV): :price net.'|t({price: reference_price|money(p.currency)}) }}</p>{% endif %}
             </div>
             <div class="card-body">
-                {{ f.checkbox('is_active', 'Active (can be ordered and renewed)', product ? p.is_active : true) }}
+                {{ f.checkbox('is_active', 'Active (can be ordered and renewed)', product ? p.is_active : true, p.archived_at|default(null) ? {help: 'Archived products stay inactive until they are restored.'} : {}) }}
                 {{ f.checkbox('is_visible', 'Visible in the store', product ? p.is_visible : true) }}
             </div>
         </div>
@@ -100,4 +107,13 @@
         {% if can('products.manage') %}<div class="card-footer"><button class="btn btn-primary" type="submit">{{ 'Save product'|t }}</button></div>{% endif %}
     </div>
 </form>
+{% if product and not product.archived_at and can('products.manage') %}
+<section class="card catalog-danger" aria-labelledby="danger-title">
+    <div class="card-header"><h2 id="danger-title">{{ 'Delete product'|t }}</h2></div>
+    <div class="card-body">
+        <p>{{ 'A product that was never ordered is deleted permanently. A product in use (services, orders, package changes) is archived instead: it can no longer be ordered, but contracts, invoices and renewals keep working.'|t }}</p>
+        <a class="btn btn-outline text-danger" href="/admin/products/{{ product.id }}/delete">{{ 'Delete or archive…'|t }}</a>
+    </div>
+</section>
+{% endif %}
 {% endblock %}

@@ -86,7 +86,7 @@ final class OpenApi
 
             ['GET', '/admin/customers', ApiScope::ADMIN_CUSTOMERS_READ, 'Admin: customers', 'CustomerList', [], [...$list, 'search', 'status', 'customer_group_id']],
             ['GET', '/admin/customers/{id}', ApiScope::ADMIN_CUSTOMERS_READ, 'Admin: one customer', 'Customer'],
-            ['GET', '/admin/products', ApiScope::ADMIN_PRODUCTS_READ, 'Admin: all products', 'AdminProductList', [], [...$list, 'category', 'active']],
+            ['GET', '/admin/products', ApiScope::ADMIN_PRODUCTS_READ, 'Admin: all products', 'AdminProductList', [], [...$list, 'category', 'active', 'archived']],
             ['GET', '/admin/orders', ApiScope::ADMIN_ORDERS_READ, 'Admin: orders', 'OrderList', [], [...$list, 'status', 'search', 'user_id']],
             ['GET', '/admin/orders/{id}', ApiScope::ADMIN_ORDERS_READ, 'Admin: one order', 'Order'],
             ['GET', '/admin/invoices', ApiScope::ADMIN_INVOICES_READ, 'Admin: invoices', 'InvoiceList', [], [...$list, 'status', 'type', 'search', 'user_id']],

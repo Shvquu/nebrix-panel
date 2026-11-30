@@ -151,6 +151,11 @@ class ServiceChangeService
             if (!$this->products->reserveStock((int) $product['id'])) {
                 throw new ServiceChangeException('This package is sold out.');
             }
+            // Deleted or archived in the meantime (Admin → Products → Delete)? Read with a lock,
+            // so a deletion either sees this change or this change sees the deletion.
+            if (!$this->products->lockInCatalog((int) $product['id'])) {
+                throw new ServiceChangeException('This package is not available for your service.');
+            }
 
             return $this->createChange($service, $owner, $product, $offer, null, $actorId, $free);
         });
@@ -172,7 +177,7 @@ class ServiceChangeService
     {
         $product = $service->productId !== null ? $this->products->find($service->productId) : null;
         // The product must still be on sale (also its game) and offer the service's billing cycle: the new price is one of that cycle.
-        if ($product === null || !ProductConfigurator::enabled($product) || !$product['is_active'] || !$this->products->gameActive($product) || !ProductPricing::offersCycle($product, $service->billingCycle)) {
+        if ($product === null || !ProductConfigurator::enabled($product) || !$product['is_active'] || ProductRepository::isArchived($product) || !$this->products->gameActive($product) || !ProductPricing::offersCycle($product, $service->billingCycle)) {
             throw new ServiceChangeException('The resources of this service cannot be changed here.');
         }
         $choice = ProductConfigurator::resolve($product, $input);
@@ -222,7 +227,7 @@ class ServiceChangeService
     public function configurationRanges(Service $service): ?array
     {
         $product = $service->productId !== null ? $this->products->find($service->productId) : null;
-        $ranges = $product !== null && (bool) $product['is_active'] && $this->products->gameActive($product) ? ProductConfigurator::ranges($product) : null;
+        $ranges = $product !== null && (bool) $product['is_active'] && !ProductRepository::isArchived($product) && $this->products->gameActive($product) ? ProductConfigurator::ranges($product) : null;
 
         return $ranges !== null ? ['ranges' => $ranges, 'current' => ProductConfigurator::choiceOf($service->category, $service->config)] : null;
     }
@@ -676,9 +681,9 @@ class ServiceChangeService
             return [];
         }
         // The target must offer the service's billing cycle (its own or an additional one; filtered below)
-        // and be on sale: active, and of no game or an active one (also for staff).
+        // and be on sale: active, not archived, and of no game or an active one (also for staff).
         $sql = 'SELECT p.`id` FROM `nx_products` p WHERE p.`id` <> ? AND p.`category` = ? AND p.`currency` = ? AND p.`is_active` = 1
-                  AND ' . ProductRepository::GAME_ACTIVE . '
+                  AND ' . ProductRepository::NOT_ARCHIVED . ' AND ' . ProductRepository::GAME_ACTIVE . '
                   AND ' . ($current['integration_id'] !== null ? 'p.`integration_id` = ?' : 'p.`integration_id` IS NULL');
         $params = [(int) $current['id'], (string) $current['category'], (string) $current['currency']];
         if ($current['integration_id'] !== null) {

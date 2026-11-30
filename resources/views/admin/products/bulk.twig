@@ -1,0 +1,88 @@
+{% extends 'layouts/admin.twig' %}
+{% import 'macros/icons.twig' as i %}
+{% block title %}{{ (result ? 'Deleted and archived products' : 'Delete selected products')|t }}{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ asset('css/catalog.css') }}">
+<div class="page-header">
+    <div>
+        <h1>{{ (result ? 'Deleted and archived products' : 'Delete selected products')|t }}</h1>
+        <p class="muted"><a href="/admin/products">&larr; {{ 'All products'|t }}</a></p>
+    </div>
+</div>
+
+{% if not result %}
+<section class="catalog-verdict {{ counts.archive > 0 ? 'is-archive' : 'is-delete' }}" aria-labelledby="verdict-title">
+    <span class="catalog-verdict-icon">{{ i.icon(counts.archive > 0 ? 'alert' : 'check') }}</span>
+    <div>
+        <h2 id="verdict-title">{{ ':n product selected|:n products selected'|plural(plan|length) }}</h2>
+        <ul class="catalog-summary">
+            <li><strong>{{ counts.delete }}</strong>{{ 'delete permanently (never used)'|t }}</li>
+            <li><strong>{{ counts.archive }}</strong>{{ 'archive (in use)'|t }}</li>
+            {% if counts.unchanged > 0 %}<li><strong>{{ counts.unchanged }}</strong>{{ 'unchanged (archived already)'|t }}</li>{% endif %}
+        </ul>
+        <ul class="catalog-facts">
+            <li>{{ 'Products without services, orders and package changes are deleted with their cart items, template links and price history; they are removed from coupons, sales, add-ons and bundles (those left without products are deactivated).'|t }}</li>
+            <li>{{ 'Products in use are archived: they can no longer be ordered, while their services keep running and renewing.'|t }}</li>
+            <li>{{ 'Each product is checked again when you confirm; one that is ordered in the meantime is archived instead of deleted.'|t }}</li>
+        </ul>
+    </div>
+</section>
+{% endif %}
+
+<div class="card">
+    <div class="table-wrap"><table class="table">
+        <caption class="sr-only">{{ (result ? 'Result per product' : 'Outcome per product')|t }}</caption>
+        <thead><tr><th scope="col">{{ 'Product'|t }}</th><th scope="col">{{ 'Category'|t }}</th>{% if not result %}<th scope="col">{{ 'In use by'|t }}</th>{% endif %}<th scope="col">{{ (result ? 'Result' : 'Outcome')|t }}</th></tr></thead>
+        <tbody>
+        {% if result %}
+            {% for row in result.rows %}
+            <tr>
+                <td>{% if row.result == 'deleted' %}<strong>{{ row.name }}</strong>{% else %}<a href="/admin/products/{{ row.id }}/edit"><strong>{{ row.name }}</strong></a>{% endif %}</td>
+                <td>{{ categories[row.category]|default(row.category)|t }}</td>
+                <td class="catalog-outcome">
+                    {% if row.result == 'deleted' %}<span class="badge badge-sentence badge-danger">{{ 'deleted'|t }}</span>
+                    {% elseif row.result == 'archived' %}<span class="badge badge-sentence badge-warning">{{ 'archived'|t }}</span>{% if row.changed %} <span class="small muted">{{ 'used in the meantime'|t }}</span>{% endif %}
+                    {% else %}<span class="badge badge-sentence badge-neutral">{{ 'unchanged'|t }}</span>{% endif %}
+                </td>
+            </tr>
+            {% else %}<tr><td colspan="3" class="empty">{{ 'The selected products no longer exist.'|t }}</td></tr>{% endfor %}
+        {% else %}
+            {% for row in plan %}
+            {% set c = row.contracts %}
+            <tr>
+                <td><a href="/admin/products/{{ row.product.id }}/delete"><strong>{{ row.product.name }}</strong></a><div class="small muted mono">{{ row.product.slug }}</div></td>
+                <td>{{ categories[row.product.category]|default(row.product.category)|t }}{% if row.product.game_name %}<div class="small muted">{{ row.product.game_name }}</div>{% endif %}</td>
+                <td class="small">
+                    {% if not c.used %}<span class="muted">{{ 'never used'|t }}</span>{% else %}
+                        {% set parts = [] %}
+                        {% if c.services > 0 %}{% set parts = parts|merge([':n service|:n services'|plural(c.services)]) %}{% endif %}
+                        {% if c.orders > 0 %}{% set parts = parts|merge([':n order|:n orders'|plural(c.orders)]) %}{% endif %}
+                        {% if c.changes > 0 %}{% set parts = parts|merge([':n package change|:n package changes'|plural(c.changes)]) %}{% endif %}
+                        {{ parts|join(', ') }}
+                    {% endif %}
+                </td>
+                <td class="catalog-outcome">
+                    {% if row.action == 'delete' %}<span class="badge badge-sentence badge-danger">{{ 'will be deleted'|t }}</span>
+                    {% elseif row.action == 'archive' %}<span class="badge badge-sentence badge-warning">{{ 'will be archived'|t }}</span>
+                    {% else %}<span class="badge badge-sentence badge-neutral">{{ 'archived already'|t }}</span>{% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        {% endif %}
+        </tbody>
+    </table></div>
+</div>
+
+{% if result %}
+<p class="form-actions"><a class="btn btn-primary" href="/admin/products">{{ 'Back to the products'|t }}</a>{% if result.counts.archived > 0 %} <a class="btn btn-outline" href="/admin/products?archived=1">{{ 'Open the archive'|t }}</a>{% endif %}</p>
+{% else %}
+<form method="post" action="/admin/products/bulk/delete" class="card catalog-confirm">
+    {{ csrf_field() }}
+    {% for row in plan %}<input type="hidden" name="ids[]" value="{{ row.product.id }}"><input type="hidden" name="expected[{{ row.product.id }}]" value="{{ row.action }}">{% endfor %}
+    <div class="card-body form-actions">
+        <button class="btn {{ counts.delete > 0 ? 'btn-danger' : 'btn-primary' }}" type="submit"{% if counts.delete + counts.archive == 0 %} disabled{% endif %}>{{ 'Delete :deleted and archive :archived products'|t({deleted: counts.delete, archived: counts.archive}) }}</button>
+        <a class="btn btn-outline" href="/admin/products">{{ 'Cancel'|t }}</a>
+    </div>
+</form>
+{% endif %}
+{% endblock %}

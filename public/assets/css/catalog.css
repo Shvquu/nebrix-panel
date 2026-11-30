@@ -1,0 +1,54 @@
+/* Catalog: deleting and archiving products and games (Admin → Products, Admin → Games). */
+
+.tab-count {
+  display: inline-block; min-width: 1.6em; margin-left: .35rem; padding: 0 .45em; border-radius: 999px;
+  background: var(--neutral-bg); color: var(--text-muted); font-size: .75rem; line-height: 1.6; text-align: center; font-variant-numeric: tabular-nums;
+}
+.tabs a.is-active .tab-count { background: var(--brand-primary); color: #fff; }
+
+/* Verdict of the confirmation pages: delete (never used) or archive (in use). */
+.catalog-verdict {
+  display: flex; gap: 1rem; align-items: flex-start; margin-bottom: 1.25rem; padding: 1rem 1.25rem;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
+}
+.catalog-verdict.is-delete { background: var(--success-bg); border-color: transparent; }
+.catalog-verdict.is-archive { background: var(--warning-bg); border-color: transparent; }
+.catalog-verdict.is-blocked { background: var(--danger-bg); border-color: transparent; }
+.catalog-verdict h2 { margin: 0 0 .35rem; font-size: 1.05rem; color: var(--text); }
+.catalog-verdict p { margin: 0 0 .4rem; }
+.catalog-verdict-icon {
+  flex: none; display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 50%; background: var(--surface);
+}
+.is-delete .catalog-verdict-icon { color: var(--success); }
+.is-archive .catalog-verdict-icon { color: var(--warning); }
+.is-blocked .catalog-verdict-icon { color: var(--danger); }
+.catalog-facts { margin: .5rem 0 0; padding-left: 1.2rem; }
+.catalog-facts li { margin: .2rem 0; }
+
+.catalog-usage .details dd .badge { margin: 0 .25rem .25rem 0; }
+.catalog-subhead { margin: 1.25rem 0 .5rem; font-size: .78rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+.catalog-list { margin: 0; padding: 0; list-style: none; }
+.catalog-list li { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; padding: .4rem 0; border-bottom: 1px solid var(--border); }
+.catalog-list li:last-child { border-bottom: 0; }
+
+.catalog-confirm .card-body p { margin: 0; }
+.catalog-danger { margin-top: 1.5rem; border-color: var(--danger); }
+.catalog-danger .card-header h2 { color: var(--danger); }
+.catalog-archived-note { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: center; justify-content: space-between; }
+
+/* Bulk selection in the product list. */
+.catalog-check { width: 2.25rem; }
+.catalog-check input { width: 1.05rem; height: 1.05rem; margin: 0; accent-color: var(--brand-primary); }
+.catalog-bulkbar {
+  display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between;
+  padding: .75rem 1.25rem; border-top: 1px solid var(--border); background: var(--surface-2); border-radius: 0 0 var(--radius) var(--radius);
+}
+.catalog-bulkbar .small { color: var(--text-muted); }
+.catalog-outcome { white-space: nowrap; }
+.catalog-summary { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin: 0; padding: 0; list-style: none; }
+.catalog-summary strong { font-size: 1.35rem; margin-right: .3rem; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 720px) {
+  .catalog-verdict { flex-direction: column; gap: .5rem; }
+  .catalog-bulkbar { padding: .75rem 1rem; }
+}

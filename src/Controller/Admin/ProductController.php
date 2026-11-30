@@ -38,16 +38,29 @@ final class ProductController extends Controller
     public function index(Request $request): Response
     {
         $category = $request->string('category');
+        $games = $this->games->options();
+        $game = ctype_digit($request->string('game')) ? (int) $request->string('game') : 0;
         $filters = [
             'category' => ProductCategory::exists($category) ? $category : '',
             'search' => mb_substr($request->string('search'), 0, 100),
             'active' => in_array($request->string('active'), ['0', '1'], true) ? $request->string('active') : '',
+            // Tabs: the catalog (default) or the archive (products in use that were "deleted").
+            'archived' => $request->string('archived') === '1' ? '1' : '0',
+            // Game servers of one game (e.g. to remove every package of a game that is not offered).
+            'game' => isset($games[$game]) ? (string) $game : '',
         ];
 
         return $this->render($request, 'admin/products/index.twig', [
             'products' => $this->products->all($filters),
             'filters' => $filters,
             'categories' => ProductCategory::labels(),
+            'games' => array_map(static fn (array $option): string => $option['name'], $games),
+            // Options of the game filter ("+" keeps the numeric IDs as keys; Twig's merge would renumber them).
+            'game_options' => $games !== [] ? ['' => 'All'] + array_map(static fn (array $option): string => $option['name'], $games) : [],
+            'counts' => $this->products->archiveCounts(),
+            // Bulk deletion: "select all" without JavaScript (?select=all ticks every row shown).
+            'select_all' => $request->string('select') === 'all',
+            'bulk_limit' => \Nebrix\Catalog\ProductRemoval::MAX_BULK,
         ]);
     }
 
@@ -95,6 +108,10 @@ final class ProductController extends Controller
         $this->authorize($request, Permission::PRODUCTS_MANAGE);
         $product = $this->find($id);
         $data = $this->validated($request, (string) $product['category'], $id);
+        if (ProductRepository::isArchived($product)) {
+            // An archived product stays inactive until it is restored (Admin → Products → Restore).
+            $data['is_active'] = false;
+        }
         $this->products->update($id, $data);
         // Price changes do not alter existing services; they keep the price agreed at order time.
         $this->audit($request, 'product.updated', 'product', $id, ['price' => $data['price'], 'active' => $data['is_active']]);

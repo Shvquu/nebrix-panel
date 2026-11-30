@@ -56,7 +56,7 @@ final class AiTextController extends Controller
 
         $products = [];
         if ($this->can($request, Permission::PRODUCTS_VIEW)) {
-            foreach ($this->products->all() as $product) {
+            foreach ($this->products->all(['archived' => '0']) as $product) {
                 $products[(string) $product['id']] = (string) $product['name'];
             }
         }

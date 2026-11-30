@@ -84,12 +84,14 @@ final class ServerTemplateController extends Controller
     private function form(Request $request, ?array $template): Response
     {
         // Every VPS/LXC product of a Proxmox integration; the save checks that they match the template.
+        // Archived products only when they offer the template already: their services still reinstall with it.
         $products = [];
+        $selected = $template !== null ? $this->templates->productIds((int) $template['id']) : [];
         foreach ($this->db->fetchAll(
-            "SELECT p.`id`, p.`name`, p.`category`, i.`name` AS integration_name FROM `nx_products` p JOIN `nx_integrations` i ON i.`id` = p.`integration_id`
-             WHERE p.`category` IN ('vps', 'lxc') AND i.`type` = 'proxmox' ORDER BY i.`name`, p.`category`, p.`name`",
+            "SELECT p.`id`, p.`name`, p.`category`, p.`archived_at`, i.`name` AS integration_name FROM `nx_products` p JOIN `nx_integrations` i ON i.`id` = p.`integration_id`
+             WHERE p.`category` IN ('vps', 'lxc') AND i.`type` = 'proxmox' AND " . \Nebrix\Repository\ProductRepository::pickerCondition($selected, 'p') . ' ORDER BY i.`name`, p.`category`, p.`name`',
         ) as $row) {
-            $products[(int) $row['id']] = sprintf('%s (%s, %s)', $row['name'], $row['integration_name'], $row['category'] === 'lxc' ? 'LXC' : 'KVM');
+            $products[(int) $row['id']] = sprintf('%s (%s, %s)', $row['name'], $row['integration_name'], $row['category'] === 'lxc' ? 'LXC' : 'KVM') . ($row['archived_at'] !== null ? ' (' . $this->container->get(\Nebrix\View\Translator::class)->translate('archived') . ')' : '');
         }
 
         return $this->render($request, 'admin/server_templates/form.twig', [
@@ -97,7 +99,7 @@ final class ServerTemplateController extends Controller
             'integrations' => $this->templates->integrations(),
             'icons' => array_combine(ServerTemplateRepository::ICONS, ServerTemplateRepository::ICONS),
             'products' => $products,
-            'selected_products' => $template !== null ? $this->templates->productIds((int) $template['id']) : [],
+            'selected_products' => $selected,
         ]);
     }
 }

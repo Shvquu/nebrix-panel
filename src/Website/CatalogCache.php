@@ -48,7 +48,7 @@ class CatalogCache
     /** nx_products columns the catalog reads (all of them are part of the fingerprint). */
     private const PRODUCT_COLUMNS = ['id', 'category', 'name', 'slug', 'description', 'features', 'price', 'setup_fee', 'currency', 'billing_cycle', 'billing_cycles',
         'tax_rate_bp', 'stock', 'is_visible', 'is_active', 'provisioning_config', 'customer_group_id', 'website_line', 'game_id', 'integration_id', 'promo_bp', 'promo_starts_at',
-        'promo_ends_at', 'sort_order', 'updated_at'];
+        'promo_ends_at', 'sort_order', 'archived_at', 'updated_at'];
 
     private const GAME_COLUMNS = ['id', 'slug', 'name', 'short_description', 'description', 'image', 'sort_order', 'is_active', 'min_memory_mb', 'min_disk_mb',
         'min_cpu_percent', 'updated_at'];

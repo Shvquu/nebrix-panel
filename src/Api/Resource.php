@@ -150,6 +150,8 @@ final class Resource
             'stock' => $product['stock'] === null ? null : (int) $product['stock'],
             'is_active' => (bool) $product['is_active'],
             'is_visible' => (bool) $product['is_visible'],
+            // Archived (in use, deleted in the administration): kept for its services and orders, not orderable.
+            'archived_at' => isset($product['archived_at']) ? (string) $product['archived_at'] : null,
             'auto_provision' => (bool) $product['auto_provision'],
             'integration_id' => $product['integration_id'] === null ? null : (int) $product['integration_id'],
             'customer_group_id' => $product['customer_group_id'] === null ? null : (int) $product['customer_group_id'],

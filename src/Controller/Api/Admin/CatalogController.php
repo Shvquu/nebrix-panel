@@ -55,7 +55,9 @@ final class CatalogController extends ApiController
 
     public function products(Request $request): Response
     {
-        $products = $this->products->all(['category' => $this->stringQuery($request, 'category', 30), 'active' => $this->stringQuery($request, 'active', 1)]);
+        // Archived products are listed too (archived_at set) unless ?archived=0; ?archived=1 lists only them.
+        $archived = $this->stringQuery($request, 'archived', 1);
+        $products = $this->products->all(['category' => $this->stringQuery($request, 'category', 30), 'active' => $this->stringQuery($request, 'active', 1), 'archived' => in_array($archived, ['0', '1'], true) ? $archived : '']);
 
         return $this->pageOf($request, $products, Resource::adminProduct(...));
     }

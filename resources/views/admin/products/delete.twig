@@ -1,0 +1,141 @@
+{% extends 'layouts/admin.twig' %}
+{% import 'macros/icons.twig' as i %}
+{% set deleting = usage.action == 'delete' %}
+{% block title %}{{ (deleting ? 'Delete product' : 'Archive product')|t }}{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ asset('css/catalog.css') }}">
+<div class="page-header">
+    <div>
+        <h1>{{ (deleting ? 'Delete product' : 'Archive product')|t }}: {{ product.name }}</h1>
+        <p class="muted">{{ categories[product.category]|default(product.category)|t }} · <span class="mono">{{ product.slug }}</span> · <a href="/admin/products/{{ product.id }}/edit">&larr; {{ 'Back to the product'|t }}</a></p>
+    </div>
+</div>
+
+{% if archived %}
+<div class="alert alert-info">{{ 'This product is archived already (since :date). It stays because it is in use.'|t({date: product.archived_at|d}) }}</div>
+{% endif %}
+
+<section class="catalog-verdict {{ deleting ? 'is-delete' : 'is-archive' }}" aria-labelledby="verdict-title">
+    <span class="catalog-verdict-icon">{{ i.icon(deleting ? 'check' : 'alert') }}</span>
+    <div>
+        {% if deleting %}
+        <h2 id="verdict-title">{{ 'This product was never used. It can be deleted permanently.'|t }}</h2>
+        <p>{{ 'No service, order or package change refers to it. The deletion removes the product and its catalog references listed below; it cannot be undone.'|t }}</p>
+        {% else %}
+        <h2 id="verdict-title">{{ 'This product is in use and can only be archived.'|t }}</h2>
+        <p>{{ 'Services, orders or package changes refer to it:'|t }}
+            {% set parts = [] %}
+            {% if usage.services.total > 0 %}{% set parts = parts|merge([':n service|:n services'|plural(usage.services.total)]) %}{% endif %}
+            {% if usage.orders.total > 0 %}{% set parts = parts|merge([':n order|:n orders'|plural(usage.orders.total)]) %}{% endif %}
+            {% if usage.changes.total > 0 %}{% set parts = parts|merge([':n package change|:n package changes'|plural(usage.changes.total)]) %}{% endif %}
+            <strong>{{ parts|join(', ') }}</strong>.
+            {{ 'Their contracts, invoices and history need the product, so it is never deleted.'|t }}</p>
+        <ul class="catalog-facts">
+            <li>{{ 'Archived products cannot be ordered anywhere (website, store, cart, API, bundles, package changes) and are hidden from the product lists and pickers.'|t }}</li>
+            <li>{{ 'Existing services keep running and renewing at their price, can still change to other packages, and orders and invoices keep showing the product.'|t }}</li>
+            <li>{{ 'You can restore the product at any time (it comes back inactive).'|t }}</li>
+        </ul>
+        {% endif %}
+    </div>
+</section>
+
+<div class="grid grid-2 catalog-usage">
+    <div class="card">
+        <div class="card-header"><h2>{{ 'Contracts'|t }}</h2></div>
+        <div class="card-body">
+            <dl class="details">
+                <dt>{{ 'Services'|t }}</dt>
+                <dd>
+                    {% if usage.services.total == 0 %}<span class="muted">{{ 'none'|t }}</span>{% else %}
+                        <strong>{{ usage.services.total }}</strong>
+                        {% for status, n in usage.services.by_status %}<span class="badge {{ status|status_class }}">{{ status|t }}: {{ n }}</span> {% endfor %}
+                        {% if usage.services.running > 0 %}<div class="small">{{ ':n of them still running or billed|:n of them still running or billed'|plural(usage.services.running) }}</div>{% endif %}
+                    {% endif %}
+                </dd>
+                <dt>{{ 'Orders'|t }}</dt>
+                <dd>
+                    {% if usage.orders.total == 0 %}<span class="muted">{{ 'none'|t }}</span>{% else %}
+                        <strong>{{ usage.orders.total }}</strong>
+                        {% for status, n in usage.orders.by_status %}<span class="badge {{ status|status_class }}">{{ status|t }}: {{ n }}</span> {% endfor %}
+                    {% endif %}
+                </dd>
+                <dt>{{ 'Package changes'|t }}</dt>
+                <dd>
+                    {% if usage.changes.total == 0 %}<span class="muted">{{ 'none'|t }}</span>{% else %}
+                        <strong>{{ usage.changes.total }}</strong>
+                        {% for status, n in usage.changes.by_status %}<span class="badge badge-neutral">{{ status|humanize|t }}: {{ n }}</span> {% endfor %}
+                        {% if usage.changes.open > 0 %}<div class="small">{{ 'Open changes are still applied to their services.'|t }}</div>{% endif %}
+                    {% endif %}
+                </dd>
+            </dl>
+            {% if usage.services.list is not empty %}
+            <h3 class="catalog-subhead">{{ 'Latest services'|t }}</h3>
+            <ul class="catalog-list">
+                {% for s in usage.services.list %}<li>{% if can('services.view') %}<a href="/admin/services/{{ s.id }}">#{{ s.id }} {{ s.name }}</a>{% else %}#{{ s.id }} {{ s.name }}{% endif %} <span class="small muted">{{ s.email }}</span> <span class="badge {{ s.status|status_class }}">{{ s.status|t }}</span></li>{% endfor %}
+            </ul>
+            {% endif %}
+            {% if usage.orders.list is not empty %}
+            <h3 class="catalog-subhead">{{ 'Latest orders'|t }}</h3>
+            <ul class="catalog-list">
+                {% for o in usage.orders.list %}<li>{% if can('orders.view') %}<a href="/admin/orders/{{ o.id }}">{{ o.number }}</a>{% else %}{{ o.number }}{% endif %} <span class="small muted">{{ o.created_at|d }}</span> <span class="badge {{ o.status|status_class }}">{{ o.status|t }}</span></li>{% endfor %}
+            </ul>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header"><h2>{{ 'Catalog references'|t }}</h2></div>
+        <div class="card-body">
+            <dl class="details">
+                <dt>{{ 'Coupons'|t }}</dt>
+                <dd>{% for c in usage.coupons %}<div><a href="/admin/coupons/{{ c.id }}" class="mono">{{ c.code }}</a>{% if not c.is_active %} <span class="badge badge-neutral">{{ 'inactive'|t }}</span>{% endif %}{% if deleting %} <span class="small muted">{{ c.only ? 'only this product: will be deactivated'|t : 'the product is removed from the coupon'|t }}</span>{% endif %}</div>{% else %}<span class="muted">{{ 'none'|t }}</span>{% endfor %}</dd>
+                <dt>{{ 'Sales campaigns'|t }}</dt>
+                <dd>{% for s in usage.sales %}<div><a href="/admin/sales/{{ s.id }}">{{ s.name }}</a>{% if not s.is_active %} <span class="badge badge-neutral">{{ 'inactive'|t }}</span>{% endif %}{% if deleting %} <span class="small muted">{{ s.only ? 'only this product: will be deactivated'|t : 'the product is removed from the sale'|t }}</span>{% endif %}</div>{% else %}<span class="muted">{{ 'none'|t }}</span>{% endfor %}</dd>
+                <dt>{{ 'Add-ons'|t }}</dt>
+                <dd>{% for a in usage.addons %}<div><a href="/admin/addons/{{ a.id }}">{{ a.name }}</a>{% if not a.is_active %} <span class="badge badge-neutral">{{ 'inactive'|t }}</span>{% endif %}{% if deleting %} <span class="small muted">{{ a.only ? 'only this product: will be deactivated'|t : 'the product is removed from the add-on'|t }}</span>{% endif %}</div>{% else %}<span class="muted">{{ 'none'|t }}</span>{% endfor %}</dd>
+                <dt>{{ 'Bundles'|t }}</dt>
+                <dd>{% for b in usage.bundles %}<div><a href="/admin/bundles/{{ b.id }}">{{ b.name }}</a>{% if not b.is_active %} <span class="badge badge-neutral">{{ 'inactive'|t }}</span>{% endif %}{% if deleting %} <span class="small muted">{{ b.invalid ? 'fewer than two components left: will be deactivated'|t : 'the product is removed from the bundle'|t }}</span>{% else %} <span class="small muted">{{ 'cannot be completed with an archived product'|t }}</span>{% endif %}</div>{% else %}<span class="muted">{{ 'none'|t }}</span>{% endfor %}</dd>
+                <dt>{{ 'Server templates'|t }}</dt>
+                <dd>{% for t in usage.templates %}<div><a href="/admin/server-templates/{{ t.id }}">{{ t.name }}</a></div>{% else %}<span class="muted">{{ 'none'|t }}</span>{% endfor %}</dd>
+                <dt>{{ 'Open carts'|t }}</dt>
+                <dd>{% if usage.carts.items > 0 %}{{ ':n cart|:n carts'|plural(usage.carts.carts) }} <span class="small muted">{{ deleting ? 'the items are removed'|t : 'customers see the item as no longer available'|t }}</span>{% else %}<span class="muted">{{ 'none'|t }}</span>{% endif %}</dd>
+                <dt>{{ 'Price history'|t }}</dt>
+                <dd>{{ ':n entry|:n entries'|plural(usage.price_history) }}{% if deleting and usage.price_history > 0 %} <span class="small muted">{{ 'deleted with the product'|t }}</span>{% endif %}</dd>
+            </dl>
+            <h3 class="catalog-subhead">{{ 'Context'|t }}</h3>
+            <dl class="details">
+                <dt>{{ 'Game'|t }}</dt>
+                <dd>{% if usage.game %}<a href="/admin/games/{{ usage.game.id }}">{{ usage.game.name }}</a>{% else %}<span class="muted">–</span>{% endif %}</dd>
+                <dt>{{ 'Upgrade group'|t }}</dt>
+                <dd>{% if usage.upgrade_group %}<span class="mono">{{ usage.upgrade_group.name }}</span> <span class="small muted">{{ ':n other product|:n other products'|plural(usage.upgrade_group.others) }}</span>{% else %}<span class="muted">–</span>{% endif %}</dd>
+                <dt>{{ 'Product line on the website'|t }}</dt>
+                <dd>{% if usage.website_line %}{{ usage.website_line.name }} <span class="small muted">{{ ':n other product on sale|:n other products on sale'|plural(usage.website_line.others) }}</span>{% else %}<span class="muted">–</span>{% endif %}</dd>
+                <dt>{{ 'Landing pages'|t }}</dt>
+                <dd>{% for l in usage.landing_pages %}<div><a href="/admin/landing-pages/{{ l.id }}">/{{ l.slug }}</a> <span class="badge {{ l.status == 'published' ? 'badge-success' : 'badge-neutral' }}">{{ l.status|t }}</span>{% if l.others == 0 %} <span class="badge badge-warning badge-sentence">{{ 'no other package left on it'|t }}</span>{% endif %}</div>{% else %}<span class="muted">{{ 'none'|t }}</span>{% endfor %}</dd>
+            </dl>
+        </div>
+    </div>
+</div>
+
+{% if not archived %}
+<form method="post" action="/admin/products/{{ product.id }}/delete" class="card catalog-confirm">
+    {{ csrf_field() }}
+    <input type="hidden" name="expected" value="{{ usage.action }}">
+    <div class="card-body">
+        <p>{{ (deleting ? 'Everything is checked again when you confirm. If the product is ordered in the meantime, it is archived instead.' : 'The product is archived now; nothing is deleted.')|t }}</p>
+    </div>
+    <div class="card-footer form-actions">
+        <button class="btn {{ deleting ? 'btn-danger' : 'btn-primary' }}" type="submit">{{ (deleting ? 'Delete permanently' : 'Archive product')|t }}</button>
+        <a class="btn btn-outline" href="/admin/products/{{ product.id }}/edit">{{ 'Cancel'|t }}</a>
+    </div>
+</form>
+{% else %}
+<form method="post" action="/admin/products/{{ product.id }}/restore" class="card catalog-confirm">
+    {{ csrf_field() }}
+    <div class="card-footer form-actions">
+        <button class="btn btn-primary" type="submit">{{ 'Restore'|t }}</button>
+        <a class="btn btn-outline" href="/admin/products?archived=1">{{ 'Back to the archive'|t }}</a>
+    </div>
+</form>
+{% endif %}
+{% endblock %}

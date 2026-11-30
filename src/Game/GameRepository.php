@@ -40,7 +40,7 @@ class GameRepository
     {
         return $this->db->fetchAll(
             "SELECT g.*,
-                (SELECT COUNT(*) FROM `nx_products` p WHERE p.`game_id` = g.`id`) AS product_count,
+                (SELECT COUNT(*) FROM `nx_products` p WHERE p.`game_id` = g.`id` AND p.`archived_at` IS NULL) AS product_count,
                 (SELECT COUNT(*) FROM `nx_services` s WHERE s.`game_id` = g.`id` AND s.`status` IN ('pending', 'provisioning', 'active', 'suspended', 'failed')) AS service_count
              FROM `nx_games` g ORDER BY g.`sort_order`, g.`name` LIMIT 500",
         );

@@ -49,7 +49,7 @@ final class SeoController extends Controller
         }
         $catalog = $this->catalog->forRequest();
         $productsChanged = [];
-        foreach ($this->db->fetchAll('SELECT `category`, MAX(`updated_at`) AS `changed` FROM `nx_products` WHERE `is_active` = 1 AND `is_visible` = 1 AND `customer_group_id` IS NULL GROUP BY `category`') as $row) {
+        foreach ($this->db->fetchAll('SELECT `category`, MAX(`updated_at`) AS `changed` FROM `nx_products` WHERE `is_active` = 1 AND `is_visible` = 1 AND `archived_at` IS NULL AND `customer_group_id` IS NULL GROUP BY `category`') as $row) {
             $productsChanged[(string) $row['category']] = (string) $row['changed'];
         }
         $newest = $productsChanged !== [] ? max($productsChanged) : null;
