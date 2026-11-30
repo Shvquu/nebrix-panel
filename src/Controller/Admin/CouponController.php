@@ -72,9 +72,11 @@ final class CouponController extends Controller
     private function form(Request $request, ?array $coupon): Response
     {
         $products = [];
-        $selected = $coupon !== null ? array_values(array_filter(explode(',', (string) $coupon['product_ids']))) : [];
-        // Archived products only when the coupon has them already (Admin → Products → Delete).
-        foreach ($this->db->fetchAll('SELECT `id`, `name`, `currency`, `archived_at` FROM `nx_products` WHERE ' . \Nebrix\Repository\ProductRepository::pickerCondition($selected) . ' ORDER BY `is_active` DESC, `name` LIMIT 500') as $product) {
+        // null = all products; a list (empty when its products were deleted) = only these.
+        $restriction = $coupon !== null ? CouponService::restriction($coupon['product_ids']) : null;
+        $selected = array_map('strval', $restriction ?? []);
+        // Every selected product (also archived ones, never cut off by the limit) plus the catalog.
+        foreach ($this->container->get(\Nebrix\Repository\ProductRepository::class)->pickerRows($selected) as $product) {
             $products[(string) $product['id']] = $product['name'] . ' (' . $product['currency'] . ')' . ($product['archived_at'] !== null ? ' (' . $this->container->get(\Nebrix\View\Translator::class)->translate('archived') . ')' : '');
         }
         $currency = $this->settings->string('general.default_currency') ?: 'EUR';
@@ -83,6 +85,9 @@ final class CouponController extends Controller
             'coupon' => $coupon,
             'products' => $products,
             'selected_products' => $selected,
+            'product_scope' => $restriction === null ? 'all' : 'selected',
+            // Restricted, but every product of it was deleted: valid for no product.
+            'products_deleted' => $restriction === [],
             'amount' => $coupon === null ? '' : ($coupon['type'] === CouponService::PERCENT
                 ? rtrim(rtrim(number_format((int) $coupon['value'] / 100, 2, '.', ''), '0'), '.')
                 : Money::toDecimal((int) $coupon['value'], (string) ($coupon['currency'] ?? $currency))),
@@ -104,6 +109,7 @@ final class CouponController extends Controller
             'currency' => 'nullable|currency',
             'duration' => 'required|in:once,forever',
             'product_ids' => 'nullable|array',
+            'product_scope' => 'nullable|in:all,selected',
             'valid_from' => 'nullable|date',
             'valid_until' => 'nullable|date',
             'max_uses' => 'nullable|int|min:1|max:1000000',
@@ -143,6 +149,14 @@ final class CouponController extends Controller
             $errors['valid_until'] = 'The end date must be after the start date.';
         }
         $productIds = array_values(array_filter(array_map('intval', is_array($data['product_ids']) ? $data['product_ids'] : []), static fn (int $id): bool => $id > 0));
+        // "All products" only when chosen explicitly: a restricted coupon saved without products is refused
+        // (an empty list would make it valid for every product).
+        $previous = $id !== null ? CouponService::restriction($this->coupons->find($id)['product_ids'] ?? null) : null;
+        if ($data['product_scope'] === 'all') {
+            $productIds = [];
+        } elseif ($productIds === [] && ($data['product_scope'] === 'selected' || $previous !== null)) {
+            $errors['product_ids'] = 'Choose at least one product, or choose "All products".';
+        }
         if ($productIds !== [] && (int) $this->db->fetchValue('SELECT COUNT(*) FROM `nx_products` WHERE `id` IN (' . implode(',', $productIds) . ')') !== count(array_unique($productIds))) {
             $errors['product_ids'] = 'Choose existing products.';
         }

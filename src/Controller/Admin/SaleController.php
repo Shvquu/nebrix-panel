@@ -80,8 +80,8 @@ final class SaleController extends Controller
     {
         $products = [];
         // Archived products only when the sale has them already (Admin → Products → Delete).
-        $condition = \Nebrix\Repository\ProductRepository::pickerCondition($sale['product_ids'] ?? []);
-        foreach ($this->db->fetchAll("SELECT `id`, `name`, `category`, `archived_at` FROM `nx_products` WHERE (`category` <> 'domain' OR `sort_order` < 1000) AND " . $condition . ' ORDER BY `is_active` DESC, `category`, `name` LIMIT 500') as $product) {
+        // Every selected product (never cut off by the limit) plus the catalog.
+        foreach ($this->container->get(\Nebrix\Repository\ProductRepository::class)->pickerRows($sale['product_ids'] ?? [], "(`category` <> 'domain' OR `sort_order` < 1000)") as $product) {
             $products[(string) $product['id']] = $product['name'] . ($product['archived_at'] !== null ? ' (' . $this->container->get(\Nebrix\View\Translator::class)->translate('archived') . ')' : '');
         }
 

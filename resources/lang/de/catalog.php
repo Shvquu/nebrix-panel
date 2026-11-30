@@ -143,6 +143,13 @@ return [
     'The game is still in use (services, orders or archived products), so it has been deactivated instead of deleted.' => 'Das Spiel ist noch in Verwendung (Dienste, Bestellungen oder archivierte Produkte) und wurde deshalb deaktiviert statt gelöscht.',
     'Products, services or orders use this game. Delete it together with its products, or deactivate it.' => 'Produkte, Dienste oder Bestellungen verwenden dieses Spiel. Löschen Sie es zusammen mit seinen Produkten oder deaktivieren Sie es.',
 
+    // Coupon form: products chosen explicitly
+    'Only the selected products' => 'Nur die ausgewählten Produkte',
+    'Selected products' => 'Ausgewählte Produkte',
+    'Saving a coupon that has products without any selected product is refused – choose "All products" for that.' => 'Ein Gutschein mit Produkten kann nicht ohne ausgewähltes Produkt gespeichert werden – wählen Sie dafür „Alle Produkte“.',
+    'All products of this coupon were deleted, so it applies to no product. Choose new products or "All products".' => 'Alle Produkte dieses Gutscheins wurden gelöscht, daher gilt er für kein Produkt. Wählen Sie neue Produkte oder „Alle Produkte“.',
+    'Choose at least one product, or choose "All products".' => 'Wählen Sie mindestens ein Produkt oder „Alle Produkte“.',
+
     // Permission
     'Create, edit, archive and delete products' => 'Produkte anlegen, bearbeiten, archivieren und löschen',
 ];

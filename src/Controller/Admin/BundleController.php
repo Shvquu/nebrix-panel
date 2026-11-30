@@ -185,16 +185,15 @@ final class BundleController extends Controller
     }
 
     /**
-     * Products for the picker: the catalog plus archived products the bundle has already.
+     * Products for the picker: every product the bundle has (never cut off by the limit) plus the catalog.
      *
      * @param list<string> $selected
-     * @return array<string, string>
+     * @return array<int, string> product ID => name
      */
     private function productNames(array $selected = []): array
     {
         $products = [];
-        $condition = \Nebrix\Repository\ProductRepository::pickerCondition($selected);
-        foreach ($this->db->fetchAll("SELECT `id`, `name`, `archived_at` FROM `nx_products` WHERE (`category` <> 'domain' OR `sort_order` < 1000) AND " . $condition . ' ORDER BY `is_active` DESC, `category`, `name` LIMIT 500') as $product) {
+        foreach ($this->container->get(\Nebrix\Repository\ProductRepository::class)->pickerRows($selected, "(`category` <> 'domain' OR `sort_order` < 1000)") as $product) {
             $products[(string) $product['id']] = (string) $product['name'] . ($product['archived_at'] !== null ? ' (' . $this->container->get(\Nebrix\View\Translator::class)->translate('archived') . ')' : '');
         }
 

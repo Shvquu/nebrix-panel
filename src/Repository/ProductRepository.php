@@ -153,6 +153,39 @@ class ProductRepository
     }
 
     /**
+     * Rows for the product pickers of coupons, sales, add-ons and bundles:
+     * every selected product (whatever its state, never cut off by the
+     * limit) plus up to $limit products of the catalog that meet the
+     * condition – a picker that dropped a selected product would remove it
+     * from the list on the next save.
+     *
+     * @param list<int|string> $selected product IDs selected in the form
+     * @param string $condition fixed SQL condition on nx_products (from code, never from input)
+     * @return list<array{id: int, name: string, category: string, currency: string, is_active: int, archived_at: string|null}>
+     */
+    public function pickerRows(array $selected, string $condition = '1 = 1', int $limit = 500): array
+    {
+        $columns = '`id`, `name`, `category`, `currency`, `is_active`, `archived_at`';
+        $ids = array_values(array_unique(array_filter(array_map('intval', $selected), static fn (int $id): bool => $id > 0)));
+        $rows = [];
+        foreach (array_chunk($ids, 500) as $chunk) {
+            foreach ($this->db->fetchAll('SELECT ' . $columns . ' FROM `nx_products` WHERE `id` IN (' . implode(', ', array_fill(0, count($chunk), '?')) . ')', $chunk) as $row) {
+                $rows[(int) $row['id']] = $row;
+            }
+        }
+        foreach ($this->db->fetchAll('SELECT ' . $columns . ' FROM `nx_products` WHERE `archived_at` IS NULL AND (' . $condition . ') ORDER BY `is_active` DESC, `category`, `name` LIMIT ' . max(1, $limit)) as $row) {
+            $rows[(int) $row['id']] ??= $row;
+        }
+        $rows = array_values($rows);
+        usort($rows, static fn (array $a, array $b): int => [-(int) $a['is_active'], (string) $a['category'], (string) $a['name'], (int) $a['id']] <=> [-(int) $b['is_active'], (string) $b['category'], (string) $b['name'], (int) $b['id']]);
+
+        return array_map(static fn (array $row): array => [
+            'id' => (int) $row['id'], 'name' => (string) $row['name'], 'category' => (string) $row['category'], 'currency' => (string) $row['currency'],
+            'is_active' => (int) $row['is_active'], 'archived_at' => $row['archived_at'] !== null ? (string) $row['archived_at'] : null,
+        ], $rows);
+    }
+
+    /**
      * Whether the product is archived (NOT_ARCHIVED for one product).
      *
      * @param array<string, mixed> $product

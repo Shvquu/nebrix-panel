@@ -31,6 +31,8 @@ A product without any service (in any status), order item or package change can 
 
 The success message names every coupon, sale, add-on and bundle that was deactivated; the audit log entry `product.deleted` lists the changed IDs.
 
+The coupon form has an explicit choice **Products: All products / Only the selected products**. A coupon that has products cannot be saved without a selected product unless "All products" is chosen – so a picker that misses a product, or a coupon whose products were deleted, never turns into a coupon for every product by accident.
+
 ### In use → archive
 
 A product with services, orders or package changes is only archived (`nx_products.archived_at`, `is_active = 0`). The row stays, so orders, invoices, services, renewals, package changes and provisioning keep working; admin service and order pages keep showing the product name.
@@ -38,7 +40,7 @@ A product with services, orders or package changes is only archived (`nx_product
 Archived products
 
 * cannot be ordered anywhere: website, store, cart and checkout (also the order transaction), REST API, bundles (an archived product cannot be in an order), package change targets (also for staff), dashboard order buttons, sitemap, website catalog cache – the archive filter holds even if `is_active` is set again by hand;
-* are hidden from the product list (tab **Archived** with its count) and from the product pickers of coupons, sales, add-ons, bundles, server templates and the AI text studio – an archived product that a coupon, sale, add-on, bundle or template has already stays selectable there, marked "(archived)", so saving the form never drops it (a template keeps working for the services of the archived product on reinstall);
+* are hidden from the product list (tab **Archived** with its count) and from the product pickers of coupons, sales, add-ons, bundles, server templates and the AI text studio – an archived product that a coupon, sale, add-on, bundle or template has already stays selectable there, marked "(archived)", so saving the form never drops it (a template keeps working for the services of the archived product on reinstall). The pickers of coupons, sales, add-ons and bundles list every selected product first and then up to 500 products of the catalog (`ProductRepository::pickerRows()`), so a selected product is never cut off by the limit;
 * keep their services: they run, renew at their price and can change to other (non-archived) packages of their upgrade group;
 * stay inactive in the product form until they are restored.
 

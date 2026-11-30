@@ -27,7 +27,9 @@
                 {{ f.input('max_uses_per_customer', 'Uses per customer', c.max_uses_per_customer|default(1), 'number', {min: 1}) }}
                 {{ f.checkbox('new_customers_only', 'Only for new customers (no previous order)', c ? c.new_customers_only : false) }}
                 {{ f.checkbox('is_active', 'Active', c ? c.is_active : true) }}
-                {{ f.multiselect('product_ids', 'Only for these products (none = all products)', products, selected_products) }}
+                {{ f.select('product_scope', 'Products', {all: 'All products', selected: 'Only the selected products'}, product_scope, {help: 'Saving a coupon that has products without any selected product is refused – choose "All products" for that.'}) }}
+                {% if products_deleted %}<div class="alert alert-warning">{{ 'All products of this coupon were deleted, so it applies to no product. Choose new products or "All products".'|t }}</div>{% endif %}
+                {{ f.multiselect('product_ids', 'Selected products', products, selected_products) }}
             </div>
         </div>
     </div>

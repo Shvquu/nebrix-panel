@@ -128,8 +128,8 @@ final class AddonController extends Controller
         $currency = (string) ($addon['currency'] ?? ($this->settings->string('general.default_currency') ?: 'EUR'));
         $products = [];
         // Archived products only when the add-on has them already (Admin → Products → Delete).
-        $condition = \Nebrix\Repository\ProductRepository::pickerCondition($addon['product_ids'] ?? []);
-        foreach ($this->db->fetchAll("SELECT `id`, `name`, `archived_at` FROM `nx_products` WHERE `category` <> 'domain' AND " . $condition . ' ORDER BY `is_active` DESC, `category`, `name` LIMIT 500') as $product) {
+        // Every selected product (never cut off by the limit) plus the catalog.
+        foreach ($this->container->get(\Nebrix\Repository\ProductRepository::class)->pickerRows($addon['product_ids'] ?? [], "`category` <> 'domain'") as $product) {
             $products[(string) $product['id']] = (string) $product['name'] . ($product['archived_at'] !== null ? ' (' . $this->container->get(\Nebrix\View\Translator::class)->translate('archived') . ')' : '');
         }
 
