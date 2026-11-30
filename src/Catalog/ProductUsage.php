@@ -194,10 +194,10 @@ final class ProductUsage
     }
 
     /**
-     * Bundles with the product as a component: the components left after a
-     * deletion and whether the bundle would still be valid (2 or more).
+     * Bundles with the product as a component and the components left after
+     * a deletion (the bundle is then deactivated).
      *
-     * @return list<array{id: int, name: string, is_active: bool, remaining: int, invalid: bool}>
+     * @return list<array{id: int, name: string, is_active: bool, remaining: int}>
      */
     public function bundles(int $id): array
     {
@@ -208,7 +208,7 @@ final class ProductUsage
             if (count($remaining) === count($components)) {
                 continue;
             }
-            $bundles[] = ['id' => (int) $row['id'], 'name' => (string) $row['name'], 'is_active' => (int) $row['is_active'] === 1, 'remaining' => count($remaining), 'invalid' => count($remaining) < 2];
+            $bundles[] = ['id' => (int) $row['id'], 'name' => (string) $row['name'], 'is_active' => (int) $row['is_active'] === 1, 'remaining' => count($remaining)];
         }
 
         return $bundles;

@@ -73,7 +73,7 @@ trait ReportsProductRemoval
             'coupons' => 'Coupon ":name" applied only to this product. It has been deactivated and now applies to no product – choose new products before you activate it again.',
             'sales' => 'Sale ":name" applied only to this product and has been deactivated.',
             'addons' => 'Add-on ":name" was offered only for this product and has been deactivated.',
-            'bundles' => 'Bundle ":name" has fewer than two products or categories left and has been deactivated.',
+            'bundles' => 'Bundle ":name" contained this product and has been deactivated – check its products before you activate it again.',
         ];
         $translator = $this->container->get(Translator::class);
         $messages = [];

@@ -45,8 +45,7 @@ return [
     'the product is removed from the coupon' => 'das Produkt wird aus dem Gutschein entfernt',
     'the product is removed from the sale' => 'das Produkt wird aus der Sale-Aktion entfernt',
     'the product is removed from the add-on' => 'das Produkt wird aus der Zusatzoption entfernt',
-    'fewer than two components left: will be deactivated' => 'weniger als zwei Bestandteile übrig: wird deaktiviert',
-    'the product is removed from the bundle' => 'das Produkt wird aus dem Kombiangebot entfernt',
+    'the product is removed and the bundle deactivated' => 'das Produkt wird entfernt und das Kombiangebot deaktiviert',
     'cannot be completed with an archived product' => 'kann mit einem archivierten Produkt nicht vervollständigt werden',
     'Open carts' => 'Offene Warenkörbe',
     'the items are removed' => 'die Positionen werden entfernt',
@@ -77,7 +76,7 @@ return [
     'Coupon ":name" applied only to this product. It has been deactivated and now applies to no product – choose new products before you activate it again.' => 'Der Gutschein „:name“ galt nur für dieses Produkt. Er wurde deaktiviert und gilt jetzt für kein Produkt – wählen Sie neue Produkte, bevor Sie ihn wieder aktivieren.',
     'Sale ":name" applied only to this product and has been deactivated.' => 'Die Sale-Aktion „:name“ galt nur für dieses Produkt und wurde deaktiviert.',
     'Add-on ":name" was offered only for this product and has been deactivated.' => 'Die Zusatzoption „:name“ wurde nur für dieses Produkt angeboten und wurde deaktiviert.',
-    'Bundle ":name" has fewer than two products or categories left and has been deactivated.' => 'Das Kombiangebot „:name“ hat weniger als zwei Produkte oder Kategorien übrig und wurde deaktiviert.',
+    'Bundle ":name" contained this product and has been deactivated – check its products before you activate it again.' => 'Das Kombiangebot „:name“ enthielt dieses Produkt und wurde deaktiviert – prüfen Sie seine Produkte, bevor Sie es wieder aktivieren.',
 
     // Bulk deletion
     'No product selected' => 'Kein Produkt ausgewählt',
@@ -93,7 +92,7 @@ return [
     'delete permanently (never used)' => 'endgültig löschen (nie verwendet)',
     'archive (in use)' => 'archivieren (in Verwendung)',
     'unchanged (archived already)' => 'unverändert (bereits archiviert)',
-    'Products without services, orders and package changes are deleted with their cart items, template links and price history; they are removed from coupons, sales, add-ons and bundles (those left without products are deactivated).' => 'Produkte ohne Dienste, Bestellungen und Paketwechsel werden mit ihren Warenkorbpositionen, Vorlagen-Zuordnungen und ihrem Preisverlauf gelöscht; sie werden aus Gutscheinen, Sale-Aktionen, Zusatzoptionen und Kombiangeboten entfernt (was danach ohne Produkte ist, wird deaktiviert).',
+    'Products without services, orders and package changes are deleted with their cart items, template links and price history; they are removed from coupons, sales, add-ons and bundles (bundles that lose a product, and coupons, sales and add-ons left without products, are deactivated).' => 'Produkte ohne Dienste, Bestellungen und Paketwechsel werden mit ihren Warenkorbpositionen, Vorlagen-Zuordnungen und ihrem Preisverlauf gelöscht; sie werden aus Gutscheinen, Sale-Aktionen, Zusatzoptionen und Kombiangeboten entfernt (Kombiangebote, die ein Produkt verlieren, sowie Gutscheine, Sale-Aktionen und Zusatzoptionen ohne verbleibende Produkte werden deaktiviert).',
     'Products in use are archived: they can no longer be ordered, while their services keep running and renewing.' => 'Produkte in Verwendung werden archiviert: Sie können nicht mehr bestellt werden, ihre Dienste laufen aber weiter und verlängern sich.',
     'Each product is checked again when you confirm; one that is ordered in the meantime is archived instead of deleted.' => 'Beim Bestätigen wird jedes Produkt erneut geprüft; eines, das in der Zwischenzeit bestellt wird, wird archiviert statt gelöscht.',
     'Result per product' => 'Ergebnis je Produkt',

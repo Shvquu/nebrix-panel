@@ -21,7 +21,7 @@
             {% if counts.unchanged > 0 %}<li><strong>{{ counts.unchanged }}</strong>{{ 'unchanged (archived already)'|t }}</li>{% endif %}
         </ul>
         <ul class="catalog-facts">
-            <li>{{ 'Products without services, orders and package changes are deleted with their cart items, template links and price history; they are removed from coupons, sales, add-ons and bundles (those left without products are deactivated).'|t }}</li>
+            <li>{{ 'Products without services, orders and package changes are deleted with their cart items, template links and price history; they are removed from coupons, sales, add-ons and bundles (bundles that lose a product, and coupons, sales and add-ons left without products, are deactivated).'|t }}</li>
             <li>{{ 'Products in use are archived: they can no longer be ordered, while their services keep running and renewing.'|t }}</li>
             <li>{{ 'Each product is checked again when you confirm; one that is ordered in the meantime is archived instead of deleted.'|t }}</li>
         </ul>

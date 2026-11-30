@@ -19,9 +19,10 @@ use Nebrix\Website\CatalogCache;
  *   change – ProductUsage::contracts()): deleted permanently. The product is
  *   removed from the product lists of coupons, sales and add-ons and from
  *   the components of bundles; a coupon, sale or add-on left without any
- *   product (and, for add-ons, without a category) and a bundle left with
- *   fewer than two components are deactivated (a coupon without products
- *   would otherwise apply to every product). Cart items, server template
+ *   product (and, for add-ons, without a category) is deactivated – a
+ *   coupon stays restricted to no product (an empty list would mean "all
+ *   products") – and so is every bundle that lost a component (its
+ *   discount would apply to fewer products). Cart items, server template
  *   links and the price history go with it.
  * - **Used**: archived. The row stays (orders, invoices, services,
  *   renewals, package changes and provisioning keep working), it becomes
@@ -105,9 +106,9 @@ final class ProductRemoval
      * Removes the product from coupons, sales, add-ons, bundles, server
      * templates, carts and the price history (inside the transaction).
      *
-     * Entries of coupons/sales/add-ons/bundles: emptied = no product (or, for
-     * bundles, fewer than two components) left, deactivated = was active and
-     * is inactive now.
+     * Entries of coupons/sales/add-ons/bundles: emptied = no product left (for
+     * bundles: always – a bundle that lost a component is deactivated),
+     * deactivated = was active and is inactive now.
      *
      * @return array{coupons: list<array{id: int, name: string, emptied: bool, deactivated: bool}>, sales: list<array{id: int, name: string, emptied: bool, deactivated: bool}>, addons: list<array{id: int, name: string, emptied: bool, deactivated: bool}>, bundles: list<array{id: int, name: string, emptied: bool, deactivated: bool}>, templates: int, cart_items: int, price_history: int}
      */
@@ -139,16 +140,16 @@ final class ProductRemoval
             $this->db->update('nx_addons', ['product_ids' => $left !== [] ? implode(',', $left) : null] + ($empty ? ['is_active' => 0] : []) + ['updated_at' => $now], ['id' => (int) $row['id']]);
             $cleaned['addons'][] = ['id' => (int) $row['id'], 'name' => (string) $row['name'], 'emptied' => $empty, 'deactivated' => $empty && (int) $row['is_active'] === 1];
         }
-        // Bundles need two to five components; with fewer left they are deactivated.
+        // Bundles: the discount was meant for the whole set – a bundle that lost a component is deactivated
+        // (with fewer components it would discount fewer products), staff check it before activating it again.
         foreach ($this->db->fetchAll("SELECT `id`, `name`, `components`, `is_active` FROM `nx_bundles` WHERE `components` LIKE '%product_id%' ORDER BY `id` FOR UPDATE") as $row) {
             $components = ProductUsage::components((string) $row['components']);
             $left = ProductUsage::withoutProduct($components, $id);
             if (count($left) === count($components)) {
                 continue;
             }
-            $invalid = count($left) < 2;
-            $this->db->update('nx_bundles', ['components' => json_encode($left, JSON_THROW_ON_ERROR)] + ($invalid ? ['is_active' => 0] : []) + ['updated_at' => $now], ['id' => (int) $row['id']]);
-            $cleaned['bundles'][] = ['id' => (int) $row['id'], 'name' => (string) $row['name'], 'emptied' => $invalid, 'deactivated' => $invalid && (int) $row['is_active'] === 1];
+            $this->db->update('nx_bundles', ['components' => json_encode($left, JSON_THROW_ON_ERROR), 'is_active' => 0, 'updated_at' => $now], ['id' => (int) $row['id']]);
+            $cleaned['bundles'][] = ['id' => (int) $row['id'], 'name' => (string) $row['name'], 'emptied' => true, 'deactivated' => (int) $row['is_active'] === 1];
         }
         $cleaned['templates'] = $this->db->run('DELETE FROM `nx_server_template_products` WHERE `product_id` = ?', [$id])->rowCount();
         $cleaned['cart_items'] = $this->db->run('DELETE FROM `nx_cart_items` WHERE `product_id` = ?', [$id])->rowCount();

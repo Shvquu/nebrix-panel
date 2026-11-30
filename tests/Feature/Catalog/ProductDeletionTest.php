@@ -61,7 +61,7 @@ final class ProductDeletionTest extends FeatureTestCase
         }
         self::assertStringNotContainsString('ALL10', $html, 'A coupon for all products does not refer to the product.');
         self::assertStringContainsString('only this product: will be deactivated', $html);
-        self::assertStringContainsString('fewer than two components left: will be deactivated', $html);
+        self::assertSame(2, substr_count($html, 'the product is removed and the bundle deactivated'));
 
         $response = $this->post('/admin/products/' . $product . '/delete', ['expected' => 'delete']);
         $this->assertRedirect($response, '/admin/products');
@@ -79,9 +79,9 @@ final class ProductDeletionTest extends FeatureTestCase
         self::assertSame(['product_ids' => (string) $other, 'is_active' => 1], $this->db->fetchOne('SELECT product_ids, is_active FROM nx_sales WHERE id = ?', [$saleShared]));
         self::assertSame(['product_ids' => null, 'is_active' => 0], $this->db->fetchOne('SELECT product_ids, is_active FROM nx_addons WHERE id = ?', [$addonOnly]));
         self::assertSame(['product_ids' => null, 'is_active' => 1], $this->db->fetchOne('SELECT product_ids, is_active FROM nx_addons WHERE id = ?', [$addonCategory]), 'Still offered by its category.');
-        // Bundles: the component is removed; fewer than two left → deactivated.
+        // Bundles: the component is removed and every bundle that lost one is deactivated (its discount was for the whole set).
         self::assertSame(['components' => '[{"product_id":' . $other . '}]', 'is_active' => 0], $this->db->fetchOne('SELECT components, is_active FROM nx_bundles WHERE id = ?', [$bundleBroken]));
-        self::assertSame(['components' => '[{"product_id":' . $other . '},{"category":"domain"}]', 'is_active' => 1], $this->db->fetchOne('SELECT components, is_active FROM nx_bundles WHERE id = ?', [$bundleKept]));
+        self::assertSame(['components' => '[{"product_id":' . $other . '},{"category":"domain"}]', 'is_active' => 0], $this->db->fetchOne('SELECT components, is_active FROM nx_bundles WHERE id = ?', [$bundleKept]));
         // Template links, cart items and the price history go with the product; the rest stays.
         self::assertSame([$other], array_map('intval', array_column($this->db->fetchAll('SELECT product_id FROM nx_server_template_products WHERE template_id = ?', [$template]), 'product_id')));
         self::assertSame(1, $this->rows('SELECT COUNT(*) FROM nx_cart_items'));
@@ -93,7 +93,7 @@ final class ProductDeletionTest extends FeatureTestCase
         $details = json_decode((string) $audit['details'], true);
         self::assertSame('TS Gone', $details['name']);
         self::assertSame([$shared, $only], $details['coupons']);
-        self::assertSame(['coupons' => [$only], 'sales' => [$saleOnly], 'addons' => [$addonOnly], 'bundles' => [$bundleBroken]], $details['deactivated']);
+        self::assertSame(['coupons' => [$only], 'sales' => [$saleOnly], 'addons' => [$addonOnly], 'bundles' => [$bundleBroken, $bundleKept]], $details['deactivated']);
         self::assertSame(['templates' => 1, 'cart_items' => 1, 'price_history' => 2], array_intersect_key($details, array_flip(['templates', 'cart_items', 'price_history'])));
     }
 
