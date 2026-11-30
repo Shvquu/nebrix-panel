@@ -2,12 +2,20 @@
 {% import 'macros/forms.twig' as f %}
 {% block title %}{{ 'Products'|t }}{% endblock %}
 {% block content %}{% import 'macros/empty.twig' as nxe %}
+<link rel="stylesheet" href="{{ asset('css/catalog.css') }}">
 <div class="page-header"><div><h1>{{ 'Products'|t }}</h1></div>{% if can('products.manage') %}<div class="header-actions"><a class="btn btn-outline" href="/admin/products/tlds">{{ 'Import TLDs'|t }}</a> <a class="btn btn-primary" href="/admin/products/create">{{ 'New product'|t }}</a></div>{% endif %}</div>
+{% set archive = filters.archived == '1' %}
+<nav class="tabs" aria-label="{{ 'Products'|t }}">
+    <a href="/admin/products" class="{{ archive ? '' : 'is-active' }}"{% if not archive %} aria-current="page"{% endif %}>{{ 'Catalog'|t }} <span class="tab-count">{{ counts.catalog }}</span></a>
+    <a href="/admin/products?archived=1" class="{{ archive ? 'is-active' : '' }}"{% if archive %} aria-current="page"{% endif %}>{{ 'Archived'|t }} <span class="tab-count">{{ counts.archived }}</span></a>
+</nav>
+{% if archive %}<p class="muted small">{{ 'Archived products were in use when they were deleted. They cannot be ordered; services, orders and invoices keep them. Restore one to sell it again.'|t }}</p>{% endif %}
 <div class="card">
     <div class="card-body">
         <form method="get" class="filters">
+            {% if archive %}<input type="hidden" name="archived" value="1">{% endif %}
             {{ f.select('category', 'Category', {'': 'All'}|merge(categories), filters.category, {'data-autosubmit': true}) }}
-            {{ f.select('active', 'State', {'': 'All', '1': 'Active', '0': 'Archived'}, filters.active, {'data-autosubmit': true}) }}
+            {% if not archive %}{{ f.select('active', 'State', {'': 'All', '1': 'Active', '0': 'Inactive'}, filters.active, {'data-autosubmit': true}) }}{% endif %}
             <div class="form-row"><label for="q">{{ 'Search'|t }}</label><input id="q" type="search" name="search" value="{{ filters.search }}"></div>
             <button class="btn btn-outline" type="submit">{{ 'Filter'|t }}</button>
         </form>
@@ -23,10 +31,19 @@
                 <td>{{ p.stock is null ? '∞' : p.stock }}</td>
                 <td>{% if p.auto_provision %}{{ p.integration_name|default('–') }}{% else %}<span class="muted">{{ 'manual'|t }}</span>{% endif %}</td>
                 <td>{{ p.active_services }}</td>
-                <td>{% if not p.is_active %}<span class="badge badge-neutral">{{ 'archived'|t }}</span>{% elseif not p.is_visible %}<span class="badge badge-warning">{{ 'hidden'|t }}</span>{% else %}<span class="badge badge-success">{{ 'on sale'|t }}</span>{% endif %}</td>
-                <td class="actions"><a class="btn btn-sm btn-outline" href="/admin/products/{{ p.id }}/edit">{{ can('products.manage') ? 'Edit'|t : 'View'|t }}</a></td>
+                <td>{% if p.archived_at %}<span class="badge badge-neutral">{{ 'archived'|t }}</span><div class="small muted">{{ p.archived_at|d }}</div>{% elseif not p.is_active %}<span class="badge badge-neutral">{{ 'inactive'|t }}</span>{% elseif not p.is_visible %}<span class="badge badge-warning">{{ 'hidden'|t }}</span>{% else %}<span class="badge badge-success">{{ 'on sale'|t }}</span>{% endif %}</td>
+                <td class="actions nowrap">
+                    <a class="btn btn-sm btn-outline" href="/admin/products/{{ p.id }}/edit">{{ can('products.manage') ? 'Edit'|t : 'View'|t }}</a>
+                    {% if can('products.manage') %}
+                        {% if p.archived_at %}
+                        <form method="post" action="/admin/products/{{ p.id }}/restore" class="inline">{{ csrf_field() }}<button class="btn btn-sm btn-outline" type="submit">{{ 'Restore'|t }}</button></form>
+                        {% else %}
+                        <a class="btn btn-sm btn-outline text-danger" href="/admin/products/{{ p.id }}/delete" aria-label="{{ 'Delete :name'|t({name: p.name}) }}">{{ 'Delete'|t }}</a>
+                        {% endif %}
+                    {% endif %}
+                </td>
             </tr>
-        {% else %}{{ nxe.row(8, {icon: 'box', title: 'No products found.'|t, action: can('products.manage') ? {label: 'New product'|t, href: '/admin/products/create'} : null}) }}{% endfor %}
+        {% else %}{{ nxe.row(8, archive ? {icon: 'box', title: 'No archived products.'|t} : {icon: 'box', title: 'No products found.'|t, action: can('products.manage') ? {label: 'New product'|t, href: '/admin/products/create'} : null}) }}{% endfor %}
         </tbody>
     </table></div>
 </div>

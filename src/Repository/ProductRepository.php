@@ -25,6 +25,14 @@ class ProductRepository
      */
     public const GAME_ACTIVE = '(p.`game_id` IS NULL OR EXISTS (SELECT 1 FROM `nx_games` g WHERE g.`id` = p.`game_id` AND g.`is_active` = 1))';
 
+    /**
+     * SQL condition on a product row aliased "p": the product is not
+     * archived (Admin → Products → Delete). Archived products are kept for
+     * the orders, invoices and services that refer to them but cannot be
+     * ordered anywhere – also when is_active was set again by hand.
+     */
+    public const NOT_ARCHIVED = 'p.`archived_at` IS NULL';
+
     public function __construct(
         private readonly Connection $db,
         private readonly Clock $clock,
@@ -48,7 +56,11 @@ class ProductRepository
     }
 
     /**
-     * @param array{category?: string, search?: string, active?: string} $filters
+     * Filters: category, search (name), active ('1'/'0'), archived ('0' =
+     * the catalog without archived products, '1' = only archived ones,
+     * '' = all) and game (game ID).
+     *
+     * @param array{category?: string, search?: string, active?: string, archived?: string, game?: int|string|null} $filters
      * @return list<array<string, mixed>>
      */
     public function all(array $filters = []): array
@@ -58,6 +70,13 @@ class ProductRepository
         if (($filters['category'] ?? '') !== '') {
             $where[] = 'p.`category` = ?';
             $params[] = $filters['category'];
+        }
+        if (($filters['archived'] ?? '') !== '') {
+            $where[] = $filters['archived'] === '1' ? 'p.`archived_at` IS NOT NULL' : self::NOT_ARCHIVED;
+        }
+        if ((int) ($filters['game'] ?? 0) > 0) {
+            $where[] = 'p.`game_id` = ?';
+            $params[] = (int) $filters['game'];
         }
         if (($filters['search'] ?? '') !== '') {
             $where[] = 'p.`name` LIKE ?';
@@ -93,7 +112,7 @@ class ProductRepository
                 'SELECT p.* FROM `nx_products` p
                  WHERE p.`is_active` = 1 AND p.`is_visible` = 1 AND (p.`stock` IS NULL OR p.`stock` > 0)
                    AND (p.`customer_group_id` IS NULL OR p.`customer_group_id` = ?)
-                   AND ' . self::GAME_ACTIVE . '
+                   AND ' . self::NOT_ARCHIVED . ' AND ' . self::GAME_ACTIVE . '
                  ORDER BY p.`category`, p.`sort_order`, p.`price`',
                 [$customerGroupId ?? 0],
             ),
@@ -101,18 +120,86 @@ class ProductRepository
     }
 
     /**
-     * Whether a customer of the group may order the product: active,
-     * visible, for everyone or for this group, and of no game or an active
-     * one (the rules of orderable() for one product; stock is checked by
-     * the caller).
+     * Whether a customer of the group may order the product: active, not
+     * archived, visible, for everyone or for this group, and of no game or
+     * an active one (the rules of orderable() for one product; stock is
+     * checked by the caller).
      *
      * @param array<string, mixed> $product
      */
     public function isOrderable(array $product, ?int $customerGroupId): bool
     {
-        return (bool) $product['is_active'] && (bool) $product['is_visible']
+        return (bool) $product['is_active'] && self::isArchived($product) === false && (bool) $product['is_visible']
             && ($product['customer_group_id'] === null || (int) $product['customer_group_id'] === $customerGroupId)
             && $this->gameActive($product);
+    }
+
+    /**
+     * SQL condition for the product pickers of the administration (coupons,
+     * sales, add-ons, bundles, server templates): products in the catalog
+     * plus archived ones that are selected already – so saving a form
+     * never drops a product it had (a coupon without products would apply
+     * to every product).
+     *
+     * @param list<int|string> $selected product IDs selected in the form
+     * @param string $alias table alias of nx_products ('' = none)
+     */
+    public static function pickerCondition(array $selected, string $alias = ''): string
+    {
+        $prefix = $alias !== '' ? $alias . '.' : '';
+        $ids = array_values(array_unique(array_filter(array_map('intval', $selected), static fn (int $id): bool => $id > 0)));
+
+        return '(' . $prefix . '`archived_at` IS NULL' . ($ids !== [] ? ' OR ' . $prefix . '`id` IN (' . implode(', ', $ids) . ')' : '') . ')';
+    }
+
+    /**
+     * Whether the product is archived (NOT_ARCHIVED for one product).
+     *
+     * @param array<string, mixed> $product
+     */
+    public static function isArchived(array $product): bool
+    {
+        return ($product['archived_at'] ?? null) !== null;
+    }
+
+    /**
+     * Archives a product that is in use (inside the caller's transaction):
+     * it stays for its orders, invoices and services but is no longer
+     * active, orderable or listed. False when it was archived already.
+     */
+    public function archive(int $id): bool
+    {
+        $now = $this->clock->nowString();
+
+        return $this->db->run(
+            'UPDATE `nx_products` SET `archived_at` = ?, `is_active` = 0, `updated_at` = ? WHERE `id` = ? AND `archived_at` IS NULL',
+            [$now, $now, $id],
+        )->rowCount() === 1;
+    }
+
+    /**
+     * Takes an archived product back into the catalog – inactive, so staff
+     * check it before it is sold again. False when it was not archived.
+     */
+    public function restore(int $id): bool
+    {
+        return $this->db->run(
+            'UPDATE `nx_products` SET `archived_at` = NULL, `is_active` = 0, `updated_at` = ? WHERE `id` = ? AND `archived_at` IS NOT NULL',
+            [$this->clock->nowString(), $id],
+        )->rowCount() === 1;
+    }
+
+    /**
+     * Number of products in the catalog and in the archive (tabs of the
+     * admin list).
+     *
+     * @return array{catalog: int, archived: int}
+     */
+    public function archiveCounts(): array
+    {
+        $row = $this->db->fetchOne('SELECT COUNT(*) - COUNT(`archived_at`) AS `catalog`, COUNT(`archived_at`) AS `archived` FROM `nx_products`') ?? [];
+
+        return ['catalog' => (int) ($row['catalog'] ?? 0), 'archived' => (int) ($row['archived'] ?? 0)];
     }
 
     /**
@@ -182,6 +269,17 @@ class ProductRepository
         }
 
         return $products;
+    }
+
+    /**
+     * Whether the product still exists and is not archived, read with a
+     * shared lock (inside the caller's transaction): a deletion or archiving
+     * that runs at the same time waits for the caller, or the caller sees
+     * its result (package changes, which have no foreign key on the product).
+     */
+    public function lockInCatalog(int $id): bool
+    {
+        return $this->db->fetchValue('SELECT `id` FROM `nx_products` WHERE `id` = ? AND `archived_at` IS NULL LOCK IN SHARE MODE', [$id]) !== null;
     }
 
     /**
@@ -277,8 +375,8 @@ class ProductRepository
     }
 
     /**
-     * Products for the public website: active, visible, not reserved for a
-     * customer group and of no game or an active one – sold-out ones
+     * Products for the public website: active, visible, not archived, not
+     * reserved for a customer group and of no game or an active one – sold-out ones
      * included (shown as sold out).
      *
      * @return list<array<string, mixed>>
@@ -287,7 +385,7 @@ class ProductRepository
     {
         return array_map(
             fn (array $row): array => (array) $this->decode($row),
-            $this->db->fetchAll('SELECT p.* FROM `nx_products` p WHERE p.`is_active` = 1 AND p.`is_visible` = 1 AND p.`customer_group_id` IS NULL AND ' . self::GAME_ACTIVE . ' ORDER BY p.`category`, p.`sort_order`, p.`price`'),
+            $this->db->fetchAll('SELECT p.* FROM `nx_products` p WHERE p.`is_active` = 1 AND p.`is_visible` = 1 AND p.`customer_group_id` IS NULL AND ' . self::NOT_ARCHIVED . ' AND ' . self::GAME_ACTIVE . ' ORDER BY p.`category`, p.`sort_order`, p.`price`'),
         );
     }
 
@@ -347,7 +445,7 @@ class ProductRepository
 
     public function countActive(): int
     {
-        return (int) $this->db->fetchValue('SELECT COUNT(*) FROM `nx_products` WHERE `is_active` = 1');
+        return (int) $this->db->fetchValue('SELECT COUNT(*) FROM `nx_products` WHERE `is_active` = 1 AND `archived_at` IS NULL');
     }
 
     /**

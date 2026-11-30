@@ -92,7 +92,7 @@ final class BundleController extends Controller
             'bundle' => $bundle,
             'state' => $bundle !== null ? $this->bundles->state($bundle) : null,
             'categories' => ProductCategory::labels(),
-            'products' => $this->productNames(),
+            'products' => $this->productNames($products),
             'selected_products' => $products,
             'selected_categories' => $categories,
             'amount' => $bundle !== null ? ($bundle['discount_type'] === BundleService::PERCENT ? (string) $bundle['percent'] : Money::toDecimal((int) $bundle['discount_value'], $currency)) : '',
@@ -185,13 +185,17 @@ final class BundleController extends Controller
     }
 
     /**
+     * Products for the picker: the catalog plus archived products the bundle has already.
+     *
+     * @param list<string> $selected
      * @return array<string, string>
      */
-    private function productNames(): array
+    private function productNames(array $selected = []): array
     {
         $products = [];
-        foreach ($this->db->fetchAll("SELECT `id`, `name` FROM `nx_products` WHERE `category` <> 'domain' OR `sort_order` < 1000 ORDER BY `is_active` DESC, `category`, `name` LIMIT 500") as $product) {
-            $products[(string) $product['id']] = (string) $product['name'];
+        $condition = \Nebrix\Repository\ProductRepository::pickerCondition($selected);
+        foreach ($this->db->fetchAll("SELECT `id`, `name`, `archived_at` FROM `nx_products` WHERE (`category` <> 'domain' OR `sort_order` < 1000) AND " . $condition . ' ORDER BY `is_active` DESC, `category`, `name` LIMIT 500') as $product) {
+            $products[(string) $product['id']] = (string) $product['name'] . ($product['archived_at'] !== null ? ' (' . $this->container->get(\Nebrix\View\Translator::class)->translate('archived') . ')' : '');
         }
 
         return $products;

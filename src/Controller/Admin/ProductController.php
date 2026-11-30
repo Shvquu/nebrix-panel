@@ -42,12 +42,15 @@ final class ProductController extends Controller
             'category' => ProductCategory::exists($category) ? $category : '',
             'search' => mb_substr($request->string('search'), 0, 100),
             'active' => in_array($request->string('active'), ['0', '1'], true) ? $request->string('active') : '',
+            // Tabs: the catalog (default) or the archive (products in use that were "deleted").
+            'archived' => $request->string('archived') === '1' ? '1' : '0',
         ];
 
         return $this->render($request, 'admin/products/index.twig', [
             'products' => $this->products->all($filters),
             'filters' => $filters,
             'categories' => ProductCategory::labels(),
+            'counts' => $this->products->archiveCounts(),
         ]);
     }
 
@@ -95,6 +98,10 @@ final class ProductController extends Controller
         $this->authorize($request, Permission::PRODUCTS_MANAGE);
         $product = $this->find($id);
         $data = $this->validated($request, (string) $product['category'], $id);
+        if (ProductRepository::isArchived($product)) {
+            // An archived product stays inactive until it is restored (Admin → Products → Restore).
+            $data['is_active'] = false;
+        }
         $this->products->update($id, $data);
         // Price changes do not alter existing services; they keep the price agreed at order time.
         $this->audit($request, 'product.updated', 'product', $id, ['price' => $data['price'], 'active' => $data['is_active']]);

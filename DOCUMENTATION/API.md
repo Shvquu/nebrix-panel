@@ -79,7 +79,7 @@ All paths are relative to `/api/v1`. Customer endpoints only ever return the tok
 | POST | `/tickets` | `tickets:write` | `{"subject", "message", "service_id"?, "priority"?}` (5 per hour) |
 | POST | `/tickets/{id}/replies`, `/tickets/{id}/close` | `tickets:write` | |
 | GET | `/admin/customers`, `/admin/customers/{id}` | `admin:customers:read` | `?search=&status=&customer_group_id=`; staff accounts are not listed |
-| GET | `/admin/products` | `admin:products:read` | `?category=&active=1` |
+| GET | `/admin/products` | `admin:products:read` | `?category=&active=1&archived=0\|1`; `archived_at` is set for archived products (in use, deleted in the administration; listed unless `archived=0`) |
 | GET | `/admin/orders`, `/admin/orders/{id}` | `admin:orders:read` | `?status=&search=&user_id=` |
 | GET | `/admin/invoices`, `/admin/invoices/{id}` | `admin:invoices:read` | `?status=&type=&search=&user_id=` |
 | GET | `/admin/services`, `/admin/services/{id}` | `admin:services:read` | `?status=&category=&search=&user_id=&integration_id=`; adds `integration_id`, `external_id`, `last_error` and `suspension_reason` |

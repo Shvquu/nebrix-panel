@@ -72,15 +72,17 @@ final class CouponController extends Controller
     private function form(Request $request, ?array $coupon): Response
     {
         $products = [];
-        foreach ($this->db->fetchAll('SELECT `id`, `name`, `currency` FROM `nx_products` ORDER BY `is_active` DESC, `name` LIMIT 500') as $product) {
-            $products[(string) $product['id']] = $product['name'] . ' (' . $product['currency'] . ')';
+        $selected = $coupon !== null ? array_values(array_filter(explode(',', (string) $coupon['product_ids']))) : [];
+        // Archived products only when the coupon has them already (Admin → Products → Delete).
+        foreach ($this->db->fetchAll('SELECT `id`, `name`, `currency`, `archived_at` FROM `nx_products` WHERE ' . \Nebrix\Repository\ProductRepository::pickerCondition($selected) . ' ORDER BY `is_active` DESC, `name` LIMIT 500') as $product) {
+            $products[(string) $product['id']] = $product['name'] . ' (' . $product['currency'] . ')' . ($product['archived_at'] !== null ? ' (' . $this->container->get(\Nebrix\View\Translator::class)->translate('archived') . ')' : '');
         }
         $currency = $this->settings->string('general.default_currency') ?: 'EUR';
 
         return $this->render($request, 'admin/coupons/form.twig', [
             'coupon' => $coupon,
             'products' => $products,
-            'selected_products' => $coupon !== null ? array_values(array_filter(explode(',', (string) $coupon['product_ids']))) : [],
+            'selected_products' => $selected,
             'amount' => $coupon === null ? '' : ($coupon['type'] === CouponService::PERCENT
                 ? rtrim(rtrim(number_format((int) $coupon['value'] / 100, 2, '.', ''), '0'), '.')
                 : Money::toDecimal((int) $coupon['value'], (string) ($coupon['currency'] ?? $currency))),

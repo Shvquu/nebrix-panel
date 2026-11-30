@@ -1,0 +1,82 @@
+# Catalog: deleting and archiving products and games
+
+Products and games can be removed from the catalog again – for example after importing the game catalog preset (see [GAMES.md](GAMES.md)) when some games or packages are not wanted. Nothing that running contracts still need is ever deleted: a product that was used is **archived** instead.
+
+## Delete or archive a product
+
+Admin → Products → **Delete** (in the list, or "Delete or archive…" at the bottom of the product form) opens a confirmation page. It works without JavaScript and shows where the product is used:
+
+| Shown | Source | Effect |
+|---|---|---|
+| Services by status (pending, provisioning, active, suspended, failed, cancelled, terminated), the latest ten with links | `nx_services.product_id` | decides: used |
+| Orders by status (also cancelled ones), the latest ten with links | `nx_order_items.product_id` | decides: used |
+| Package changes from or to the product, open ones counted separately | `nx_service_changes.from_product_id` / `to_product_id` | decides: used |
+| Coupons, sales (scope "selected products"), add-ons that list the product | `product_ids` lists | cleaned up on deletion |
+| Bundles with the product as a component | `nx_bundles.components` (JSON) | cleaned up on deletion |
+| Server templates offered for the product | `nx_server_template_products` | links deleted on deletion |
+| Open carts | `nx_cart_items` | items deleted on deletion |
+| Price history (§ 11 PAngV) | `nx_product_price_history` | deleted on deletion |
+| Game, upgrade group (other products of the group), product line on the website (other products on sale), landing pages that show the product (warning when no other package is left on them) | – | shown only |
+
+### Never used → delete permanently
+
+A product without any service (in any status), order item or package change can be deleted. Everything happens in one transaction that first locks the product row and then checks the usage again:
+
+* the product ID is removed from the product lists of coupons, sales and add-ons;
+  * a **coupon** left without products is **deactivated** – an empty list would mean "valid for all products"; choose new products before activating it again;
+  * a **sale** of selected products left without products is deactivated;
+  * an **add-on** left without products and without categories is deactivated;
+* the product is removed from the components of **bundles**; a bundle left with fewer than two components is deactivated;
+* cart items, server template links and the price history are deleted, then the product.
+
+The success message names every coupon, sale, add-on and bundle that was deactivated; the audit log entry `product.deleted` lists the changed IDs.
+
+### In use → archive
+
+A product with services, orders or package changes is only archived (`nx_products.archived_at`, `is_active = 0`). The row stays, so orders, invoices, services, renewals, package changes and provisioning keep working; admin service and order pages keep showing the product name.
+
+Archived products
+
+* cannot be ordered anywhere: website, store, cart and checkout (also the order transaction), REST API, bundles (an archived product cannot be in an order), package change targets (also for staff), dashboard order buttons, sitemap, website catalog cache – the archive filter holds even if `is_active` is set again by hand;
+* are hidden from the product list (tab **Archived** with its count) and from the product pickers of coupons, sales, add-ons, bundles, server templates and the AI text studio – an archived product that a coupon, sale, add-on, bundle or template has already stays selectable there, marked "(archived)", so saving the form never drops it (a template keeps working for the services of the archived product on reinstall);
+* keep their services: they run, renew at their price and can change to other (non-archived) packages of their upgrade group;
+* stay inactive in the product form until they are restored.
+
+**Restore** (archive tab, product form or confirmation page) takes the product back into the catalog as **inactive**; activate it in the form when it should be sold again.
+
+### Race with a new order
+
+The confirmation page shows the state of that moment. If the product is ordered (or otherwise used) before the deletion is confirmed, the transaction sees it and archives the product instead (message "used in the meantime … archived instead of deleted"). Orders lock the product rows, and every new order item and service needs the product row through its foreign key, so an order placed at the same moment either waits for the deletion and then finds no product ("This product is not available."), or is seen by it. Package changes read their target product with a shared lock before they are stored, for the same reason.
+
+## Permissions and audit
+
+| Action | Permission | Audit log |
+|---|---|---|
+| Product list, archive tab | `products.view` | – |
+| Confirmation page, delete, archive, restore | `products.manage` (re-checked in the controller) | `product.deleted`, `product.archived`, `product.restored` |
+
+All actions are `POST` with CSRF token.
+
+## Routes
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/admin/products?archived=1` | archive tab of the product list |
+| GET | `/admin/products/{id}/delete` | confirmation page |
+| POST | `/admin/products/{id}/delete` | delete or archive (`expected` = what the page showed: `delete` or `archive`) |
+| POST | `/admin/products/{id}/restore` | restore an archived product (inactive) |
+
+## REST API
+
+The admin API has no write endpoints for products (only `GET /api/v1/admin/products` with `admin:products:read`), so no `DELETE` endpoint was added. The list now returns `archived_at` (null for products in the catalog) and accepts `?archived=0|1`; without the parameter archived products are listed too, as before.
+
+## Database
+
+Migration `2026_11_30_000150_add_product_archive`: `nx_products.archived_at` (DATETIME NULL, index `idx_nx_products_archived`) and indexes on `nx_service_changes.from_product_id` / `to_product_id` for the usage check. Additive only.
+
+## Code
+
+* `Nebrix\Catalog\ProductUsage` – usage report of a product and contract counts of many products.
+* `Nebrix\Catalog\ProductRemoval` – delete-or-archive transaction, restore; drops the website catalog cache afterwards.
+* `ProductRepository::NOT_ARCHIVED`, `isArchived()`, `archive()`, `restore()`, `lockInCatalog()`, `pickerCondition()`.
+* `Controller\Admin\ProductRemovalController`, templates `admin/products/delete.twig`, routes `config/routes/catalog.php`, styles `public/assets/css/catalog.css`, texts `resources/lang/de/catalog.php`.

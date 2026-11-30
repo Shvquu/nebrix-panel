@@ -89,7 +89,7 @@ final class Permission
             ],
             'Catalog' => [
                 self::PRODUCTS_VIEW => 'View products',
-                self::PRODUCTS_MANAGE => 'Create and edit products',
+                self::PRODUCTS_MANAGE => 'Create, edit, archive and delete products',
             ],
             'Billing' => [
                 self::ORDERS_VIEW => 'View orders',
