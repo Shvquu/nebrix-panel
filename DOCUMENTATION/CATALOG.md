@@ -58,12 +58,25 @@ The product list filters by **category** and **game** (new), so all packages of 
 
 At most **200 products** per request (`ProductRemoval::MAX_BULK`); larger selections are refused with a message. Bulk deletion is offered in the catalog tab only, to staff with `products.manage`.
 
+## Delete a game
+
+Admin → Games → game → **Delete or deactivate…** opens a confirmation page (no JavaScript needed) with everything that refers to the game – its services by status (`nx_services.game_id`), order items (`nx_order_items.game_id`), changes of server software from or to one of its variants (`nx_game_software_changes`) – and every product of the game with its usage and outcome (*will be deleted* / *will be archived* / *archived already*).
+
+* **Never ordered** (no service, order item or software change, and every product of the game unused): **Delete the game and its products**. The products are deleted with the rules above (each in its own transaction), then the game in a transaction that locks the game row and checks the references again. Its server software variants go with it (foreign key `CASCADE`), and its cover image and the image variants are removed through `GameImageStore` (unless another game uses the same file; a file that cannot be removed is logged). Audit `game.deleted` plus `product.deleted` per product.
+* **In use**: the game can only be **deactivated** (not offered any more; existing servers keep running and renewing, orders and invoices keep its name). In the same step its unused products can be deleted and its used ones archived ("Deactivate the game, delete … and archive … products"), or the game alone is deactivated ("Only deactivate the game"). Archived products keep their game, so a game with an archived product is never deleted. Audit `game.deactivated` (with the remaining references) plus the product entries.
+* **Race**: if a product of the game is ordered after the confirmation page was shown, that product is archived and the game is deactivated instead of deleted (warning "still in use … deactivated instead of deleted").
+
+`POST /admin/games/{id}/delete` keeps its address (`config/routes/games.php`) and now takes `mode` (`delete`, the default, or `deactivate`) and `products=1` (handle the products first). A plain `POST` without `products=1` still refuses to delete a game that has products, as before.
+
+The website catalog cache is dropped after every deletion, archiving, restore and game deletion/deactivation; it also validates itself (`archived_at` is part of its fingerprint).
+
 ## Permissions and audit
 
 | Action | Permission | Audit log |
 |---|---|---|
 | Product list, archive tab | `products.view` | – |
-| Confirmation page, delete, archive, restore | `products.manage` (re-checked in the controller) | `product.deleted`, `product.archived`, `product.restored` |
+| Confirmation page, delete, archive, restore (single and bulk) | `products.manage` (re-checked in the controller) | `product.deleted`, `product.archived`, `product.restored` |
+| Game confirmation page, delete or deactivate a game | `products.manage` (re-checked in the controller) | `game.deleted`, `game.deactivated` (+ the product entries) |
 
 All actions are `POST` with CSRF token.
 
@@ -78,6 +91,8 @@ All actions are `POST` with CSRF token.
 | GET | `/admin/products/{id}/delete` | confirmation page |
 | POST | `/admin/products/{id}/delete` | delete or archive (`expected` = what the page showed: `delete` or `archive`) |
 | POST | `/admin/products/{id}/restore` | restore an archived product (inactive) |
+| GET | `/admin/games/{id}/delete` | confirmation page of a game |
+| POST | `/admin/games/{id}/delete` | delete or deactivate a game (`mode`, `products`; route in `config/routes/games.php`) |
 
 ## REST API
 
@@ -92,4 +107,5 @@ Migration `2026_11_30_000150_add_product_archive`: `nx_products.archived_at` (DA
 * `Nebrix\Catalog\ProductUsage` – usage report of a product and contract counts of many products.
 * `Nebrix\Catalog\ProductRemoval` – delete-or-archive transaction, restore; drops the website catalog cache afterwards.
 * `ProductRepository::NOT_ARCHIVED`, `isArchived()`, `archive()`, `restore()`, `lockInCatalog()`, `pickerCondition()`.
-* `Controller\Admin\ProductRemovalController`, templates `admin/products/delete.twig`, routes `config/routes/catalog.php`, styles `public/assets/css/catalog.css`, texts `resources/lang/de/catalog.php`.
+* `Nebrix\Game\GameRemoval` – usage report and delete-or-deactivate of a game (with its products, variants and cover image); `Admin\GameController::confirmDelete()` / `delete()`.
+* `Controller\Admin\ProductRemovalController`, trait `Controller\Admin\ReportsProductRemoval` (audit entries and messages), templates `admin/products/delete.twig`, `admin/products/bulk.twig`, `admin/games/delete.twig`, script `public/assets/js/catalog.js`, routes `config/routes/catalog.php`, styles `public/assets/css/catalog.css`, texts `resources/lang/de/catalog.php`.

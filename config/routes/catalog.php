@@ -21,5 +21,7 @@ return static function (Router $r): void {
         $r->get('/products/{id:\d+}/delete', [Admin\ProductRemovalController::class, 'confirm']);
         $r->post('/products/{id:\d+}/delete', [Admin\ProductRemovalController::class, 'remove']);
         $r->post('/products/{id:\d+}/restore', [Admin\ProductRemovalController::class, 'restore']);
+        // Deleting a game: confirmation page (the deletion itself is POST /admin/games/{id}/delete in games.php).
+        $r->get('/games/{id:\d+}/delete', [Admin\GameController::class, 'confirmDelete']);
     });
 };

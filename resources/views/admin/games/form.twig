@@ -65,17 +65,20 @@
     <div class="card-header"><h2>{{ 'Products of this game'|t }}</h2></div>
     <div class="table-wrap"><table class="table">
         <tbody>
-        {% for p in products %}<tr><td><a href="/admin/products/{{ p.id }}/edit">{{ p.name }}</a></td><td>{% if not p.is_active %}<span class="badge badge-neutral">{{ 'inactive'|t }}</span>{% elseif not p.is_visible %}<span class="badge badge-neutral">{{ 'hidden'|t }}</span>{% endif %}</td></tr>
+        {% for p in products %}<tr><td><a href="/admin/products/{{ p.id }}/edit">{{ p.name }}</a></td><td>{% if p.archived_at %}<span class="badge badge-neutral">{{ 'archived'|t }}</span>{% elseif not p.is_active %}<span class="badge badge-neutral">{{ 'inactive'|t }}</span>{% elseif not p.is_visible %}<span class="badge badge-neutral">{{ 'hidden'|t }}</span>{% endif %}</td></tr>
         {% else %}<tr><td class="empty">{{ 'No products yet. Choose the game in the form of a game server product.'|t }}</td></tr>{% endfor %}
         </tbody>
     </table></div>
 </div>
 {% if can('products.manage') %}
-    {% if usage.products == 0 and usage.services == 0 %}
-    <form method="post" action="/admin/games/{{ g.id }}/delete" class="mt-2" data-confirm="{{ 'Delete this game?'|t }}">{{ csrf_field() }}<button class="btn btn-sm btn-outline text-danger" type="submit">{{ 'Delete game'|t }}</button></form>
-    {% else %}
-    <p class="small muted mt-2">{{ 'Products or services use this game, so it cannot be deleted. Deactivate it to hide it.'|t }}</p>
-    {% endif %}
+<link rel="stylesheet" href="{{ asset('css/catalog.css') }}">
+<section class="card catalog-danger" aria-labelledby="game-danger-title">
+    <div class="card-header"><h2 id="game-danger-title">{{ 'Delete game'|t }}</h2></div>
+    <div class="card-body">
+        <p>{{ 'A game that was never ordered is deleted with its server software, cover image and products. A game in use (services, orders) is deactivated instead; its unused products can be deleted and its used ones archived in the same step.'|t }}</p>
+        <a class="btn btn-outline text-danger" href="/admin/games/{{ g.id }}/delete">{{ 'Delete or deactivate…'|t }}</a>
+    </div>
+</section>
 {% endif %}
 {% endif %}
 {% endblock %}

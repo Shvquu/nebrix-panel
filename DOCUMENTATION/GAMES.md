@@ -4,7 +4,7 @@ Game servers (Pterodactyl) are offered per game: visitors and customers first ch
 
 ## Games
 
-**Admin → Games** (navigation section *Sales*, below *Products*; `/admin/games`). Viewing needs `products.view`, creating, editing and deleting `products.manage` (re-checked by the controller). Every change is written to the audit log (`game.created`, `game.updated`, `game.deleted`).
+**Admin → Games** (navigation section *Sales*, below *Products*; `/admin/games`). Viewing needs `products.view`, creating, editing and deleting `products.manage` (re-checked by the controller). Every change is written to the audit log (`game.created`, `game.updated`, `game.deleted`, `game.deactivated`).
 
 | Field | Meaning |
 |---|---|
@@ -17,7 +17,7 @@ Game servers (Pterodactyl) are offered per game: visitors and customers first ch
 | Minimum memory / disk / CPU cores | Products of the game must include at least this much (the product form refuses less; a raised minimum lists the products below it on the game form). The game page shows them as "from …". |
 | Notes for the start | Plain text shown to customers on their game server (e.g. "The first start downloads the game files"). |
 
-A game that products or services refer to cannot be deleted – deactivate it.
+A game is deleted only after a confirmation page and while no service, order item or software change refers to it; its products can be deleted (never used) or archived (in use) in the same step, otherwise the game is deactivated instead – see [CATALOG.md](CATALOG.md#delete-a-game).
 
 ## Products
 

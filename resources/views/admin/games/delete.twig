@@ -1,0 +1,98 @@
+{% extends 'layouts/admin.twig' %}
+{% import 'macros/icons.twig' as i %}
+{% set r = report %}
+{% set refs = r.references %}
+{% block title %}{{ (r.deletable ? 'Delete game' : 'Deactivate game')|t }}{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ asset('css/catalog.css') }}">
+<div class="page-header">
+    <div>
+        <h1>{{ (r.deletable ? 'Delete game' : 'Deactivate game')|t }}: {{ game.name }}</h1>
+        <p class="muted"><span class="mono">/products/gameserver/{{ game.slug }}</span> · <span class="badge {{ game.is_active ? 'badge-success' : 'badge-neutral' }}">{{ (game.is_active ? 'active' : 'inactive')|t }}</span> · <a href="/admin/games/{{ game.id }}">&larr; {{ 'Back to the game'|t }}</a></p>
+    </div>
+</div>
+
+<section class="catalog-verdict {{ r.deletable ? 'is-delete' : 'is-archive' }}" aria-labelledby="verdict-title">
+    <span class="catalog-verdict-icon">{{ i.icon(r.deletable ? 'check' : 'alert') }}</span>
+    <div>
+        {% if r.deletable %}
+        <h2 id="verdict-title">{{ 'This game was never ordered. It can be deleted.'|t }}</h2>
+        <p>{{ 'Deleting removes the game, :variants, its cover image and the products listed below with their catalog references. It cannot be undone.'|t({variants: ':n server software variant|:n server software variants'|plural(r.variants)}) }}</p>
+        {% else %}
+        <h2 id="verdict-title">{{ 'This game is in use and can only be deactivated.'|t }}</h2>
+        <p>
+            {% set parts = [] %}
+            {% if refs.services > 0 %}{% set parts = parts|merge([':n service|:n services'|plural(refs.services)]) %}{% endif %}
+            {% if refs.order_items > 0 %}{% set parts = parts|merge([':n order item|:n order items'|plural(refs.order_items)]) %}{% endif %}
+            {% if refs.software_changes > 0 %}{% set parts = parts|merge([':n software change|:n software changes'|plural(refs.software_changes)]) %}{% endif %}
+            {% if r.counts.archive + r.counts.unchanged > 0 %}{% set parts = parts|merge([':n product in use|:n products in use'|plural(r.counts.archive + r.counts.unchanged)]) %}{% endif %}
+            {{ 'Refer to it:'|t }} <strong>{{ parts|join(', ') }}</strong>.
+            {{ 'Their contracts and history keep the game, so it is never deleted.'|t }}
+        </p>
+        <ul class="catalog-facts">
+            <li>{{ 'A deactivated game and its products cannot be ordered and disappear from the website.'|t }}</li>
+            <li>{{ 'Existing game servers keep running and renewing; orders and invoices keep the name of the game.'|t }}</li>
+            <li>{{ 'Unused products of the game can be deleted and used ones archived in the same step.'|t }}</li>
+        </ul>
+        {% if r.services_by_status is not empty %}<p class="small">{% for status, n in r.services_by_status %}<span class="badge {{ status|status_class }}">{{ status|t }}: {{ n }}</span> {% endfor %}</p>{% endif %}
+        {% endif %}
+    </div>
+</section>
+
+<div class="card">
+    <div class="card-header"><h2>{{ 'Products of this game'|t }}</h2>{% if r.products is not empty %}<span class="small muted">{{ ':n to delete, :m to archive'|t({n: r.counts.delete, m: r.counts.archive}) }}</span>{% endif %}</div>
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th scope="col">{{ 'Product'|t }}</th><th scope="col">{{ 'In use by'|t }}</th><th scope="col">{{ 'Outcome'|t }}</th></tr></thead>
+        <tbody>
+        {% for row in r.products %}
+            {% set c = row.contracts %}
+            <tr>
+                <td><a href="/admin/products/{{ row.product.id }}/edit"><strong>{{ row.product.name }}</strong></a><div class="small muted mono">{{ row.product.slug }}</div></td>
+                <td class="small">
+                    {% if not c.used %}<span class="muted">{{ 'never used'|t }}</span>{% else %}
+                        {% set parts = [] %}
+                        {% if c.services > 0 %}{% set parts = parts|merge([':n service|:n services'|plural(c.services)]) %}{% endif %}
+                        {% if c.orders > 0 %}{% set parts = parts|merge([':n order|:n orders'|plural(c.orders)]) %}{% endif %}
+                        {% if c.changes > 0 %}{% set parts = parts|merge([':n package change|:n package changes'|plural(c.changes)]) %}{% endif %}
+                        {{ parts|join(', ') }}
+                    {% endif %}
+                </td>
+                <td class="catalog-outcome">
+                    {% if row.action == 'delete' %}<span class="badge badge-sentence badge-danger">{{ 'will be deleted'|t }}</span>
+                    {% elseif row.action == 'archive' %}<span class="badge badge-sentence badge-warning">{{ 'will be archived'|t }}</span>
+                    {% else %}<span class="badge badge-sentence badge-neutral">{{ 'archived already'|t }}</span>{% endif %}
+                </td>
+            </tr>
+        {% else %}<tr><td colspan="3" class="empty">{{ 'No products belong to this game.'|t }}</td></tr>{% endfor %}
+        </tbody>
+    </table></div>
+</div>
+
+<div class="card catalog-confirm">
+    <div class="card-body">
+        <p>{{ 'Everything is checked again when you confirm. If the game or one of its products is ordered in the meantime, the game is deactivated and the product archived instead.'|t }}</p>
+    </div>
+    <div class="card-footer form-actions">
+        {% if r.deletable %}
+        <form method="post" action="/admin/games/{{ game.id }}/delete" class="inline">
+            {{ csrf_field() }}<input type="hidden" name="mode" value="delete"><input type="hidden" name="products" value="1">
+            <button class="btn btn-danger" type="submit">{{ r.products is empty ? 'Delete game'|t : 'Delete the game and :n product|Delete the game and :n products'|plural(r.counts.delete) }}</button>
+        </form>
+        {% else %}
+            {% if r.counts.delete + r.counts.archive > 0 %}
+            <form method="post" action="/admin/games/{{ game.id }}/delete" class="inline">
+                {{ csrf_field() }}<input type="hidden" name="mode" value="deactivate"><input type="hidden" name="products" value="1">
+                <button class="btn btn-primary" type="submit">{{ 'Deactivate the game, delete :n and archive :m products'|t({n: r.counts.delete, m: r.counts.archive}) }}</button>
+            </form>
+            {% endif %}
+            {% if game.is_active %}
+            <form method="post" action="/admin/games/{{ game.id }}/delete" class="inline">
+                {{ csrf_field() }}<input type="hidden" name="mode" value="deactivate">
+                <button class="btn {{ r.counts.delete + r.counts.archive > 0 ? 'btn-outline' : 'btn-primary' }}" type="submit">{{ 'Only deactivate the game'|t }}</button>
+            </form>
+            {% endif %}
+        {% endif %}
+        <a class="btn btn-outline" href="/admin/games/{{ game.id }}">{{ 'Cancel'|t }}</a>
+    </div>
+</div>
+{% endblock %}

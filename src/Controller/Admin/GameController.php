@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Nebrix\Controller\Admin;
 
 use Nebrix\Authorization\Permission;
+use Nebrix\Catalog\ProductRemoval;
 use Nebrix\Game\GameImageStore;
+use Nebrix\Game\GameRemoval;
 use Nebrix\Game\GameRepository;
 use Nebrix\Game\GameVariantRepository;
 use Nebrix\Game\GameVariantService;
@@ -23,17 +25,22 @@ use RuntimeException;
  * Game catalog (Admin → Games): the games customers choose before they
  * order a game server, with texts, cover image and the Pterodactyl mapping.
  * Viewing needs products.view, changes products.manage (re-checked here);
- * every change is audit-logged. A game that products or services refer to
- * cannot be deleted – deactivate it instead.
+ * every change is audit-logged. A game is deleted only after a confirmation
+ * page and while no service, order or software change refers to it; its
+ * products can be deleted (never used) or archived (in use) in the same
+ * step – otherwise it is deactivated instead (GameRemoval).
  */
 final class GameController extends Controller
 {
+    use ReportsProductRemoval;
+
     public function __construct(
         private readonly GameRepository $games,
         private readonly GameImageStore $images,
         private readonly LoggerInterface $logger,
         private readonly GameVariantRepository $variants,
         private readonly GameVariantService $variantService,
+        private readonly GameRemoval $removal,
     ) {
     }
 
@@ -89,22 +96,73 @@ final class GameController extends Controller
         return $this->redirect('/admin/games/' . $id);
     }
 
-    public function delete(Request $request, int $id): Response
+    /**
+     * Confirmation page of "Delete game": what refers to the game and what
+     * happens to each of its products.
+     */
+    public function confirmDelete(Request $request, int $id): Response
     {
         $this->authorize($request, Permission::PRODUCTS_MANAGE);
         $game = $this->games->find($id) ?? throw HttpException::notFound();
-        $usage = $this->games->usage($id);
-        if ($usage['products'] > 0 || $usage['services'] > 0) {
-            $this->flash($request, 'error', 'Products or services use this game. Deactivate it instead.');
 
-            return $this->redirect('/admin/games/' . $id);
+        return $this->render($request, 'admin/games/delete.twig', [
+            'game' => $game,
+            'report' => $this->removal->report($game),
+            'categories' => \Nebrix\Catalog\ProductCategory::labels(),
+        ]);
+    }
+
+    /**
+     * Deletes the game (mode=delete, the default) or deactivates it
+     * (mode=deactivate); products=1 first deletes its unused and archives
+     * its used products. A game that is still referenced is deactivated
+     * when its products were handled, else the deletion is refused.
+     */
+    public function delete(Request $request, int $id): Response
+    {
+        $this->authorize($request, Permission::PRODUCTS_MANAGE);
+        $this->games->find($id) ?? throw HttpException::notFound();
+        $deactivate = $request->string('mode') === 'deactivate';
+        $outcome = $this->removal->remove($id, $request->string('products') === '1', $deactivate);
+        $game = $outcome['game'] ?? throw HttpException::notFound();
+
+        $deleted = 0;
+        $archived = 0;
+        $deactivations = [];
+        foreach ($outcome['products'] as $product) {
+            $this->auditOutcome($request, $product);
+            $deleted += $product['result'] === ProductRemoval::DELETED ? 1 : 0;
+            $archived += $product['result'] === ProductRemoval::ARCHIVED ? 1 : 0;
+            if ($product['result'] === ProductRemoval::DELETED) {
+                array_push($deactivations, ...$this->deactivations($product['cleaned']));
+            }
         }
-        $this->games->delete($id);
-        $this->images->delete($game['image'] !== null ? (string) $game['image'] : null);
-        $this->audit($request, 'game.deleted', 'game', $id, ['slug' => $game['slug']]);
-        $this->flash($request, 'success', 'Game deleted.');
+        $translator = $this->container->get(\Nebrix\View\Translator::class);
+        $summary = $outcome['products'] !== [] ? ' ' . $translator->translate('Products: :deleted deleted, :archived archived.', ['deleted' => (string) $deleted, 'archived' => (string) $archived]) : '';
+        if ($deactivations !== []) {
+            $this->flash($request, 'warning', implode(' ', $deactivations));
+        }
 
-        return $this->redirect('/admin/games');
+        switch ($outcome['result']) {
+            case GameRemoval::DELETED:
+                $this->audit($request, 'game.deleted', 'game', $id, ['slug' => $game['slug'], 'name' => $game['name'], 'products_deleted' => $deleted]);
+                $this->flash($request, 'success', $translator->translate('The game ":name" has been deleted.', ['name' => (string) $game['name']]) . $summary);
+
+                return $this->redirect('/admin/games');
+            case GameRemoval::DEACTIVATED:
+            case GameRemoval::UNCHANGED:
+                if ($outcome['result'] === GameRemoval::DEACTIVATED) {
+                    $this->audit($request, 'game.deactivated', 'game', $id, ['slug' => $game['slug'], 'products_deleted' => $deleted, 'products_archived' => $archived] + ($outcome['references'] ?? []));
+                }
+                $message = $deactivate ? 'The game has been deactivated. Its services keep running; it is no longer offered.' : 'The game is still in use (services, orders or archived products), so it has been deactivated instead of deleted.';
+                $this->flash($request, $deactivate ? 'success' : 'warning', $translator->translate($message) . $summary);
+
+                return $this->redirect('/admin/games/' . $id);
+            default:
+                $this->flash($request, 'error', 'Products, services or orders use this game. Delete it together with its products, or deactivate it.');
+
+                return $this->redirect('/admin/games/' . $id . '/delete');
+        }
     }
 
     /**
@@ -118,7 +176,7 @@ final class GameController extends Controller
             'usage' => $game !== null ? $this->games->usage((int) $game['id']) : null,
             'below_minimum' => $game !== null ? $this->games->productsBelowMinimum($game) : [],
             'products' => $game !== null ? $this->container->get(\Nebrix\Database\Connection::class)->fetchAll(
-                'SELECT `id`, `name`, `is_active`, `is_visible` FROM `nx_products` WHERE `game_id` = ? ORDER BY `sort_order`, `price` LIMIT 200',
+                'SELECT `id`, `name`, `is_active`, `is_visible`, `archived_at` FROM `nx_products` WHERE `game_id` = ? ORDER BY `archived_at` IS NOT NULL, `sort_order`, `price` LIMIT 200',
                 [(int) $game['id']],
             ) : [],
         ]);
