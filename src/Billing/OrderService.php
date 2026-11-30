@@ -73,6 +73,7 @@ class OrderService
         private readonly Bundles\BundleService $bundles,
         private readonly AddonRepository $addons,
         private readonly \Nebrix\Settings\SettingsRepository $settings,
+        private readonly \Nebrix\Game\VariantChoice $variantChoice,
     ) {
     }
 
@@ -283,6 +284,12 @@ class OrderService
             foreach (ProductConfigurator::optionNames((string) $product['category']) as $name) {
                 $options[$name] = $configuration[$name];
             }
+        }
+        // Game servers: the server software (variant) must be one the product offers for this memory.
+        $variant = $this->variantChoice->resolve($product, $options['server_software'] ?? null, \Nebrix\Game\VariantOffer::memoryOf($product, $configuration));
+        unset($options['server_software']);
+        if ($variant !== null) {
+            $options['server_software'] = (int) $variant['id'];
         }
         $cycle = $cycle !== null && $cycle !== '' ? $cycle : (string) $product['billing_cycle'];
         if (!ProductPricing::offersCycle($product, $cycle)) {
@@ -655,6 +662,17 @@ class OrderService
                     }
                     $lines[$index]['configuration'] = ProductConfigurator::resolve($product, $line['configuration']);
                 }
+                // The server software may have been deactivated since the line was checked.
+                try {
+                    $variant = $this->variantChoice->resolve($product, $line['options']['server_software'] ?? null, \Nebrix\Game\VariantOffer::memoryOf($product, $lines[$index]['configuration']));
+                } catch (ValidationException) {
+                    throw new OrderException('The server software you chose is no longer available. Please check your order.');
+                }
+                unset($lines[$index]['options']['server_software']);
+                if ($variant !== null) {
+                    $lines[$index]['options']['server_software'] = (int) $variant['id'];
+                }
+                $lines[$index]['variant'] = $variant;
                 $lines[$index]['product'] = $product;
                 $units[(int) $product['id']] = ($units[(int) $product['id']] ?? 0) + 1;
             }
@@ -692,6 +710,8 @@ class OrderService
                 if ($line['configuration'] !== null) {
                     $resources = ' · ' . ProductConfigurator::summaryText($this->translator, $language, (string) $product['category'], $options);
                 }
+                $variant = $line['variant'] ?? null;
+                $softwareNote = is_array($variant) ? ' · ' . $this->translator->translateTo($language, 'Server software: :name', ['name' => (string) $variant['name']]) : '';
                 $promoBp = max($priced['promo_bp'], $priced['first_promo'] > 0 ? $priced['first_bp'] : 0);
                 $promoNote = $promoBp > 0 ? ' · ' . ($priced['sale'] !== null ? (string) $priced['sale']['name'] . ' ' : '') . $this->translator->translateTo($language, 'Promotion −:percent %', ['percent' => rtrim(rtrim(number_format($promoBp / 100, 2, '.', ''), '0'), '.')]) : '';
                 $bundleNote = $priced['bundle_discount'] > 0 && $prices['bundle'] !== null ? ' · ' . $this->translator->translateTo($language, 'Bundle :name', ['name' => (string) $prices['bundle']['name']]) : '';
@@ -704,7 +724,10 @@ class OrderService
                     'product_id' => (int) $product['id'],
                     'game_id' => is_string($gameName) ? $gameId : null,
                     'game_name' => is_string($gameName) ? mb_substr($gameName, 0, 100) : null,
-                    'description' => mb_substr(trim(sprintf('%s (%s)%s', $product['name'], $cycleLabel, $label !== '' ? ' – ' . $label : '')) . $domainNote . $resources . $promoNote . $bundleNote . ($priced['coupon'] > 0 || $priced['coupon_recurring'] > 0 || count($prices['lines']) === 1 ? $couponNote : ''), 0, 255),
+                    // The server software with its name as ordered.
+                    'game_variant_id' => is_array($variant) ? (int) $variant['id'] : null,
+                    'game_variant_name' => is_array($variant) ? mb_substr((string) $variant['name'], 0, 100) : null,
+                    'description' => mb_substr(trim(sprintf('%s (%s)%s', $product['name'], $cycleLabel, $label !== '' ? ' – ' . $label : '')) . $softwareNote . $domainNote . $resources . $promoNote . $bundleNote . ($priced['coupon'] > 0 || $priced['coupon_recurring'] > 0 || count($prices['lines']) === 1 ? $couponNote : ''), 0, 255),
                     'quantity' => 1,
                     'unit_price' => $priced['price'],
                     'setup_fee' => $priced['setup_fee'],

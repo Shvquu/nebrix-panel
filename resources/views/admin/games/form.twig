@@ -60,6 +60,7 @@
     {% if can('products.manage') %}<div class="form-actions"><button class="btn btn-primary" type="submit">{{ 'Save'|t }}</button></div>{% endif %}
 </form>
 {% if g %}
+{% include 'admin/games/_software.twig' with {g: g, software: software} only %}
 <div class="card mt-2">
     <div class="card-header"><h2>{{ 'Products of this game'|t }}</h2></div>
     <div class="table-wrap"><table class="table">

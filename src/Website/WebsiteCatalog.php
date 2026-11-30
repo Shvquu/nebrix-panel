@@ -12,6 +12,8 @@ use Nebrix\Catalog\ProductCategory;
 use Nebrix\Catalog\ProductConfigurator;
 use Nebrix\Catalog\ProductPricing;
 use Nebrix\Game\GameRepository;
+use Nebrix\Game\GameVariantRepository;
+use Nebrix\Game\VariantOffer;
 use Nebrix\Repository\ProductRepository;
 use Nebrix\Settings\SettingsRepository;
 
@@ -59,6 +61,7 @@ final class WebsiteCatalog
         private readonly SaleService $sales,
         private readonly GameRepository $games,
         private readonly CatalogCache $cache,
+        private readonly GameVariantRepository $variants,
     ) {
     }
 
@@ -69,7 +72,7 @@ final class WebsiteCatalog
      */
     public function forRequest(): self
     {
-        return new self($this->repository, $this->settings, $this->sales, $this->games, $this->cache);
+        return new self($this->repository, $this->settings, $this->sales, $this->games, $this->cache, $this->variants);
     }
 
     /**
@@ -413,10 +416,12 @@ final class WebsiteCatalog
             }
         }
         $histories = $this->repository->priceHistories(array_keys(array_filter($discounts, static fn (array $d): bool => $d['first_bp'] > 0)));
+        $variantsByGame = $games !== [] ? $this->variants->activeByGame() : [];
         $products = [];
         foreach ($rows as $product) {
             $id = (int) $product['id'];
-            $products[] = $this->present($product, $discounts[$id], $histories[$id] ?? [], $nowString);
+            $offered = ($product['game_id'] ?? null) !== null ? VariantOffer::forProduct($product, $variantsByGame[(int) $product['game_id']] ?? []) : [];
+            $products[] = $this->present($product, $discounts[$id], $histories[$id] ?? [], $nowString) + ['variants' => self::variantChoices($product, $offered)];
             if ($discounts[$id]['first_bp'] > 0 && $discounts[$id]['starts_at'] === null) {
                 // No start: the window of the previous price ends now and moves with the clock.
                 foreach ($histories[$id] ?? [] as $cycleRows) {
@@ -592,6 +597,35 @@ final class WebsiteCatalog
         }
 
         return $sections;
+    }
+
+    /**
+     * Server software a card offers (same rules as the order, VariantChoice):
+     * packages list the variants their memory allows, configurators every
+     * variant with its minimum memory (the slider starts there). "selected"
+     * marks the variant used without a choice.
+     *
+     * @param array<string, mixed> $product
+     * @param list<array<string, mixed>> $offered VariantOffer::forProduct()
+     * @return list<array{id: int, name: string, description: string, min_memory_gb: int, selected: bool}>
+     */
+    private static function variantChoices(array $product, array $offered): array
+    {
+        $choices = VariantOffer::forPackage($product, $offered);
+        $default = VariantOffer::default($offered);
+        $selected = $default !== null && in_array($default, $choices, true) ? $default : VariantOffer::default($choices);
+        $list = [];
+        foreach ($choices as $variant) {
+            $list[] = [
+                'id' => (int) $variant['id'],
+                'name' => (string) $variant['name'],
+                'description' => (string) ($variant['description'] ?? ''),
+                'min_memory_gb' => (int) ceil((int) ($variant['min_memory_mb'] ?? 0) / 1024),
+                'selected' => $selected !== null && (int) $selected['id'] === (int) $variant['id'],
+            ];
+        }
+
+        return $list;
     }
 
     /**

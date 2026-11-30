@@ -153,6 +153,8 @@ final class ProductCategory
                 ] + ProductConfigurator::configFields(self::MINECRAFT),
                 'options' => [
                     'server_name' => ['label' => 'Server name', 'rules' => 'required|string|max:60|regex:/^[\p{L}\p{N} ._-]+$/u'],
+                    // Server software (game variant ID): checked against the variants the product offers (Nebrix\Game\VariantChoice).
+                    'server_software' => ['label' => 'Server software', 'rules' => 'nullable|int|min:1|max:4294967295', 'type' => 'game_variant', 'omit_empty' => true, 'help' => 'Empty = the default software of the game.'],
                 ],
             ],
             self::TEAMSPEAK => [

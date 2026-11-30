@@ -1,0 +1,17 @@
+{# Server software of a game server order (option "server_software"). Parameters: name, software (StoreController::softwareChoice()), configurator (the configurator form above holds the select). The order checks the choice again. #}
+{% set selected = software.choices|filter(v => v.id == software.selected)|first %}
+{% if software.choices|length > 1 and not configurator %}
+    {% set current = old(name, software.selected ~ '') ~ '' %}
+    <div class="form-row">
+        <label for="f-{{ name }}">{{ 'Server software'|t }}</label>
+        <select id="f-{{ name }}" name="{{ name }}" class="{{ error(name) ? 'is-invalid' : '' }}" aria-describedby="f-{{ name }}-help">
+            {% for v in software.choices %}<option value="{{ v.id }}"{% if current == (v.id ~ '') %} selected{% endif %}>{{ v.name }}</option>{% endfor %}
+        </select>
+        <div class="help" id="f-{{ name }}-help">{% for v in software.choices %}{% if v.description %}<span class="d-block"><strong>{{ v.name }}:</strong> {{ v.description }}</span>{% endif %}{% endfor %}{% if software.offered > software.choices|length %}<span class="d-block">{{ 'Other server software needs a package with more memory.'|t }}</span>{% endif %}</div>
+        {% if error(name) %}<div class="field-error">{{ error(name)|t }}</div>{% endif %}
+    </div>
+{% elseif selected %}
+    <input type="hidden" name="{{ name }}" value="{{ selected.id }}">
+    <p class="small muted software-choice-note">{{ 'Server software'|t }}: <strong>{{ selected.name }}</strong>{% if not configurator and software.offered > 1 %} · {{ 'Other server software needs a package with more memory.'|t }}{% endif %}</p>
+    {% if error(name) %}<div class="field-error">{{ error(name)|t }}</div>{% endif %}
+{% endif %}

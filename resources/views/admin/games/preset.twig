@@ -1,0 +1,88 @@
+{% extends 'layouts/admin.twig' %}
+{% import 'macros/forms.twig' as f %}
+{% block title %}{{ 'Import game catalog preset'|t }}{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>{{ 'Import game catalog preset'|t }}</h1><p class="muted">{{ 'Creates :n popular games with German texts, placeholder covers, server software from Pterodactyl and products with prices. Nothing that exists is overwritten.'|t({n: games}) }} · <a href="/admin/games">&larr; {{ 'Games'|t }}</a></p></div></div>
+{% if integrations is empty %}
+    <div class="alert alert-warning">{{ 'Add and enable a Pterodactyl integration first (Admin → Integrations).'|t }}</div>
+{% elseif not result %}
+<form method="post" action="/admin/games/preset/preview" class="card" novalidate>
+    {{ csrf_field() }}
+    <div class="card-body form-grid">
+        {{ f.select('integration_id', 'Pterodactyl integration', integrations, input.integration_id, {help: 'The eggs of this panel are matched to the games by name; the products are set up on it.'}) }}
+        {{ f.input('location_id', 'Location ID (Pterodactyl)', input.location_id, 'number', {min: 1, help: 'Location of the new servers. Empty = the only location of the panel. Admin → Integrations → Resources lists the locations.'}) }}
+    </div>
+    <div class="card-footer"><button class="btn btn-primary" type="submit">{{ 'Show preview'|t }}</button></div>
+</form>
+{% endif %}
+
+{% set report = result ?: preview %}
+{% if report %}
+<div class="card mt-2" id="preset-report">
+    <div class="card-header">
+        <h2>{{ (result ? 'Result' : 'Preview')|t }}</h2>
+        <div class="small muted">{{ 'Pterodactyl :version · location :location'|t({version: report.generation == 2 ? '2.x' : '1.x', location: '#' ~ report.location ~ (report.location_name ? ' ' ~ report.location_name : '')}) }}</div>
+    </div>
+    <div class="card-body">
+        <ul class="preset-counts">
+            <li><strong>{{ report.counts.games }}</strong> {{ (result ? 'games created' : 'new games')|t }}{% if report.counts.unmatched > 0 %} <span class="badge badge-sentence badge-warning">{{ ':n without egg (inactive)'|t({n: report.counts.unmatched}) }}</span>{% endif %}</li>
+            <li><strong>{{ report.counts.variants }}</strong> {{ 'server software variants'|t }}</li>
+            <li><strong>{{ report.counts.products }}</strong> {{ (result ? 'products created' : 'new products')|t }}</li>
+            <li><strong>{{ report.counts.games_skipped }}</strong> {{ 'games and'|t }} <strong>{{ report.counts.products_skipped }}</strong> {{ 'products skipped (already there)'|t }}</li>
+        </ul>
+        {% if report.counts.inexact > 0 %}<div class="alert alert-info">{{ 'Some prices cannot be shown with 19 % VAT and whole-cent net prices (e.g. 8,99 €). These products get the next lower price; they are marked below.'|t }}</div>{% endif %}
+        {% if preview and report.counts.games + report.counts.products > 0 %}
+        <form method="post" action="/admin/games/preset/import" class="gap">
+            {{ csrf_field() }}
+            {% for name, value in input %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+            <button class="btn btn-primary" type="submit">{{ 'Import now'|t }}</button>
+            <span class="small muted">{{ 'Prices are stored net; the website shows them incl. VAT. Adjust games and products afterwards as usual.'|t }}</span>
+        </form>
+        {% elseif preview %}
+        <p class="muted">{{ 'Everything of the preset already exists. Nothing to import.'|t }}</p>
+        {% endif %}
+        {% if result %}<p class="gap"><a class="btn btn-primary" href="/admin/games">{{ 'To the games'|t }}</a> <a class="btn btn-outline" href="/products/gameserver" target="_blank" rel="noopener">{{ 'Open the game picker'|t }}</a></p>{% endif %}
+    </div>
+    <div class="table-wrap"><table class="table preset-table">
+        <caption class="sr-only">{{ (result ? 'Result' : 'Preview')|t }}</caption>
+        <thead><tr><th scope="col">{{ 'Game'|t }}</th><th scope="col">{{ 'Server software (from Pterodactyl)'|t }}</th><th scope="col">{{ 'Products'|t }}</th></tr></thead>
+        <tbody>
+        {% for g in report.games %}
+            <tr>
+                <td class="preset-game">
+                    <strong>{% if g.id is defined %}<a href="/admin/games/{{ g.id }}">{{ g.name }}</a>{% else %}{{ g.name }}{% endif %}</strong>
+                    <div class="small muted mono">/products/gameserver/{{ g.slug }}</div>
+                    {% if g.action == 'skip' %}<span class="badge badge-sentence badge-neutral">{{ 'exists – skipped'|t }}</span>
+                    {% elseif g.active %}<span class="badge badge-sentence badge-success">{{ (result ? 'created, active' : 'new, active')|t }}</span>
+                    {% else %}<span class="badge badge-sentence badge-warning">{{ (result ? 'created, inactive' : 'new, inactive')|t }}</span>{% endif %}
+                    {% if g.query %}<div class="small muted">{{ 'Status query'|t }}: {{ g.query == 'minecraft' ? 'Minecraft (Server List Ping)' : 'Steam / Source (A2S_INFO)' }}</div>{% endif %}
+                </td>
+                <td>
+                    {% if g.matched is empty %}
+                        <span class="badge badge-sentence badge-warning">{{ 'Assign an egg'|t }}</span>
+                        <div class="small muted">{{ 'No egg of the panel matches. Load the server software on the game page and activate the game and its products afterwards.'|t }}</div>
+                    {% else %}
+                        <ul class="preset-eggs">
+                        {% for m in g.matched %}<li><strong>{{ m.variant }}</strong> ← <span class="mono small">{{ m.egg }} #{{ m.egg_id }}{{ m.nest_id ? ' · ' ~ 'Nest'|t ~ ' ' ~ m.nest_id : '' }}</span>{% if m.default %} <span class="badge badge-success">{{ 'Default'|t }}</span>{% endif %}{% if m.loader %} <span class="badge badge-neutral">{{ m.loader }}</span>{% endif %}</li>{% endfor %}
+                        </ul>
+                        {% if g.missing is not empty %}<div class="small muted">{{ 'Not in the panel:'|t }} {{ g.missing|join(', ') }}</div>{% endif %}
+                    {% endif %}
+                </td>
+                <td>
+                    <ul class="preset-products">
+                    {% for p in g.products %}
+                        <li class="{{ p.action == 'skip' ? 'muted' : '' }}">{{ p.name }}{% if p.kind == 'configurator' %} <span class="badge badge-info">{{ 'Configurator'|t }}</span>{% endif %}
+                            · <strong>{{ p.gross|money('EUR') }}</strong> <span class="small muted">({{ p.net|money('EUR') }} {{ 'net'|t }})</span>
+                            {% if not p.exact %}<span class="badge badge-sentence badge-warning" title="{{ 'Target'|t }}: {{ p.gross_target|money('EUR') }}">{{ 'instead of :price'|t({price: p.gross_target|money('EUR')}) }}</span>{% endif %}
+                            {% if p.action == 'skip' %}<span class="badge badge-neutral">{{ 'skipped'|t }}</span>{% elseif not p.active %}<span class="badge badge-neutral">{{ 'inactive'|t }}</span>{% endif %}
+                        </li>
+                    {% endfor %}
+                    </ul>
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table></div>
+</div>
+{% endif %}
+{% endblock %}

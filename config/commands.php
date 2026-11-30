@@ -20,4 +20,5 @@ return [
     'legacy:import' => Command\LegacyImportCommand::class,
     'console:proxy' => Command\ConsoleProxyCommand::class,
     'db:triggers' => Command\DbTriggersCommand::class,
+    'games:import-preset' => Command\GamesImportPresetCommand::class,
 ];

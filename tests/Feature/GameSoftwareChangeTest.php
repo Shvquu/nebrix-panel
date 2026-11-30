@@ -1,0 +1,289 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Nebrix\Tests\Feature;
+
+use DateTimeImmutable;
+use GuzzleHttp\ClientInterface;
+use Nebrix\Auth\User;
+use Nebrix\Core\Config;
+use Nebrix\Game\GameRepository;
+use Nebrix\Game\GameVariantRepository;
+use Nebrix\Game\SoftwareChangeJob;
+use Nebrix\Game\SoftwareChangeService;
+use Nebrix\Integration\IntegrationException;
+use Nebrix\Integration\IntegrationLogger;
+use Nebrix\Integration\IntegrationManager;
+use Nebrix\Integration\IntegrationRepository;
+use Nebrix\Live\LiveStatus;
+use Nebrix\Live\Mods\ModInstaller;
+use Nebrix\Live\TrackedTasks;
+use Nebrix\Security\UrlGuard;
+use Nebrix\Service\ServiceRepository;
+use Nebrix\Tests\FeatureTestCase;
+use Nebrix\Tests\Support\FakeHttp;
+use Nebrix\Tests\Support\FakePterodactyl;
+use Nebrix\Tests\Support\MarketingTestHelpers;
+
+/**
+ * "Change software" of a game server (fake Pterodactyl panel 1.x and 2.x,
+ * tested against a mock only): choices, confirmation, the queued job
+ * (PATCH startup with the variant's egg, image and variables, then the
+ * reinstall), the task in the live status until the reinstall ends, the
+ * mod loader following the new variant, refusal while tasks run, failures
+ * and permissions (owner, team members, customer group, staff).
+ */
+final class GameSoftwareChangeTest extends FeatureTestCase
+{
+    use MarketingTestHelpers;
+
+    private FakeHttp $http;
+
+    private FakePterodactyl $panel;
+
+    private User $owner;
+
+    private int $service;
+
+    /** @var array<string, int> */
+    private array $variants = [];
+
+    private function setUpServer(int $version = 1): void
+    {
+        $this->clock()->freeze(new DateTimeImmutable('2026-11-30 12:00:00'));
+        $this->http = new FakeHttp();
+        $container = $this->app->container();
+        $container->set(ClientInterface::class, fn (): ClientInterface => $this->http->client());
+        $container->set(IntegrationManager::class, fn ($c): IntegrationManager => new IntegrationManager($c->get(IntegrationRepository::class), $c->get(ClientInterface::class), $c->get(UrlGuard::class), $c->get(IntegrationLogger::class), $c->get(Config::class)));
+        $this->panel = (new FakePterodactyl($this->http, $version))
+            ->egg(5, 'Vanilla Minecraft', ['Java 21' => 'ghcr.io/pterodactyl/yolks:java_21'], ['VANILLA_VERSION' => 'latest', 'SERVER_JARFILE' => 'server.jar'])
+            ->egg(6, 'Paper', ['Java 21' => 'ghcr.io/pterodactyl/yolks:java_21'], ['MINECRAFT_VERSION' => 'latest', 'SERVER_JARFILE' => 'server.jar'])
+            ->egg(7, 'Forge Minecraft', ['Java 21' => 'ghcr.io/pterodactyl/yolks:java_21', 'Java 17' => 'ghcr.io/pterodactyl/yolks:java_17'], ['MC_VERSION' => 'latest', 'SERVER_JARFILE' => 'server.jar']);
+        $integration = $container->get(IntegrationRepository::class)->create('pterodactyl', 'Games', true, ['base_url' => 'https://203.0.113.20', 'verify_tls' => true, 'api_version' => (string) $version], ['application_api_key' => 'ptla_' . str_repeat('a', 40), 'client_api_key' => 'ptlc_' . str_repeat('b', 40)]);
+        $games = $container->get(GameRepository::class);
+        $game = $games->save(null, ['slug' => 'minecraft', 'name' => 'Minecraft', 'is_active' => 1, 'sort_order' => 0, 'nest_id' => 1, 'egg_id' => 5, 'environment' => '{"VANILLA_VERSION": "1.21.1"}', 'mods_enabled' => 1, 'mod_loader' => 'paper']);
+        $rust = $games->save(null, ['slug' => 'rust', 'name' => 'Rust', 'is_active' => 1, 'sort_order' => 1, 'egg_id' => 12]);
+        $repo = $container->get(GameVariantRepository::class);
+        $add = static fn (int $gameId, int $egg, string $name, array $extra = []): int => $repo->save(null, $extra + [
+            'game_id' => $gameId, 'integration_id' => $integration, 'nest_id' => 1, 'egg_id' => $egg, 'name' => $name, 'sort' => $egg, 'is_default' => 0, 'active' => 1, 'available' => 1, 'egg_name' => $name,
+        ]);
+        $this->variants = [
+            'Vanilla' => $add($game, 5, 'Vanilla', ['is_default' => 1]),
+            'Paper' => $add($game, 6, 'Paper', ['mod_loader' => 'paper']),
+            'Forge' => $add($game, 7, 'Forge', ['min_memory_mb' => 8192, 'docker_image' => 'ghcr.io/pterodactyl/yolks:java_17', 'mod_loader' => 'forge']),
+            'Huge' => $add($game, 8, 'Huge', ['min_memory_mb' => 32768]),
+            'Old' => $add($game, 9, 'Old', ['active' => 0]),
+            'Rust' => $add($rust, 12, 'Rust', ['is_default' => 1]),
+        ];
+        $this->owner = $this->createUser();
+        $services = $container->get(ServiceRepository::class);
+        $this->service = $services->create([
+            'user_id' => $this->owner->id, 'integration_id' => $integration, 'category' => 'minecraft', 'name' => 'Survival', 'status' => 'active', 'billing_cycle' => 'monthly',
+            'recurring_amount' => 899, 'tax_rate_bp' => 1900, 'currency' => 'EUR', 'next_due_at' => '2026-12-30 00:00:00',
+            'config' => ['location_id' => 1, 'memory_mb' => 8192, 'disk_mb' => 20480, 'cpu_percent' => 200, 'backups' => 2, 'environment' => '{"SERVER_JARFILE": "custom.jar", "UNKNOWN_VAR": "x"}'],
+            'game_id' => $game, 'game_name' => 'Minecraft', 'game_variant_id' => $this->variants['Paper'], 'game_variant_name' => 'Paper',
+        ]);
+        $services->mergeRemote($this->service, ['server_id' => 900, 'identifier' => '1a7ce997']);
+    }
+
+    private function changeTo(string $variant, bool $confirm = true, string $prefix = ''): \Nebrix\Http\Response
+    {
+        return $this->post($prefix . '/services/' . $this->service . '/software', ['variant' => (string) $this->variants[$variant]] + ($confirm ? ['confirm' => '1'] : []));
+    }
+
+    private function changes(): int
+    {
+        return (int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_game_software_changes');
+    }
+
+    private function runJob(): void
+    {
+        $payload = json_decode((string) $this->db->fetchValue("SELECT payload FROM nx_jobs WHERE type = 'game.software_change' ORDER BY id DESC LIMIT 1"), true);
+        $this->app->container()->get(SoftwareChangeJob::class)->handle(is_array($payload) ? $payload : []);
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    public static function panelVersions(): array
+    {
+        return ['Pterodactyl 1.x' => [1], 'Pterodactyl 2.x' => [2]];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('panelVersions')]
+    public function testOwnerChangesTheSoftwareAndTheServerIsReinstalled(int $version): void
+    {
+        $this->setUpServer($version);
+        $this->actingAs($this->owner);
+
+        $page = $this->get('/services/' . $this->service . '/software');
+        self::assertSame(200, $page->status());
+        foreach (['The server will be reinstalled.', 'value="' . $this->variants['Vanilla'] . '"', 'value="' . $this->variants['Forge'] . '"', 'Create a backup now', 'name="confirm"'] as $text) {
+            self::assertStringContainsString($text, $page->body());
+        }
+        foreach (['value="' . $this->variants['Paper'] . '"', 'value="' . $this->variants['Huge'] . '"', 'value="' . $this->variants['Old'] . '"', 'value="' . $this->variants['Rust'] . '"'] as $text) {
+            self::assertStringNotContainsString($text, $page->body(), 'Not the current one, not too large, no inactive ones, none of another game.');
+        }
+        self::assertStringContainsString('/services/' . $this->service . '/software', $this->get('/services/' . $this->service)->body(), 'The service page links the change.');
+
+        // Without the confirmation nothing happens.
+        $this->changeTo('Forge', false);
+        self::assertSame(0, $this->changes());
+
+        $this->assertRedirect($this->changeTo('Forge'), '/services/' . $this->service);
+        $change = $this->db->fetchOne('SELECT * FROM nx_game_software_changes') ?? [];
+        self::assertSame(['queued', 'Paper', 'Forge', 0], [$change['status'], $change['from_name'], $change['to_name'], (int) $change['by_staff']]);
+        self::assertSame('running', $this->db->fetchValue("SELECT status FROM nx_service_tasks WHERE service_id = ? AND kind = 'software_change'", [$this->service]));
+        self::assertSame(1, (int) $this->db->fetchValue("SELECT COUNT(*) FROM nx_audit_log WHERE action = 'service.software_change_requested' AND target_id = ?", [$this->service]));
+        // The live status shows the task.
+        $tasks = $this->app->container()->get(LiveStatus::class)->forService($this->service)['tasks'] ?? [];
+        self::assertSame('software_change', $tasks[0]['kind'] ?? null);
+        self::assertSame([], $this->http->requests('PATCH', '/api/application/servers/900/startup'), 'Nothing is changed before the job runs.');
+
+        $this->runJob();
+        $patch = $this->http->requests('PATCH', '/api/application/servers/900/startup');
+        self::assertCount(1, $patch);
+        self::assertSame([
+            'egg' => 7,
+            'startup' => 'java -jar {{SERVER_JARFILE}}',
+            'image' => 'ghcr.io/pterodactyl/yolks:java_17',
+            // Egg defaults + product values for variables the egg has (the game's values belong to the game's egg).
+            'environment' => ['MC_VERSION' => 'latest', 'SERVER_JARFILE' => 'custom.jar'],
+            'skip_scripts' => false,
+        ], FakeHttp::json($patch[0]));
+        self::assertCount(1, $this->http->requests('GET', $version === 1 ? '/api/application/nests/1/eggs/7' : '/api/application/eggs/7'));
+        self::assertCount(1, $this->http->requests('POST', '/api/application/servers/900/reinstall'));
+        $paths = array_map(static fn (array $e): string => $e['request']->getMethod() . ' ' . $e['request']->getUri()->getPath(), $this->http->history);
+        self::assertLessThan(array_search('POST /api/application/servers/900/reinstall', $paths, true), array_search('PATCH /api/application/servers/900/startup', $paths, true), 'Egg first, then the reinstall.');
+
+        $service = $this->app->container()->get(ServiceRepository::class)->find($this->service);
+        self::assertSame([$this->variants['Forge'], 'Forge'], [(int) $service?->attributes['game_variant_id'], $service?->attributes['game_variant_name']]);
+        self::assertSame('reinstalling', $this->db->fetchValue('SELECT status FROM nx_game_software_changes'));
+        self::assertSame(1, (int) $this->db->fetchValue("SELECT COUNT(*) FROM nx_audit_log WHERE action = 'service.software_changed'"));
+        // The mod installer follows the new software.
+        self::assertSame(['forge', 'mods'], array_values(array_intersect_key($this->app->container()->get(ModInstaller::class)->settingsFor($service ?? throw new \RuntimeException()) ?? [], ['loader' => 1, 'directory' => 1])));
+
+        // Running the job again changes nothing (idempotent).
+        $this->runJob();
+        self::assertCount(1, $this->http->requests('POST', '/api/application/servers/900/reinstall'));
+
+        // The scheduler follows the reinstall until Pterodactyl reports the server ready.
+        $tracked = $this->app->container()->get(TrackedTasks::class);
+        self::assertSame(0, $tracked->poll());
+        $this->panel->serverStatus = null;
+        self::assertSame(1, $tracked->poll());
+        self::assertSame('done', $this->db->fetchValue('SELECT status FROM nx_game_software_changes'));
+        self::assertSame('done', $this->db->fetchValue("SELECT status FROM nx_service_tasks WHERE kind = 'software_change'"));
+        self::assertSame([], $this->app->container()->get(LiveStatus::class)->forService($this->service)['tasks'] ?? []);
+    }
+
+    public function testRefusedWhileTasksRunAndForInvalidChoices(): void
+    {
+        $this->setUpServer();
+        $this->actingAs($this->owner);
+
+        // A backup is running.
+        $this->db->insert('nx_service_tasks', ['service_id' => $this->service, 'kind' => 'backup_create', 'status' => 'running', 'created_at' => '2026-11-30 11:59:00', 'updated_at' => '2026-11-30 11:59:00']);
+        self::assertStringContainsString('Another task of this server is still running.', $this->get('/services/' . $this->service . '/software')->body());
+        $this->changeTo('Forge');
+        self::assertSame(0, $this->changes());
+        $this->db->run("UPDATE nx_service_tasks SET status = 'done'");
+
+        // Invalid choices: the current one, too large, inactive, another game, unknown.
+        foreach (['Paper', 'Huge', 'Old', 'Rust'] as $variant) {
+            $this->changeTo($variant);
+            self::assertSame(0, $this->changes(), $variant);
+        }
+        $this->post('/services/' . $this->service . '/software', ['variant' => '999999', 'confirm' => '1']);
+        self::assertSame(0, $this->changes());
+
+        // One change at a time.
+        $this->changeTo('Forge');
+        $this->changeTo('Vanilla');
+        self::assertSame(1, $this->changes());
+
+        // Not while the server is suspended.
+        $this->db->run("UPDATE nx_game_software_changes SET status = 'done'");
+        $this->db->run("UPDATE nx_service_tasks SET status = 'done'");
+        $this->db->run("UPDATE nx_services SET status = 'suspended' WHERE id = ?", [$this->service]);
+        self::assertSame(404, $this->get('/services/' . $this->service . '/software')->status());
+        self::assertSame(404, $this->changeTo('Vanilla')->status());
+    }
+
+    public function testFailuresEndTheChangeWithoutTouchingTheService(): void
+    {
+        $this->setUpServer();
+        $this->actingAs($this->owner);
+        $this->changeTo('Forge');
+        $this->panel->failStartup = 422;
+        try {
+            $this->runJob();
+            self::fail('The job fails while Pterodactyl refuses.');
+        } catch (IntegrationException) {
+        }
+        self::assertSame([], $this->http->requests('POST', '/api/application/servers/900/reinstall'), 'No reinstall without the new egg.');
+        $payload = json_decode((string) $this->db->fetchValue("SELECT payload FROM nx_jobs WHERE type = 'game.software_change'"), true);
+        $this->app->container()->get(SoftwareChangeJob::class)->failed(is_array($payload) ? $payload : [], 'HTTP 422');
+        self::assertSame(['failed', 'HTTP 422'], array_values($this->db->fetchOne('SELECT status, error FROM nx_game_software_changes') ?? []));
+        self::assertSame('failed', $this->db->fetchValue("SELECT status FROM nx_service_tasks WHERE kind = 'software_change'"));
+        self::assertSame('Paper', $this->db->fetchValue('SELECT game_variant_name FROM nx_services WHERE id = ?', [$this->service]));
+        $page = $this->get('/services/' . $this->service . '/software')->body();
+        self::assertStringContainsString('The change did not succeed. Our team has been notified.', $page);
+        self::assertStringNotContainsString('HTTP 422', $page, 'Details are for staff only.');
+    }
+
+    public function testTeamMembersAndCustomerGroupsFollowTheManagePermission(): void
+    {
+        $this->setUpServer();
+        $member = $this->createUser();
+        $this->db->insert('nx_account_members', [
+            'owner_id' => $this->owner->id, 'member_id' => $member->id, 'email' => $member->email, 'permissions' => 'services.view',
+            'all_services' => 1, 'status' => 'active', 'created_at' => '2026-11-01 00:00:00', 'updated_at' => '2026-11-01 00:00:00',
+        ]);
+        $this->actingAs($member);
+        self::assertSame(404, $this->get('/services/' . $this->service . '/software')->status());
+        self::assertSame(404, $this->changeTo('Forge')->status());
+        self::assertStringNotContainsString('/software', $this->get('/services/' . $this->service)->body());
+
+        $this->db->run("UPDATE nx_account_members SET permissions = 'services.view,services.manage' WHERE member_id = ?", [$member->id]);
+        self::assertSame(200, $this->get('/services/' . $this->service . '/software')->status());
+
+        // The owner's customer group may not manage services: nobody of the team may.
+        $group = $this->db->insert('nx_customer_groups', ['name' => 'Locked', 'discount_bp' => 0, 'can_order' => 1, 'can_manage_services' => 0, 'created_at' => '2026-11-01 00:00:00', 'updated_at' => '2026-11-01 00:00:00']);
+        $this->db->run('UPDATE nx_users SET customer_group_id = ? WHERE id = ?', [$group, $this->owner->id]);
+        self::assertSame(404, $this->get('/services/' . $this->service . '/software')->status());
+        $this->actingAs($this->owner);
+        self::assertSame(404, $this->changeTo('Forge')->status());
+
+        // Other customers never see it.
+        $this->db->run('UPDATE nx_users SET customer_group_id = NULL WHERE id = ?', [$this->owner->id]);
+        $this->actingAs($this->createUser());
+        self::assertSame(404, $this->get('/services/' . $this->service . '/software')->status());
+        self::assertSame(404, $this->changeTo('Forge')->status());
+        self::assertSame(0, $this->changes());
+    }
+
+    public function testStaffChangeTheSoftwareFromTheAdminServicePage(): void
+    {
+        $this->setUpServer();
+        $this->actingAs($this->staffWith(['services.view']));
+        self::assertSame(403, $this->get('/admin/services/' . $this->service . '/software')->status());
+        self::assertSame(403, $this->changeTo('Vanilla', true, '/admin')->status());
+
+        $staff = $this->staffWith(['services.view', 'services.manage']);
+        $this->actingAs($staff);
+        self::assertStringContainsString('/admin/services/' . $this->service . '/software', $this->get('/admin/services/' . $this->service)->body());
+        self::assertSame(200, $this->get('/admin/services/' . $this->service . '/software')->status());
+        $this->assertRedirect($this->changeTo('Vanilla', true, '/admin'), '/admin/services/' . $this->service);
+        self::assertSame([1, $staff->id], array_map('intval', array_values($this->db->fetchOne('SELECT by_staff, requested_by FROM nx_game_software_changes') ?? [])));
+
+        $this->runJob();
+        // Vanilla uses the game's egg: the game's values apply, the product's win; unknown variables are dropped.
+        $patch = FakeHttp::json($this->http->requests('PATCH', '/api/application/servers/900/startup')[0]);
+        self::assertSame([5, 'ghcr.io/pterodactyl/yolks:java_21', ['VANILLA_VERSION' => '1.21.1', 'SERVER_JARFILE' => 'custom.jar']], [$patch['egg'], $patch['image'], $patch['environment']]);
+        self::assertNull($this->app->container()->get(ModInstaller::class)->settingsFor($this->app->container()->get(ServiceRepository::class)->find($this->service) ?? throw new \RuntimeException()), 'Vanilla has no mod loader.');
+        self::assertTrue((json_decode((string) $this->db->fetchValue("SELECT details FROM nx_audit_log WHERE action = 'service.software_change_requested'"), true)['staff'] ?? null) === true);
+        self::assertTrue($this->app->container()->get(SoftwareChangeService::class)->running($this->app->container()->get(ServiceRepository::class)->find($this->service) ?? throw new \RuntimeException()));
+    }
+}

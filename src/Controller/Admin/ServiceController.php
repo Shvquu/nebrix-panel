@@ -102,6 +102,8 @@ final class ServiceController extends Controller
             // Status, power state and task progress, updated live by live.js (live area).
             'live_state' => $this->container->get(\Nebrix\Live\LiveStatus::class)->forService($id),
             'game_console' => $this->container->get(\Nebrix\Live\GameConsole::class)->supports($service),
+            // Server software of game servers (games area): "Change software".
+            'software_change' => $this->container->get(\Nebrix\Game\SoftwareChangeService::class)->supports($service),
         ]);
     }
 

@@ -1,6 +1,6 @@
-{# Kind of a service for lists and headings: game servers with their game (name as ordered). Params: category, game (string|null). #}
+{# Kind of a service for lists and headings: game servers with their game (name as ordered) and server software. Params: category, game (string|null), software (string|null, optional). #}
 {%- if category == 'minecraft' -%}
-{{ 'Game server'|t }}{% if game %} · {{ game }}{% endif %}
+{{ 'Game server'|t }}{% if game %} · {{ game }}{% endif %}{% if software|default(null) %} · {{ software }}{% endif %}
 {%- else -%}
 {{ category|humanize|t }}
 {%- endif -%}

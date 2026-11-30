@@ -31,6 +31,7 @@ final class JobRegistry
             \Nebrix\Marketing\NewsletterCampaigns::JOB_BATCH => \Nebrix\Marketing\NewsletterBatchJob::class,
             \Nebrix\Service\Addon\AddonService::JOB_PROVISION => \Nebrix\Service\Addon\ProvisionAddonJob::class,
             \Nebrix\Service\Addon\AddonService::JOB_DEPROVISION => \Nebrix\Service\Addon\DeprovisionAddonJob::class,
+            \Nebrix\Game\SoftwareChangeService::JOB => \Nebrix\Game\SoftwareChangeJob::class,
         ];
     }
 }

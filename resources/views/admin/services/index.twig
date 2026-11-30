@@ -14,7 +14,7 @@
         <thead><tr><th>#</th><th>{{ 'Service'|t }}</th><th>{{ 'Customer'|t }}</th><th>{{ 'Product'|t }}</th><th>{{ 'Integration'|t }}</th><th>{{ 'Status'|t }}</th><th>{{ 'Next due'|t }}</th></tr></thead>
         <tbody>
         {% for s in result.items %}
-            <tr><td class="mono">{{ s.id }}</td><td><a href="/admin/services/{{ s.id }}">{{ s.name }}</a><div class="small muted">{{ include('partials/service_type.twig', {category: s.category, game: s.game_name ?? null}) }}</div></td><td>{{ s.email }}</td><td>{{ s.product_name|default('–') }}</td><td>{{ s.integration_name|default('manual') }}</td>
+            <tr><td class="mono">{{ s.id }}</td><td><a href="/admin/services/{{ s.id }}">{{ s.name }}</a><div class="small muted">{{ include('partials/service_type.twig', {category: s.category, game: s.game_name ?? null, software: s.game_variant_name ?? null}) }}</div></td><td>{{ s.email }}</td><td>{{ s.product_name|default('–') }}</td><td>{{ s.integration_name|default('manual') }}</td>
                 <td><span class="badge {{ s.status|status_class }}" title="{{ s.last_error }}">{{ s.status|t }}</span></td><td>{{ s.next_due_at|d }}</td></tr>
         {% else %}{{ nxe.row(7, {icon: 'services', title: 'No services.'|t}) }}{% endfor %}
         </tbody>

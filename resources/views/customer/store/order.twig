@@ -14,13 +14,22 @@
         {% if coupon %}<input type="hidden" name="coupon" value="{{ coupon }}">{% endif %}
         {% if cycle != product.billing_cycle %}<input type="hidden" name="cycle" value="{{ cycle }}">{% endif %}
         {% if cart_item %}<input type="hidden" name="cart_item" value="{{ cart_item.id }}">{% endif %}
+        {% if software.choices|length > 1 %}
+        <div class="form-row">
+            <label for="cfg-server_software">{{ 'Server software'|t }}</label>
+            <select id="cfg-server_software" name="server_software" data-autosubmit>
+                {% for v in software.choices %}<option value="{{ v.id }}"{% if v.id == software.selected %} selected{% endif %}>{{ v.name }}{% if v.min_memory_mb %} · {{ 'from :n GB memory'|t({n: (v.min_memory_mb / 1024)|round(0, 'ceil')}) }}{% endif %}</option>{% endfor %}
+            </select>
+            {% for v in software.choices|filter(v => v.id == software.selected and v.description) %}<div class="help">{{ v.description }}</div>{% endfor %}
+        </div>
+        {% elseif software.selected %}<input type="hidden" name="server_software" value="{{ software.selected }}">{% endif %}
         {% set labels = {'cores': 'CPU cores', 'memory_gb': 'Memory (GB)', 'disk_gb': 'Disk size (GB)', 'slots': 'Slots', 'cpu_cores': 'CPU cores', 'backups': 'Backups', 'databases': 'Databases', 'ports': 'Additional ports'} %}
         {% set units = {'cores': '', 'memory_gb': ' GB', 'disk_gb': ' GB', 'slots': '', 'cpu_cores': '', 'backups': '', 'databases': '', 'ports': ''} %}
         {% for name, range in ranges %}
             {% if range.max > range.min %}
             <div class="form-row cfg-row">
                 <label for="cfg-{{ name }}">{{ labels[name]|t }}: <strong id="cfg-{{ name }}-value">{{ cfg[name] }}{{ units[name] }}</strong></label>
-                <input id="cfg-{{ name }}" type="range" name="{{ name }}" min="{{ range.min }}" max="{{ range.max }}" step="{{ range.step }}" value="{{ cfg[name] }}" data-output="#cfg-{{ name }}-value" data-unit="{{ units[name] }}" data-autosubmit>
+                <input id="cfg-{{ name }}" type="range" name="{{ name }}" min="{{ name == 'memory_gb' and software.memory_floor ? software.memory_floor : range.min }}" max="{{ range.max }}" step="{{ range.step }}" value="{{ cfg[name] }}" data-output="#cfg-{{ name }}-value" data-unit="{{ units[name] }}" data-autosubmit>
                 <div class="help">{{ range.min }}{{ units[name] }} {{ 'included'|t }} · {{ 'each additional step'|t }} +{{ range.price|money(product.currency) }} {{ 'net'|t }}</div>
             </div>
             {% else %}
@@ -40,6 +49,7 @@
         {% if coupon %}<input type="hidden" name="coupon" value="{{ coupon }}">{% endif %}
         {% if cart_item %}<input type="hidden" name="cart_item" value="{{ cart_item.id }}">{% endif %}
         {% if cfg %}{% for name, value in cfg %}{% if name != 'price' %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}{% endif %}
+        {% if software.selected %}<input type="hidden" name="server_software" value="{{ software.selected }}">{% endif %}
         <div class="p-cycle-options">
         {% for key, c in cycle_quotes %}
             <label class="p-cycle-option{{ key == cycle ? ' is-active' : '' }}">
@@ -60,6 +70,7 @@
         {% if cfg %}{% for name, value in cfg %}{% if name != 'price' %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}{% endif %}
         {% if cycle != product.billing_cycle %}<input type="hidden" name="cycle" value="{{ cycle }}">{% endif %}
         {% if cart_item %}<input type="hidden" name="cart_item" value="{{ cart_item.id }}">{% endif %}
+        {% if software.selected %}<input type="hidden" name="server_software" value="{{ software.selected }}">{% endif %}
         <div class="form-row">
             <label for="f-coupon-code">{{ 'Coupon code'|t }}</label>
             <input id="f-coupon-code" type="text" name="coupon" value="{{ coupon }}" maxlength="40" autocomplete="off" class="{{ quote.coupon_error ? 'is-invalid' : '' }}">
@@ -86,6 +97,8 @@
                 {% for name, option in options %}
                     {% if option.type|default('') in ['os_template', 'ssh_keys'] %}
                         {% include 'customer/store/_server_choices.twig' with {name: name, option: option, choices: server_order|default({templates: [], keys: {}})} only %}
+                    {% elseif option.type|default('') == 'game_variant' %}
+                        {% include 'customer/store/_software_choice.twig' with {name: name, software: software, configurator: cfg is not empty} only %}
                     {% else %}
                     {{ f.input(name, option.label, prefill[name]|default(''), 'text', option.help is defined ? {required: true, help: option.help} : {required: true}) }}
                     {% endif %}

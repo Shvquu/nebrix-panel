@@ -122,6 +122,102 @@ class PterodactylClient
     }
 
     /**
+     * Eggs with their details for the game catalog (Admin → Games → server
+     * software): 1.x lists the eggs of one nest, 2.0 every egg of the panel.
+     * Texts are cut to a safe length, Docker images that are not plain
+     * image references are dropped.
+     *
+     * @return list<array{id: int, nest_id: int|null, name: string, description: string, docker_images: array<string, string>, startup: string, variables: list<array{env: string, name: string, default: string}>}>
+     */
+    public function eggCatalog(?int $nestId): array
+    {
+        if ($this->generation() === 2) {
+            $path = '/api/application/eggs';
+        } elseif ($nestId === null || $nestId < 1) {
+            throw new IntegrationException('Pterodactyl 1.x needs the nest of the eggs.');
+        } else {
+            $path = '/api/application/nests/' . $this->id($nestId) . '/eggs';
+        }
+        $eggs = [];
+        foreach ($this->list($path, 'eggs.catalog', ['include' => 'variables']) as $attributes) {
+            $id = (int) ($attributes['id'] ?? 0);
+            if ($id < 1) {
+                continue;
+            }
+            $images = [];
+            if (is_array($attributes['docker_images'] ?? null)) {
+                foreach ($attributes['docker_images'] as $label => $image) {
+                    if (is_string($image) && self::isImage($image)) {
+                        $images[is_string($label) && $label !== '' ? self::text($label, 100) : $image] = $image;
+                    }
+                }
+            }
+            $single = $attributes['docker_image'] ?? null;
+            if ($images === [] && is_string($single) && self::isImage($single)) {
+                $images[$single] = $single;
+            }
+            $variables = [];
+            foreach ($attributes['relationships']['variables']['data'] ?? [] as $variable) {
+                $variable = is_array($variable) ? ($variable['attributes'] ?? null) : null;
+                if (is_array($variable) && is_string($variable['env_variable'] ?? null) && preg_match('/^[A-Za-z0-9_]{1,191}$/', $variable['env_variable']) === 1) {
+                    $variables[] = [
+                        'env' => $variable['env_variable'],
+                        'name' => self::text((string) ($variable['name'] ?? ''), 191),
+                        'default' => self::text((string) ($variable['default_value'] ?? ''), 191),
+                    ];
+                }
+            }
+            $eggs[] = [
+                'id' => $id,
+                'nest_id' => $this->generation() === 2 ? null : (int) ($attributes['nest'] ?? $nestId),
+                'name' => self::text((string) ($attributes['name'] ?? ''), 191),
+                'description' => self::text((string) ($attributes['description'] ?? ''), 1000),
+                'docker_images' => $images,
+                'startup' => self::text((string) ($attributes['startup'] ?? ''), 2000),
+                'variables' => $variables,
+            ];
+        }
+
+        return $eggs;
+    }
+
+    /** A Docker image reference (registry/name:tag or @digest), nothing else. */
+    public static function isImage(string $image): bool
+    {
+        return preg_match('/^[A-Za-z0-9][A-Za-z0-9._\/:@-]{0,254}$/', $image) === 1;
+    }
+
+    /** Text from the panel without control characters, cut to a length. */
+    private static function text(string $text, int $length): string
+    {
+        return mb_substr(trim((string) preg_replace('/[\x00-\x09\x0B-\x1F\x7F]+/u', ' ', $text)), 0, $length);
+    }
+
+    /**
+     * Changes the egg, startup command, image and variables of a server
+     * (Application API). Without skip_scripts the egg's install script runs
+     * at the next reinstall.
+     *
+     * @param array<string, string> $environment
+     */
+    public function updateStartup(int $id, int $eggId, string $startup, string $image, array $environment): void
+    {
+        if (!self::isImage($image)) {
+            throw new IntegrationException('Invalid Docker image.');
+        }
+        $this->application->request('PATCH', '/api/application/servers/' . $this->id($id) . '/startup', [
+            'json' => ['egg' => $this->id($eggId), 'startup' => $startup, 'image' => $image, 'environment' => $environment === [] ? new \stdClass() : $environment, 'skip_scripts' => false],
+            'action' => 'servers.startup',
+        ]);
+    }
+
+    /** Reinstalls a server (runs the egg's install script again). */
+    public function reinstallServer(int $id): void
+    {
+        $this->application->request('POST', '/api/application/servers/' . $this->id($id) . '/reinstall', ['action' => 'servers.reinstall']);
+    }
+
+    /**
      * Docker image, startup command and variable defaults of an egg. 1.x
      * needs the egg's nest; 2.0 addresses eggs directly.
      *
@@ -456,14 +552,15 @@ class PterodactylClient
     /**
      * Fetches all pages of a list endpoint.
      *
+     * @param array<string, string> $query further query parameters (e.g. include)
      * @return list<array<string, mixed>>
      */
-    private function list(string $path, string $action): array
+    private function list(string $path, string $action, array $query = []): array
     {
         $items = [];
         $page = 1;
         do {
-            $json = $this->application->request('GET', $path, ['query' => ['page' => $page, 'per_page' => 100], 'action' => $action])['json'];
+            $json = $this->application->request('GET', $path, ['query' => $query + ['page' => $page, 'per_page' => 100], 'action' => $action])['json'];
             foreach (is_array($json) ? ($json['data'] ?? []) : [] as $item) {
                 if (is_array($item) && isset($item['attributes']) && is_array($item['attributes'])) {
                     $items[] = $item['attributes'];

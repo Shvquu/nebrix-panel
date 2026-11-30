@@ -21,9 +21,10 @@
     <div class="site-plan-wide-action">
         {% if p.sold_out %}
             <span class="site-btn site-btn-disabled" aria-disabled="true">{{ i.icon('ban') }} {{ 'Sold out'|t }}</span>
-        {% elseif multi %}
+        {% elseif multi or p.variants|default([])|length > 1 %}
             <form class="site-cycle-form" method="get" action="/store/{{ p.slug }}">
-                {% include 'website/_cycle_select.twig' with {p: p} %}
+                {% if multi %}{% include 'website/_cycle_select.twig' with {p: p} %}{% endif %}
+                {% include 'website/_software_select.twig' with {p: p, configurator: false} only %}
                 <button class="site-btn site-btn-primary" type="submit">{{ i.icon('rocket') }} {{ 'Order now'|t }}</button>
             </form>
         {% else %}

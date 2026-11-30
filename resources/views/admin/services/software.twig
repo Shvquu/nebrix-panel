@@ -1,0 +1,6 @@
+{% extends 'layouts/admin.twig' %}
+{% block title %}{{ 'Change server software'|t }} · {{ service.name }}{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>{{ 'Change server software'|t }}</h1><p class="muted">#{{ service.id }} · {{ service.name }} · {{ include('partials/service_type.twig', {category: service.category, game: service.attributes.game_name ?? null, software: service.attributes.game_variant_name ?? null}) }} · <a href="/admin/services/{{ service.id }}">&larr; {{ 'Back to the service'|t }}</a></p></div></div>
+{% include 'game/_software_change.twig' with {service: service, current: current, choices: choices, blocker: blocker, history: history, backup: backup, base: '/admin/services/' ~ service.id, staff: true} only %}
+{% endblock %}

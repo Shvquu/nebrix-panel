@@ -35,6 +35,7 @@ class GameServerPanel
         private readonly SecureCache $cache,
         private readonly LoggerInterface $logger,
         private readonly Mods\ModInstaller $mods,
+        private readonly \Nebrix\Game\SoftwareChangeService $software,
     ) {
     }
 
@@ -56,6 +57,8 @@ class GameServerPanel
             'can_command' => $canManage,
             // Mod/plugin installer: managers only.
             'mods' => $canManage && $this->mods->settingsFor($service) !== null,
+            // "Change software" (games area): managers only.
+            'software_change' => $canManage && $this->software->supports($service),
             'game' => $game,
             'address' => $address,
             'query' => $queryable ? $this->query->cached($service->id, $address, (string) $game['query'], (int) $game['offset']) : null,

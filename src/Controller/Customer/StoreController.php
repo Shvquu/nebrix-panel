@@ -33,6 +33,7 @@ final class StoreController extends Controller
         private readonly AddonRepository $addons,
         private readonly CartService $carts,
         private readonly GameRepository $games,
+        private readonly \Nebrix\Game\VariantChoice $variants,
     ) {
     }
 
@@ -90,6 +91,11 @@ final class StoreController extends Controller
             $cycles = ProductPricing::cycles($product);
             $product['cycle_count'] = count($cycles);
             $product['max_cycle_bp'] = $cycles !== [] ? max($cycles) : 0;
+            // Server software the package offers (a select on the card with more than one).
+            $noConfiguration = [];
+            $choice = $gameId !== null ? $this->softwareChoice($product, null, $noConfiguration) : null;
+            $product['software'] = $choice['choices'] ?? [];
+            $product['software_selected'] = $choice['selected'] ?? null;
             // Section headings of the website ("# Network") are not repeated in the shop cards.
             $product['feature_list'] = array_values(array_filter(array_map('trim', explode("\n", (string) $product['features'])), static fn (string $line): bool => $line !== '' && !str_starts_with($line, '#')));
             if ($gameId !== null && $game === null && $search === '') {
@@ -165,6 +171,10 @@ final class StoreController extends Controller
             }
         }
 
+        // Server software (game variants): the choice from the website or the cart item; the
+        // configurator starts at the memory the chosen software needs.
+        $software = $this->softwareChoice($product, $request->query('server_software') ?? ($cartItem['input']['server_software'] ?? null), $configuration);
+
         // Billing cycle: chosen here or on the website (only cycles the product offers).
         $offered = ProductPricing::cycles($product);
         $cycle = $request->string('cycle');
@@ -220,7 +230,49 @@ final class StoreController extends Controller
             'require_legal' => true,
             // Servers: offered templates and the customer's SSH keys.
             'server_order' => $this->container->get(\Nebrix\Server\ServerOrderOptions::class)->forProduct($product, $user),
+            'software' => $software,
         ]);
+    }
+
+    /**
+     * Server software choices of the order page: the variants the package
+     * offers (configurator: every variant it can reach), the selected one
+     * (a valid choice, else the default) and the lowest memory of the
+     * configurator for it – which raises $configuration['memory_gb'].
+     *
+     * @param array<string, mixed> $product
+     * @param array<string, string> $configuration
+     * @return array{choices: list<array<string, mixed>>, selected: int|null, offered: int, memory_floor: int|null}
+     */
+    private function softwareChoice(array $product, mixed $requested, array &$configuration): array
+    {
+        $offered = $this->variants->offered($product);
+        $choices = \Nebrix\Game\VariantOffer::forPackage($product, $offered);
+        $selected = null;
+        foreach ($choices as $variant) {
+            if (is_string($requested) && $requested === (string) $variant['id']) {
+                $selected = $variant;
+            }
+        }
+        if ($selected === null) {
+            $default = \Nebrix\Game\VariantOffer::default($offered);
+            $selected = $default !== null && in_array($default, $choices, true) ? $default : \Nebrix\Game\VariantOffer::default($choices);
+        }
+        $floor = null;
+        $ranges = ProductConfigurator::ranges($product);
+        if ($ranges !== null && isset($ranges['memory_gb'])) {
+            $floor = min($ranges['memory_gb']['max'], \Nebrix\Game\VariantOffer::minimumGb($selected, $ranges['memory_gb']['min']));
+            if ((int) ($configuration['memory_gb'] ?? 0) < $floor) {
+                $configuration['memory_gb'] = (string) $floor;
+            }
+        }
+
+        return [
+            'choices' => $choices,
+            'selected' => $selected !== null ? (int) $selected['id'] : null,
+            'offered' => count($offered),
+            'memory_floor' => $floor,
+        ];
     }
 
     public function order(Request $request, string $slug): Response

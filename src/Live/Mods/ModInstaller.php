@@ -22,8 +22,8 @@ use Psr\Log\LoggerInterface;
  * One-click mod/plugin installer for Minecraft servers.
  *
  * Projects come from the public Modrinth API, filtered by the loader of
- * the server (game catalog) and its Minecraft version (game catalog or the
- * server's startup variable). Installing picks the newest release for both
+ * the server (its server software variant, else the game catalog) and its
+ * Minecraft version (game catalog or the server's startup variable). Installing picks the newest release for both
  * and transfers its primary .jar into plugins/ or mods/ through the
  * Pterodactyl Client API:
  *
@@ -49,12 +49,17 @@ class ModInstaller
         'quilt' => ['quilt', 'fabric'],
         'forge' => ['forge'],
         'neoforge' => ['neoforge'],
+        // Proxies (server software variants): their own plugins.
+        'velocity' => ['velocity'],
+        'bungeecord' => ['bungeecord'],
+        'waterfall' => ['waterfall', 'bungeecord'],
     ];
     public const LOADER_LABELS = [
         'paper' => 'Paper (plugins)', 'purpur' => 'Purpur (plugins)', 'spigot' => 'Spigot (plugins)', 'bukkit' => 'Bukkit (plugins)', 'folia' => 'Folia (plugins)',
         'fabric' => 'Fabric (mods)', 'quilt' => 'Quilt (mods)', 'forge' => 'Forge (mods)', 'neoforge' => 'NeoForge (mods)',
+        'velocity' => 'Velocity (proxy plugins)', 'bungeecord' => 'BungeeCord (proxy plugins)', 'waterfall' => 'Waterfall (proxy plugins)',
     ];
-    private const PLUGIN_LOADERS = ['paper', 'purpur', 'spigot', 'bukkit', 'folia'];
+    private const PLUGIN_LOADERS = ['paper', 'purpur', 'spigot', 'bukkit', 'folia', 'velocity', 'bungeecord', 'waterfall'];
     private const VERSION_VARIABLES = ['MINECRAFT_VERSION', 'MC_VERSION', 'VERSION', 'GAME_VERSION'];
     private const GAME_VERSION = '/^1\.\d{1,2}(\.\d{1,2})?$/';
 
@@ -68,6 +73,7 @@ class ModInstaller
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
         private readonly LoggerInterface $logger,
+        private readonly \Nebrix\Game\GameVariantRepository $variants,
     ) {
     }
 
@@ -89,7 +95,9 @@ class ModInstaller
             return null;
         }
         $game = (int) ($service->attributes['game_id'] ?? 0) > 0 ? $this->games->find((int) $service->attributes['game_id']) : null;
-        $loader = is_array($game) ? (string) ($game['mod_loader'] ?? '') : '';
+        // The loader of the server software the service runs (a variant without one: no installer), else the game's.
+        $variant = (int) ($service->attributes['game_variant_id'] ?? 0) > 0 ? $this->variants->find((int) $service->attributes['game_variant_id']) : null;
+        $loader = $variant !== null ? (string) ($variant['mod_loader'] ?? '') : (is_array($game) ? (string) ($game['mod_loader'] ?? '') : '');
         if (!is_array($game) || (int) ($game['mods_enabled'] ?? 0) !== 1 || !isset(self::LOADERS[$loader])) {
             return null;
         }

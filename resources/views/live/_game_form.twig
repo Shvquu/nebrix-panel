@@ -13,7 +13,7 @@
     <div class="card-body">
         {{ f.checkbox('mods_enabled', 'Offer the one-click installer for mods and plugins (Modrinth)', g ? g.mods_enabled|default(false) : false, {help: 'Customers who may manage their server search Modrinth and install the newest release for its software and version into plugins/ or mods/. Needs the client API key of the Pterodactyl integration.'}) }}
         <div class="form-grid">
-            {{ f.select('mod_loader', 'Server software', {'paper': 'Paper (plugins)', 'purpur': 'Purpur (plugins)', 'spigot': 'Spigot (plugins)', 'bukkit': 'Bukkit (plugins)', 'folia': 'Folia (plugins)', 'fabric': 'Fabric (mods)', 'quilt': 'Quilt (mods)', 'forge': 'Forge (mods)', 'neoforge': 'NeoForge (mods)'}, g.mod_loader|default(''), {placeholder: 'Choose …'}) }}
+            {{ f.select('mod_loader', 'Server software', {'paper': 'Paper (plugins)', 'purpur': 'Purpur (plugins)', 'spigot': 'Spigot (plugins)', 'bukkit': 'Bukkit (plugins)', 'folia': 'Folia (plugins)', 'fabric': 'Fabric (mods)', 'quilt': 'Quilt (mods)', 'forge': 'Forge (mods)', 'neoforge': 'NeoForge (mods)', 'velocity': 'Velocity (proxy plugins)', 'bungeecord': 'BungeeCord (proxy plugins)', 'waterfall': 'Waterfall (proxy plugins)'}, g.mod_loader|default(''), {placeholder: 'Choose …', help: 'Servers with a server software variant (see below) use the loader of their variant.'}) }}
             {{ f.input('mod_game_version', 'Minecraft version', g.mod_game_version|default(''), 'text', {maxlength: 20, placeholder: '1.21.1', help: 'Empty: read from the server variable MINECRAFT_VERSION (or MC_VERSION, VERSION) – "latest" searches without a version filter.'}) }}
         </div>
     </div>

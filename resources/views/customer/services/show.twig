@@ -1,7 +1,7 @@
 {% extends 'layouts/customer.twig' %}
 {% block title %}{{ service.name }}{% endblock %}
 {% block content %}
-<div class="page-header"><div><h1>{{ service.name }} <span class="badge {{ service.status|status_class }}" data-live-service="{{ service.id }}" data-live-field="status">{{ service.status|t }}</span>{% include 'live/_power.twig' with {service_id: service.id, state: live_state|default(null)} only %}</h1><p class="muted">{{ include('partials/service_type.twig', {category: service.category, game: service.attributes.game_name ?? null}) }} · <a href="/services">&larr; {{ 'My services'|t }}</a></p></div></div>
+<div class="page-header"><div><h1>{{ service.name }} <span class="badge {{ service.status|status_class }}" data-live-service="{{ service.id }}" data-live-field="status">{{ service.status|t }}</span>{% include 'live/_power.twig' with {service_id: service.id, state: live_state|default(null)} only %}</h1><p class="muted">{{ include('partials/service_type.twig', {category: service.category, game: service.attributes.game_name ?? null, software: service.attributes.game_variant_name ?? null}) }} · <a href="/services">&larr; {{ 'My services'|t }}</a></p></div></div>
 
 {% include 'live/_tasks.twig' with {service: service, state: live_state|default(null), reload: true} only %}
 {% if service.status == 'pending' or service.status == 'provisioning' %}<div class="alert alert-info">{{ 'Your service is being set up. This page updates when it is ready.'|t }}</div>{% endif %}
