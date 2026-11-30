@@ -72,6 +72,19 @@ final class GameDeletionTest extends FeatureTestCase
         return (string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAEAAAAAkCAIAAAC2bqvFAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAPElEQVRYw+3PAQkAMAgAMH0aIxrRWG8hCFuDZfXEZS+OExAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQENj2ARXaAbAVgBlwAAAAAElFTkSuQmCC', true);
     }
 
+    /**
+     * The form of the confirmation page that handles the products (with the product IDs it shows).
+     *
+     * @return array<string, mixed>
+     */
+    private function confirmed(int $game, string $mode = 'delete'): array
+    {
+        $html = $this->get('/admin/games/' . $game . '/delete')->body();
+        preg_match_all('#name="product_ids\[\]" value="(\d+)"#', $html, $ids);
+
+        return ['mode' => $mode, 'products' => '1', 'product_ids' => array_values(array_unique($ids[1]))];
+    }
+
     private function gameProduct(string $name, int $game): int
     {
         return $this->product($name, 500, ['category' => 'minecraft', 'game_id' => $game, 'provisioning_config' => ['memory_mb' => 4096, 'disk_mb' => 10240, 'cpu_percent' => 100]]);
@@ -93,7 +106,7 @@ final class GameDeletionTest extends FeatureTestCase
         self::assertSame(2, substr_count($html, 'will be deleted'));
         self::assertStringContainsString('Delete the game and 2 products', $html);
 
-        $response = $this->post('/admin/games/' . $game . '/delete', ['mode' => 'delete', 'products' => '1']);
+        $response = $this->post('/admin/games/' . $game . '/delete', $this->confirmed($game));
         $this->assertRedirect($response, '/admin/games');
         $list = $this->followRedirect($response)->body();
         self::assertStringContainsString('The game &quot;Rust&quot; has been deleted. Products: 2 deleted, 0 archived.', $list);
@@ -137,7 +150,7 @@ final class GameDeletionTest extends FeatureTestCase
         self::assertSame(2, $this->rows('SELECT COUNT(*) FROM nx_products WHERE game_id = ?', [$game]));
 
         // Even a request for the deletion only deactivates the game once the products are handled.
-        $response = $this->post('/admin/games/' . $game . '/delete', ['mode' => 'delete', 'products' => '1']);
+        $response = $this->post('/admin/games/' . $game . '/delete', $this->confirmed($game));
         $this->assertRedirect($response, '/admin/games/' . $game);
         $page = $this->followRedirect($response)->body();
         self::assertStringContainsString('so it has been deactivated instead of deleted. Products: 1 deleted, 1 archived. Coupon &quot;VALHEIM4&quot; applied only to this product', $page);
@@ -172,7 +185,7 @@ final class GameDeletionTest extends FeatureTestCase
             $html = $this->get('/admin/games/' . $game . '/delete')->body();
             self::assertStringContainsString('This game is in use and can only be deactivated.', $html, $reason);
             self::assertStringContainsString($reason, $html);
-            $this->post('/admin/games/' . $game . '/delete', ['mode' => 'delete', 'products' => '1']);
+            $this->post('/admin/games/' . $game . '/delete', $this->confirmed($game));
             self::assertSame(['is_active' => 0], $this->db->fetchOne('SELECT is_active FROM nx_games WHERE id = ?', [$game]), $reason);
         }
         self::assertSame($ordered, (int) $this->db->fetchValue('SELECT game_id FROM nx_order_items WHERE product_id = ?', [$product]));
@@ -187,7 +200,7 @@ final class GameDeletionTest extends FeatureTestCase
 
         $this->order($this->createUser(), $product);
 
-        $this->assertRedirect($this->post('/admin/games/' . $game . '/delete', ['mode' => 'delete', 'products' => '1']), '/admin/games/' . $game);
+        $this->assertRedirect($this->post('/admin/games/' . $game . '/delete', $this->confirmed($game)), '/admin/games/' . $game);
         self::assertSame(['is_active' => 0], $this->db->fetchOne('SELECT is_active FROM nx_games WHERE id = ?', [$game]));
         self::assertNotNull($this->db->fetchValue('SELECT archived_at FROM nx_products WHERE id = ?', [$product]));
     }
@@ -216,11 +229,49 @@ final class GameDeletionTest extends FeatureTestCase
         self::assertNotNull($this->app->container()->get(CacheStore::class)->get(CatalogCache::KEY));
 
         $this->actingAs($this->createUser(Role::ADMIN));
-        $this->post('/admin/games/' . $game . '/delete', ['mode' => 'delete', 'products' => '1']);
+        $this->post('/admin/games/' . $game . '/delete', $this->confirmed($game));
         self::assertNull($this->app->container()->get(CacheStore::class)->get(CatalogCache::KEY), 'The cached catalog is dropped.');
         $this->cookies = [];
         self::assertSame(404, $this->get('/products/gameserver/valheim')->status());
         self::assertStringNotContainsString('Valheim', $this->get('/products/gameserver')->body());
+    }
+
+    public function testProductsAddedAfterTheConfirmationAreLeftUnchanged(): void
+    {
+        ['id' => $game, 'image' => $image] = $this->gameWithCover('Rust', 'rust');
+        $shown = $this->gameProduct('Rust Basic', $game);
+        $form = $this->confirmed($game);
+        self::assertSame([(string) $shown], $form['product_ids']);
+
+        // Another admin adds a package while the confirmation page is open.
+        $added = $this->gameProduct('Rust Late', $game);
+
+        $response = $this->post('/admin/games/' . $game . '/delete', $form);
+        $this->assertRedirect($response, '/admin/games/' . $game);
+        self::assertStringContainsString('Left unchanged (added after the confirmation): Rust Late.', $this->followRedirect($response)->body());
+        self::assertSame(0, $this->rows('SELECT COUNT(*) FROM nx_products WHERE id = ?', [$shown]));
+        self::assertSame(['game_id' => $game, 'archived_at' => null, 'is_active' => 1], $this->db->fetchOne('SELECT game_id, archived_at, is_active FROM nx_products WHERE id = ?', [$added]));
+        self::assertSame(['is_active' => 0], $this->db->fetchOne('SELECT is_active FROM nx_games WHERE id = ?', [$game]), 'Still referenced: deactivated, not deleted.');
+        self::assertFileExists($this->imageDir . '/' . $image);
+        self::assertSame(1, $this->rows("SELECT COUNT(*) FROM nx_audit_log WHERE action = 'product.deleted' AND target_id = ?", [$shown]));
+        self::assertSame(0, $this->rows("SELECT COUNT(*) FROM nx_audit_log WHERE target_id = ? AND action LIKE 'product.%'", [$added]));
+    }
+
+    public function testEachProductIsReportedRightAfterItsRemoval(): void
+    {
+        $games = $this->app->container()->get(GameRepository::class);
+        $game = $games->save(null, ['name' => 'ARK', 'slug' => 'ark', 'is_active' => 1, 'sort_order' => 0]);
+        $first = $this->gameProduct('ARK S', $game);
+        $second = $this->gameProduct('ARK L', $game);
+        $reported = [];
+        // The game disappears after the first product (another admin): both products are still reported.
+        $outcome = $this->app->container()->get(\Nebrix\Game\GameRemoval::class)->remove($game, [$first, $second], false, function (array $product) use (&$reported, $game): void {
+            $reported[] = [(int) $product['product']['id'], $product['result']];
+            $this->db->run('DELETE FROM nx_games WHERE id = ?', [$game]);
+        });
+        self::assertSame(\Nebrix\Game\GameRemoval::MISSING, $outcome['result']);
+        self::assertSame([[$first, 'deleted'], [$second, 'deleted']], $reported);
+        self::assertSame(0, $this->rows('SELECT COUNT(*) FROM nx_products WHERE id IN (?, ?)', [$first, $second]));
     }
 
     public function testOnlyStaffWithProductsManageDeleteGames(): void

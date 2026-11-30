@@ -68,7 +68,10 @@ Admin → Games → game → **Delete or deactivate…** opens a confirmation pa
 * **In use**: the game can only be **deactivated** (not offered any more; existing servers keep running and renewing, orders and invoices keep its name). In the same step its unused products can be deleted and its used ones archived ("Deactivate the game, delete … and archive … products"), or the game alone is deactivated ("Only deactivate the game"). Archived products keep their game, so a game with an archived product is never deleted. Audit `game.deactivated` (with the remaining references) plus the product entries.
 * **Race**: if a product of the game is ordered after the confirmation page was shown, that product is archived and the game is deactivated instead of deleted (warning "still in use … deactivated instead of deleted").
 
-`POST /admin/games/{id}/delete` keeps its address (`config/routes/games.php`) and now takes `mode` (`delete`, the default, or `deactivate`) and `products=1` (handle the products first). A plain `POST` without `products=1` still refuses to delete a game that has products, as before.
+* **Bound to the confirmation**: the form sends the IDs of the products it showed (`product_ids[]`); only those are deleted or archived. A product added to the game after the page was opened is left unchanged and named in the message ("Left unchanged (added after the confirmation)") – the game then stays and is deactivated.
+* Every product is audit-logged right after its own deletion or archiving (`GameRemoval::remove()` calls back per product), so a failure later in the request – or the game being deleted by someone else meanwhile ("The game no longer exists.") – never leaves a removed product without its audit entry.
+
+`POST /admin/games/{id}/delete` keeps its address (`config/routes/games.php`) and now takes `mode` (`delete`, the default, or `deactivate`), `products=1` (handle the products first) and `product_ids[]` (the products confirmed). A plain `POST` without `products=1` still refuses to delete a game that has products, as before.
 
 The website catalog cache is dropped after every deletion, archiving, restore and game deletion/deactivation; it also validates itself (`archived_at` is part of its fingerprint).
 

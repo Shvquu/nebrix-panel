@@ -114,33 +114,53 @@ final class GameController extends Controller
 
     /**
      * Deletes the game (mode=delete, the default) or deactivates it
-     * (mode=deactivate); products=1 first deletes its unused and archives
-     * its used products. A game that is still referenced is deactivated
-     * when its products were handled, else the deletion is refused.
+     * (mode=deactivate); products=1 first deletes the unused and archives
+     * the used products confirmed on the confirmation page (product_ids[]).
+     * A game that is still referenced is deactivated when its products were
+     * handled, else the deletion is refused.
      */
     public function delete(Request $request, int $id): Response
     {
         $this->authorize($request, Permission::PRODUCTS_MANAGE);
         $this->games->find($id) ?? throw HttpException::notFound();
         $deactivate = $request->string('mode') === 'deactivate';
-        $outcome = $this->removal->remove($id, $request->string('products') === '1', $deactivate);
-        $game = $outcome['game'] ?? throw HttpException::notFound();
+        $confirmed = null;
+        if ($request->string('products') === '1') {
+            $confirmed = [];
+            foreach ((array) $request->input('product_ids', []) as $value) {
+                if (is_string($value) && ctype_digit($value) && strlen($value) <= 10) {
+                    $confirmed[] = (int) $value;
+                }
+            }
+        }
 
         $deleted = 0;
         $archived = 0;
         $deactivations = [];
-        foreach ($outcome['products'] as $product) {
+        // Each product is audit-logged right after its deletion or archiving.
+        $outcome = $this->removal->remove($id, $confirmed, $deactivate, function (array $product) use ($request, &$deleted, &$archived, &$deactivations): void {
             $this->auditOutcome($request, $product);
             $deleted += $product['result'] === ProductRemoval::DELETED ? 1 : 0;
             $archived += $product['result'] === ProductRemoval::ARCHIVED ? 1 : 0;
             if ($product['result'] === ProductRemoval::DELETED) {
                 array_push($deactivations, ...$this->deactivations($product['cleaned']));
             }
-        }
+        });
         $translator = $this->container->get(\Nebrix\View\Translator::class);
         $summary = $outcome['products'] !== [] ? ' ' . $translator->translate('Products: :deleted deleted, :archived archived.', ['deleted' => (string) $deleted, 'archived' => (string) $archived]) : '';
+        if ($outcome['skipped'] !== []) {
+            // Added to the game after the confirmation page: not touched.
+            $summary .= ' ' . $translator->translate('Left unchanged (added after the confirmation): :names.', ['names' => implode(', ', array_column($outcome['skipped'], 'name'))]);
+        }
         // Coupons, sales, add-ons and bundles left without products (one message per type is kept).
         $warnings = $deactivations !== [] ? ' ' . implode(' ', $deactivations) : '';
+        $game = $outcome['game'];
+        if ($game === null) {
+            // Deleted by someone else in the meantime (products handled here are audit-logged already).
+            $this->flash($request, 'error', 'The game no longer exists.');
+
+            return $this->redirect('/admin/games');
+        }
 
         switch ($outcome['result']) {
             case GameRemoval::DELETED:

@@ -143,6 +143,9 @@ return [
     'The game is still in use (services, orders or archived products), so it has been deactivated instead of deleted.' => 'Das Spiel ist noch in Verwendung (Dienste, Bestellungen oder archivierte Produkte) und wurde deshalb deaktiviert statt gelöscht.',
     'Products, services or orders use this game. Delete it together with its products, or deactivate it.' => 'Produkte, Dienste oder Bestellungen verwenden dieses Spiel. Löschen Sie es zusammen mit seinen Produkten oder deaktivieren Sie es.',
 
+    'The game no longer exists.' => 'Das Spiel gibt es nicht mehr.',
+    'Left unchanged (added after the confirmation): :names.' => 'Unverändert gelassen (nach der Bestätigungsseite hinzugefügt): :names.',
+
     // Coupon form: products chosen explicitly
     'Only the selected products' => 'Nur die ausgewählten Produkte',
     'Selected products' => 'Ausgewählte Produkte',

@@ -79,17 +79,32 @@ final class GameRemoval
     /**
      * Deletes or deactivates the game.
      *
-     * @param bool $withProducts delete the game's unused products and archive the used ones first
+     * @param list<int>|null $productIds the game's products confirmed on the confirmation page: these are
+     *        deleted (never used) or archived (in use) first; null = leave the products alone. Products of the
+     *        game that are not in the list (added after the confirmation) are left unchanged and reported.
      * @param bool $deactivate deactivate instead of deleting
-     * @return array{result: string, game: array<string, mixed>|null, products: list<array<string, mixed>>, references: array{products: int, services: int, order_items: int, software_changes: int}|null}
+     * @param (callable(array<string, mixed>): void)|null $onProduct called with each ProductRemoval::remove()
+     *        outcome right after it (audit log), so a later failure never leaves a product removed unlogged
+     * @return array{result: string, game: array<string, mixed>|null, products: list<array<string, mixed>>, skipped: list<array{id: int, name: string}>, references: array{products: int, services: int, order_items: int, software_changes: int}|null}
      */
-    public function remove(int $id, bool $withProducts, bool $deactivate): array
+    public function remove(int $id, ?array $productIds, bool $deactivate, ?callable $onProduct = null): array
     {
+        $withProducts = $productIds !== null;
         $products = [];
+        $skipped = [];
         if ($withProducts) {
-            // Each product in its own transaction (the product rules lock the product row first).
-            foreach ($this->productIds($id) as $productId) {
-                $products[] = $this->products->remove($productId);
+            $confirmed = array_flip(array_map('intval', $productIds));
+            foreach ($this->db->fetchAll('SELECT `id`, `name` FROM `nx_products` WHERE `game_id` = ? ORDER BY `id`', [$id]) as $row) {
+                if (!isset($confirmed[(int) $row['id']])) {
+                    $skipped[] = ['id' => (int) $row['id'], 'name' => (string) $row['name']];
+                    continue;
+                }
+                // Each product in its own transaction (the product rules lock the product row first).
+                $outcome = $this->products->remove((int) $row['id']);
+                $products[] = $outcome;
+                if ($onProduct !== null) {
+                    $onProduct($outcome);
+                }
             }
         }
 
@@ -122,7 +137,7 @@ final class GameRemoval
             $this->catalogCache->forget();
         }
 
-        return $outcome + ['products' => $products];
+        return $outcome + ['products' => $products, 'skipped' => $skipped];
     }
 
     /**

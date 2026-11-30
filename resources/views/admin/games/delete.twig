@@ -76,12 +76,14 @@
         {% if r.deletable %}
         <form method="post" action="/admin/games/{{ game.id }}/delete" class="inline">
             {{ csrf_field() }}<input type="hidden" name="mode" value="delete"><input type="hidden" name="products" value="1">
+            {% for row in r.products %}<input type="hidden" name="product_ids[]" value="{{ row.product.id }}">{% endfor %}
             <button class="btn btn-danger" type="submit">{{ r.products is empty ? 'Delete game'|t : 'Delete the game and :n product|Delete the game and :n products'|plural(r.counts.delete) }}</button>
         </form>
         {% else %}
             {% if r.counts.delete + r.counts.archive > 0 %}
             <form method="post" action="/admin/games/{{ game.id }}/delete" class="inline">
                 {{ csrf_field() }}<input type="hidden" name="mode" value="deactivate"><input type="hidden" name="products" value="1">
+                {% for row in r.products %}<input type="hidden" name="product_ids[]" value="{{ row.product.id }}">{% endfor %}
                 <button class="btn btn-primary" type="submit">{{ 'Deactivate the game, delete :n and archive :m products'|t({n: r.counts.delete, m: r.counts.archive}) }}</button>
             </form>
             {% endif %}
