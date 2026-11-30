@@ -122,7 +122,7 @@ class TrackedTasks
                 return true;
             }
             if ($kind === 'backup_restore') {
-                return $client->serverStatus($identifier) === 'restoring_backup' ? null : true;
+                return \Nebrix\Integration\Pterodactyl\PterodactylClient::taskOutcome($client->serverStatus($identifier));
             }
             if ($kind === 'software_change') {
                 return $this->softwareChange($service, $client);
@@ -175,15 +175,19 @@ class TrackedTasks
             return null;
         }
         $status = $client->server((int) $service->remote('server_id', 0))['status'] ?? null;
-        if ($status === 'installing') {
+        // Still installing, or a state that says nothing about the reinstall: keep waiting (the expiry ends it).
+        $done = \Nebrix\Integration\Pterodactyl\PterodactylClient::taskOutcome(is_string($status) ? $status : null);
+        if ($done === null) {
             return null;
         }
-        $done = $status !== 'install_failed';
         $now = $this->clock->nowString();
         $this->db->run(
             "UPDATE `nx_game_software_changes` SET `status` = ?, `error` = ?, `updated_at` = ?, `finished_at` = ? WHERE `id` = ? AND `status` = 'reinstalling'",
             [$done ? 'done' : 'failed', $done ? null : 'The reinstall failed in Pterodactyl.', $now, $now, (int) $change['id']],
         );
+        if (!$done) {
+            $this->logger->warning('The reinstall after a software change failed in Pterodactyl', ['service' => $service->id, 'change' => (int) $change['id'], 'status' => $status]);
+        }
 
         return $done;
     }

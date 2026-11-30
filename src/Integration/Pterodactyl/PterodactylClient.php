@@ -337,8 +337,8 @@ class PterodactylClient
 
     /**
      * Panel-side state of a server (Client API): null when it is ready,
-     * otherwise e.g. "installing", "install_failed", "suspended" or
-     * "restoring_backup".
+     * otherwise e.g. "installing", "install_failed", "reinstall_failed",
+     * "suspended" or "restoring_backup" (see taskOutcome()).
      */
     public function serverStatus(string $identifier): ?string
     {
@@ -349,6 +349,25 @@ class PterodactylClient
         }
 
         return is_string($status) && $status !== '' ? mb_substr($status, 0, 40) : null;
+    }
+
+    /**
+     * Outcome of a task that runs on the panel (install, reinstall, backup
+     * restore), read from the server status of Pterodactyl's server model:
+     * no status = done; "installing" or "restoring_backup" = still running;
+     * "install_failed" or "reinstall_failed" = failed; anything else (e.g.
+     * "suspended", values of newer panels) = not done – callers keep
+     * waiting until their own expiry.
+     *
+     * @return bool|null true = done, false = failed, null = not done yet
+     */
+    public static function taskOutcome(?string $status): ?bool
+    {
+        return match ($status) {
+            null, '' => true,
+            'install_failed', 'reinstall_failed' => false,
+            default => null,
+        };
     }
 
     /**

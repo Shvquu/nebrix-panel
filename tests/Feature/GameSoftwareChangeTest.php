@@ -283,6 +283,40 @@ final class GameSoftwareChangeTest extends FeatureTestCase
         self::assertFalse($software->needsRepair($this->app->container()->get(ServiceRepository::class)->find($this->service) ?? throw new \RuntimeException('missing')));
     }
 
+    /**
+     * @return array<string, array{string|null, string}>
+     */
+    public static function panelStatuses(): array
+    {
+        return [
+            'ready' => [null, 'done'],
+            'install failed' => ['install_failed', 'failed'],
+            'reinstall failed' => ['reinstall_failed', 'failed'],
+            'still installing' => ['installing', 'reinstalling'],
+            'restoring a backup' => ['restoring_backup', 'reinstalling'],
+            'suspended (says nothing about the reinstall)' => ['suspended', 'reinstalling'],
+            'unknown state of a newer panel' => ['migrating', 'reinstalling'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('panelStatuses')]
+    public function testTheReinstallFollowsEveryServerStatusOfThePanel(?string $status, string $expected): void
+    {
+        $this->setUpServer();
+        $this->actingAs($this->owner);
+        $this->changeTo('Forge');
+        $this->runJob();
+        $this->panel->serverStatus = $status;
+        $this->app->container()->get(TrackedTasks::class)->poll();
+        self::assertSame($expected, $this->db->fetchValue('SELECT status FROM nx_game_software_changes'));
+        self::assertSame($expected === 'reinstalling' ? 'running' : $expected, $this->db->fetchValue("SELECT status FROM nx_service_tasks WHERE kind = 'software_change'"));
+        if ($expected === 'failed') {
+            // A failed reinstall is repaired by choosing the software again.
+            self::assertTrue($this->app->container()->get(SoftwareChangeService::class)->needsRepair($this->app->container()->get(ServiceRepository::class)->find($this->service) ?? throw new \RuntimeException('missing')));
+        }
+        self::assertSame($expected === 'done' ? true : ($expected === 'failed' ? false : null), \Nebrix\Integration\Pterodactyl\PterodactylClient::taskOutcome($status));
+    }
+
     public function testAnExpiredChangeIsNeverRevivedByALateJob(): void
     {
         $this->setUpServer();

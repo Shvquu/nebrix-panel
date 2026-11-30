@@ -82,6 +82,9 @@ final class TrackedTasksTest extends IntegrationTestCase
         $runner->run($this->reload($service->id), 'backup_restore', ['backup' => $this->backups[0]['uuid']], null, null);
         self::assertSame(['backup_restore'], array_column($live->forService($service->id)['tasks'] ?? [], 'kind'));
         self::assertSame(0, $tracked->poll());
+        // A status that says nothing about the restore (e.g. suspended in the panel): keep waiting.
+        $this->serverStatus = 'suspended';
+        self::assertSame(0, $tracked->poll());
         $this->serverStatus = null;
         // Through the scheduler task.
         $results = $this->app->container()->get(Scheduler::class)->run(true);
