@@ -15,6 +15,9 @@ use GuzzleHttp\Psr7\Response;
  */
 final class FakePterodactyl
 {
+    /** UUID of the finished backup the Client API lists. */
+    public const BACKUP = '0b0d1e2f-259b-452e-8b4e-cecc464142ca';
+
     /** @var array<int, array{id: int, nest: int, name: string, description: string, images: array<string, string>, startup: string, variables: array<string, string>}> */
     public array $eggs = [];
 
@@ -78,6 +81,13 @@ final class FakePterodactyl
                 return $this->json(['attributes' => $this->servers[(string) $data['external_id']]], 201);
             })
             ->on('GET', '/api/application/servers/(?<id>\d+)', fn ($r, array $m): Response => $this->json(['attributes' => ['id' => (int) $m['id'], 'identifier' => 'abcd1234', 'status' => $this->serverStatus, 'allocation' => 1]]))
+            // Client API: backups (one finished backup), restore, create and power signals.
+            ->on('GET', '/api/client/servers/(?<server>[a-f0-9-]+)/backups', fn (): Response => $this->json(['object' => 'list', 'data' => [['object' => 'backup', 'attributes' => [
+                'uuid' => self::BACKUP, 'name' => 'Nightly', 'bytes' => 1048576, 'created_at' => '2026-11-30T03:00:00+00:00', 'completed_at' => '2026-11-30T03:01:00+00:00', 'is_successful' => true, 'is_locked' => false,
+            ]]]]))
+            ->on('POST', '/api/client/servers/(?<server>[a-f0-9-]+)/backups', fn (): Response => $this->json(['object' => 'backup', 'attributes' => ['uuid' => self::BACKUP]]))
+            ->on('POST', '/api/client/servers/(?<server>[a-f0-9-]+)/backups/(?<uuid>[a-f0-9-]{36})/restore', static fn (): Response => new Response(204))
+            ->on('POST', '/api/client/servers/(?<server>[a-f0-9-]+)/power', static fn (): Response => new Response(204))
             ->on('PATCH', '/api/application/servers/(?<id>\d+)/build', fn (): Response => $this->json(['attributes' => ['id' => 900]]))
             ->on('PATCH', '/api/application/servers/(?<id>\d+)/startup', fn (): Response => $this->failStartup > 0
                 ? new Response($this->failStartup, ['Content-Type' => 'application/json'], '{"errors":[{"code":"ValidationException","detail":"The selected egg is invalid."}]}')

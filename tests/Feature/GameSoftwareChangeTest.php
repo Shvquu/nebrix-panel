@@ -317,6 +317,78 @@ final class GameSoftwareChangeTest extends FeatureTestCase
         self::assertSame($expected === 'done' ? true : ($expected === 'failed' ? false : null), \Nebrix\Integration\Pterodactyl\PterodactylClient::taskOutcome($status));
     }
 
+    public function testDestructiveActionsWaitWhileTheSoftwareChanges(): void
+    {
+        $this->setUpServer();
+        $this->actingAs($this->owner);
+        $runner = $this->app->container()->get(\Nebrix\Provisioning\ServiceActionRunner::class);
+        $service = fn (): \Nebrix\Service\Service => $this->app->container()->get(ServiceRepository::class)->find($this->service) ?? throw new \RuntimeException('missing');
+        $this->changeTo('Forge');
+
+        foreach (['backup_restore' => ['backup' => FakePterodactyl::BACKUP], 'backup_create' => [], 'backup_delete' => ['backup' => FakePterodactyl::BACKUP]] as $action => $input) {
+            try {
+                $runner->run($service(), $action, $input, $this->owner->id, null);
+                self::fail($action . ' must wait');
+            } catch (\Nebrix\Provisioning\ServiceStateException $exception) {
+                self::assertSame('The server software is being changed. Please wait until it has finished.', $exception->getMessage());
+            }
+        }
+        self::assertSame([], $this->http->requests('POST', '/api/client/servers/1a7ce997/backups.*'));
+        // Through the service page as well.
+        $this->post('/services/' . $this->service . '/action', ['action' => 'backup_restore', 'backup' => FakePterodactyl::BACKUP]);
+        self::assertSame([], $this->http->requests('POST', '/api/client/servers/1a7ce997/backups/.*/restore'));
+        // The mod installer neither installs nor removes files.
+        try {
+            $this->app->container()->get(ModInstaller::class)->install($service(), 'AbCd1234', $this->owner->id, null);
+            self::fail('No installation during the change.');
+        } catch (\Nebrix\Provisioning\ServiceStateException $exception) {
+            self::assertSame('The server software is being changed. Please wait until it has finished.', $exception->getMessage());
+        }
+        // Power signals stay allowed.
+        $runner->run($service(), 'restart', [], $this->owner->id, null);
+        self::assertCount(1, $this->http->requests('POST', '/api/client/servers/1a7ce997/power'));
+
+        // Afterwards everything works again.
+        $this->runJob();
+        $this->panel->serverStatus = null;
+        $this->app->container()->get(TrackedTasks::class)->poll();
+        $runner->run($service(), 'backup_restore', ['backup' => FakePterodactyl::BACKUP], $this->owner->id, null);
+        self::assertCount(1, $this->http->requests('POST', '/api/client/servers/1a7ce997/backups/.*/restore'));
+    }
+
+    public function testChangesShareTheReinstallBudgetAndOnlyQueuedOnesCount(): void
+    {
+        $this->setUpServer();
+        $this->actingAs($this->owner);
+        $limiter = $this->app->container()->get(\Nebrix\Security\RateLimiter::class);
+        $finish = function (): void {
+            $this->db->run("UPDATE nx_game_software_changes SET status = 'done'");
+            $this->db->run("UPDATE nx_service_tasks SET status = 'done'");
+        };
+
+        // Refused requests (unknown software, missing confirmation) do not use the budget.
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/services/' . $this->service . '/software', ['variant' => '999999', 'confirm' => '1']);
+            $this->changeTo('Forge', false);
+        }
+        self::assertSame(0, $limiter->attempts('service-reinstall:' . $this->service));
+
+        foreach (['Forge', 'Vanilla', 'Forge'] as $variant) {
+            $this->assertRedirect($this->changeTo($variant), '/services/' . $this->service);
+            $finish();
+        }
+        self::assertSame(3, $limiter->attempts('service-reinstall:' . $this->service), 'The budget of the reinstall action (3 per hour).');
+        self::assertSame(429, $this->changeTo('Vanilla')->status());
+        self::assertSame(3, $this->changes());
+
+        // A reinstall through the service page uses the same budget.
+        $limiter->clear('service-reinstall:' . $this->service);
+        for ($i = 0; $i < 3; $i++) {
+            $limiter->hit('service-reinstall:' . $this->service, 3600);
+        }
+        self::assertSame(429, $this->changeTo('Vanilla')->status());
+    }
+
     public function testAnExpiredChangeIsNeverRevivedByALateJob(): void
     {
         $this->setUpServer();

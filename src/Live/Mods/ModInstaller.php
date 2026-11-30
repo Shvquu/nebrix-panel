@@ -74,7 +74,16 @@ class ModInstaller
         private readonly Clock $clock,
         private readonly LoggerInterface $logger,
         private readonly \Nebrix\Game\GameVariantRepository $variants,
+        private readonly ?\Nebrix\Game\SoftwareChangeService $software = null,
     ) {
+    }
+
+    /** No files are installed or removed while the server software is being changed (reinstall). */
+    private function assertNoSoftwareChange(Service $service): void
+    {
+        if ($this->software?->running($service) === true) {
+            throw new ServiceStateException('The server software is being changed. Please wait until it has finished.');
+        }
     }
 
     public static function isGameVersion(string $version): bool
@@ -157,6 +166,7 @@ class ModInstaller
     public function install(Service $service, string $projectId, ?int $actorId, ?string $ip): array
     {
         $settings = $this->settingsFor($service) ?? throw new ServiceStateException('The mod installer is not available for this server.');
+        $this->assertNoSoftwareChange($service);
         $project = $this->modrinth->project($projectId);
         if ($project['server_side'] === 'unsupported') {
             throw new ServiceStateException('This project only runs on clients, not on servers.');
@@ -220,6 +230,7 @@ class ModInstaller
         if ($this->settingsFor($service) === null) {
             throw new ServiceStateException('The mod installer is not available for this server.');
         }
+        $this->assertNoSoftwareChange($service);
         try {
             $this->client($service)->deleteFile((string) $service->remote('identifier'), '/' . $row['directory'], (string) $row['filename']);
         } catch (IntegrationException $exception) {

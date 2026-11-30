@@ -25,6 +25,11 @@ use Nebrix\Service\Service;
  */
 final class GameSoftwareController extends Controller
 {
+    /** Same limiter key and limit as the reinstall action of the service page (Customer\ServiceController::action()). */
+    private const REINSTALL_LIMIT_KEY = 'service-reinstall:';
+
+    private const REINSTALLS_PER_HOUR = 3;
+
     public function __construct(
         private readonly ServiceAccess $access,
         private readonly SoftwareChangeService $changes,
@@ -55,7 +60,9 @@ final class GameSoftwareController extends Controller
         if ($data['confirm'] !== true) {
             throw \Nebrix\Security\ValidationException::withMessages(['confirm' => 'Please confirm that the server will be reinstalled.']);
         }
-        if (!$this->limiter->attempt('software-change:' . $id, 10, 3600)) {
+        // A change reinstalls the server: it shares the budget of the reinstall action (3 per hour and
+        // server), and only changes that are really queued count (refused requests cannot lock anyone out).
+        if ($this->limiter->tooManyAttempts(self::REINSTALL_LIMIT_KEY . $id, self::REINSTALLS_PER_HOUR)) {
             throw HttpException::tooManyRequests('Too many changes of the server software. Please try again later.');
         }
         try {
@@ -65,6 +72,7 @@ final class GameSoftwareController extends Controller
 
             return $this->redirect('/services/' . $id . '/software');
         }
+        $this->limiter->hit(self::REINSTALL_LIMIT_KEY . $id, 3600);
         $this->flash($request, 'success', 'The server software is being changed. The server is reinstalled; this page shows the progress.');
 
         return $this->redirect('/services/' . $id);

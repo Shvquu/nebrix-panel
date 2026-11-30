@@ -22,8 +22,12 @@ class ServiceActionRunner
         private readonly AuditLogger $audit,
         private readonly ?\Nebrix\Live\PowerState $power = null,
         private readonly ?\Nebrix\Live\TrackedTasks $tracked = null,
+        private readonly ?\Nebrix\Game\SoftwareChangeService $software = null,
     ) {
     }
+
+    /** Actions that stay allowed while the server software of a game server is being changed (power, downloads). */
+    private const DURING_SOFTWARE_CHANGE = ['start', 'restart', 'stop', 'kill', 'backup_download'];
 
     /**
      * @return array<string, ServiceAction>
@@ -49,6 +53,10 @@ class ServiceActionRunner
     {
         $actions = $this->available($service);
         $action = $actions[$key] ?? throw new ServiceStateException('This action is not available for the service.');
+        // A game server whose software is being changed (egg change and reinstall): nothing destructive in between.
+        if (!in_array($key, self::DURING_SOFTWARE_CHANGE, true) && $this->software?->running($service) === true) {
+            throw new ServiceStateException('The server software is being changed. Please wait until it has finished.');
+        }
         $values = $action->validate($input);
 
         if ($action->mode === ServiceAction::REINSTALL) {
