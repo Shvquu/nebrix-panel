@@ -84,6 +84,35 @@ final class ProductUsage
     }
 
     /**
+     * What a bulk deletion would do with each product (existing ones, in
+     * list order): delete (never used), archive (in use) or nothing (in use
+     * and archived already) – the rules of ProductRemoval::remove().
+     *
+     * @param list<int> $ids
+     * @return list<array{product: array<string, mixed>, contracts: array{services: int, order_items: int, orders: int, changes: int, used: bool}, action: string}>
+     */
+    public function plan(array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), static fn (int $id): bool => $id > 0)));
+        if ($ids === []) {
+            return [];
+        }
+        $rows = $this->db->fetchAll(
+            'SELECT p.`id`, p.`name`, p.`slug`, p.`category`, p.`game_id`, p.`archived_at`, g.`name` AS `game_name` FROM `nx_products` p LEFT JOIN `nx_games` g ON g.`id` = p.`game_id`
+             WHERE p.`id` IN (' . implode(', ', array_fill(0, count($ids), '?')) . ') ORDER BY p.`category`, p.`sort_order`, p.`name`',
+            $ids,
+        );
+        $contracts = $this->contractsFor(array_map(static fn (array $row): int => (int) $row['id'], $rows));
+        $plan = [];
+        foreach ($rows as $row) {
+            $counts = $contracts[(int) $row['id']];
+            $plan[] = ['product' => $row, 'contracts' => $counts, 'action' => !$counts['used'] ? 'delete' : ($row['archived_at'] !== null ? 'unchanged' : 'archive')];
+        }
+
+        return $plan;
+    }
+
+    /**
      * Everything the confirmation page shows for one product.
      *
      * @param array<string, mixed> $product row of nx_products

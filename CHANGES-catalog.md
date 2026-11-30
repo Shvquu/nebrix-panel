@@ -10,6 +10,7 @@ To be merged into CHANGELOG / ADMIN_GUIDE / DATABASE by the lead; details in [DO
   * An order placed between the confirmation page and the confirmation turns the deletion into archiving.
 * Product list: tabs **Catalog** / **Archived** with counts, "Delete" per row, "Restore" for archived products; the state filter value "Archived" (= inactive) is now called "Inactive".
 * Product form: note and "Restore" for archived products (they stay inactive until restored), section "Delete product" for the others.
+* **Bulk deletion**: product list filter by game (and category), checkboxes with "select all shown" (header box with JavaScript, link without), "Delete selected" → confirmation page with the outcome per product (delete / archive / archived already) → result page per product (max. 200 products per request).
 * Pickers of coupons, sales, add-ons, bundles, server templates and the AI text studio hide archived products unless already selected (marked "(archived)").
 * REST API: `GET /api/v1/admin/products` returns `archived_at` and accepts `?archived=0|1` (no product write endpoints exist, so no `DELETE` endpoint).
 
@@ -28,6 +29,7 @@ No new permission. Deleting, archiving and restoring need `products.manage` (des
 ## Routes (config/routes/catalog.php)
 
 * `GET /admin/products/{id}/delete`, `POST /admin/products/{id}/delete`, `POST /admin/products/{id}/restore`
+* `GET /admin/products/bulk`, `POST /admin/products/bulk/delete`, `GET /admin/products/bulk/result`
 
 ## Audit log
 
@@ -39,7 +41,7 @@ None.
 
 ## Shared files touched
 
-`src/Repository/ProductRepository.php` (archive filter in `orderable()`, `isOrderable()`, `publicListing()`, filters of `all()`, new helpers), `src/Service/ServiceChangeService.php` (archived products are no change target, target read with a shared lock), `src/Website/CatalogCache.php` (fingerprint column), `src/Controller/Marketing/SeoController.php` (sitemap), product pickers in `Admin\CouponController`, `SaleController`, `AddonController`, `BundleController`, `ServerTemplateController`, `AiTextController`, `Admin\ProductController` (tabs, archived stay inactive), `Api\Admin\CatalogController`, `Api\Resource`, `Api\OpenApi`, `DOCUMENTATION/API.md`, `src/Authorization/Permission.php` (description), `resources/views/admin/products/index.twig` + `form.twig`.
+`src/Repository/ProductRepository.php` (archive filter in `orderable()`, `isOrderable()`, `publicListing()`, filters of `all()`, new helpers), `src/Service/ServiceChangeService.php` (archived products are no change target, target read with a shared lock), `src/Website/CatalogCache.php` (fingerprint column), `src/Controller/Marketing/SeoController.php` (sitemap), product pickers in `Admin\CouponController`, `SaleController`, `AddonController`, `BundleController`, `ServerTemplateController`, `AiTextController`, `Admin\ProductController` (tabs, archived stay inactive), `Api\Admin\CatalogController`, `Api\Resource`, `Api\OpenApi`, `DOCUMENTATION/API.md`, `src/Authorization/Permission.php` (description), `resources/views/admin/products/index.twig` + `form.twig`. New assets: `public/assets/css/catalog.css`, `public/assets/js/catalog.js` (included only by the catalog pages).
 
 ## Tested only against fakes
 

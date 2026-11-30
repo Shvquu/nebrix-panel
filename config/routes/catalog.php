@@ -14,6 +14,10 @@ use Nebrix\Http\Router;
  */
 return static function (Router $r): void {
     $r->group(['prefix' => '/admin', 'middleware' => ['auth', 'staff', 'permission:products.view']], static function (Router $r): void {
+        // Bulk deletion from the product list (at most ProductRemoval::MAX_BULK products per request).
+        $r->get('/products/bulk', [Admin\ProductRemovalController::class, 'bulkConfirm']);
+        $r->post('/products/bulk/delete', [Admin\ProductRemovalController::class, 'bulkRemove']);
+        $r->get('/products/bulk/result', [Admin\ProductRemovalController::class, 'bulkResult']);
         $r->get('/products/{id:\d+}/delete', [Admin\ProductRemovalController::class, 'confirm']);
         $r->post('/products/{id:\d+}/delete', [Admin\ProductRemovalController::class, 'remove']);
         $r->post('/products/{id:\d+}/restore', [Admin\ProductRemovalController::class, 'restore']);

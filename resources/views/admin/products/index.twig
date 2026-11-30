@@ -5,6 +5,8 @@
 <link rel="stylesheet" href="{{ asset('css/catalog.css') }}">
 <div class="page-header"><div><h1>{{ 'Products'|t }}</h1></div>{% if can('products.manage') %}<div class="header-actions"><a class="btn btn-outline" href="/admin/products/tlds">{{ 'Import TLDs'|t }}</a> <a class="btn btn-primary" href="/admin/products/create">{{ 'New product'|t }}</a></div>{% endif %}</div>
 {% set archive = filters.archived == '1' %}
+{# Bulk deletion: checkboxes of the catalog tab (staff with products.manage); the confirmation page lists the outcome per product. #}
+{% set bulk = not archive and can('products.manage') and products is not empty %}
 <nav class="tabs" aria-label="{{ 'Products'|t }}">
     <a href="/admin/products" class="{{ archive ? '' : 'is-active' }}"{% if not archive %} aria-current="page"{% endif %}>{{ 'Catalog'|t }} <span class="tab-count">{{ counts.catalog }}</span></a>
     <a href="/admin/products?archived=1" class="{{ archive ? 'is-active' : '' }}"{% if archive %} aria-current="page"{% endif %}>{{ 'Archived'|t }} <span class="tab-count">{{ counts.archived }}</span></a>
@@ -15,18 +17,34 @@
         <form method="get" class="filters">
             {% if archive %}<input type="hidden" name="archived" value="1">{% endif %}
             {{ f.select('category', 'Category', {'': 'All'}|merge(categories), filters.category, {'data-autosubmit': true}) }}
+            {% if game_options is not empty %}{{ f.select('game', 'Game', game_options, filters.game, {'data-autosubmit': true}) }}{% endif %}
             {% if not archive %}{{ f.select('active', 'State', {'': 'All', '1': 'Active', '0': 'Inactive'}, filters.active, {'data-autosubmit': true}) }}{% endif %}
             <div class="form-row"><label for="q">{{ 'Search'|t }}</label><input id="q" type="search" name="search" value="{{ filters.search }}"></div>
             <button class="btn btn-outline" type="submit">{{ 'Filter'|t }}</button>
         </form>
     </div>
+    {% if bulk %}
+    {# The checkboxes in the table belong to this form (form="bulk-form"): no nested forms, works without JavaScript. #}
+    <form method="get" action="/admin/products/bulk" id="bulk-form" class="catalog-bulkbar" data-bulk data-bulk-limit="{{ bulk_limit }}"
+          data-label-none="{{ 'No product selected'|t }}" data-label-count="{{ ':n product selected|:n products selected'|t }}" data-label-limit="{{ 'At most :n products at once.'|t({n: bulk_limit}) }}">
+        <span class="small" data-bulk-count aria-live="polite">{{ select_all ? ':n product selected|:n products selected'|plural(products|length) : 'Select products with the boxes in the first column.'|t }}</span>
+        <span class="form-actions">
+            <noscript><a class="btn btn-sm btn-outline" href="?{{ {category: filters.category, game: filters.game, active: filters.active, search: filters.search, select: 'all'}|url_encode }}">{{ 'Select all shown'|t }}</a></noscript>
+            <button class="btn btn-sm btn-outline text-danger" type="submit" data-bulk-submit>{{ 'Delete selected'|t }}</button>
+        </span>
+    </form>
+    {% endif %}
     <div class="table-wrap"><table class="table">
-        <thead><tr><th>{{ 'Product'|t }}</th><th>{{ 'Category'|t }}</th><th class="text-right">{{ 'Price'|t }}</th><th>{{ 'Stock'|t }}</th><th>{{ 'Provisioning'|t }}</th><th>{{ 'Services'|t }}</th><th>{{ 'State'|t }}</th><th></th></tr></thead>
+        <thead><tr>
+            {% if bulk %}<th class="catalog-check" scope="col"><input type="checkbox" data-bulk-all hidden aria-label="{{ 'Select all shown products'|t }}"></th>{% endif %}
+            <th>{{ 'Product'|t }}</th><th>{{ 'Category'|t }}</th><th class="text-right">{{ 'Price'|t }}</th><th>{{ 'Stock'|t }}</th><th>{{ 'Provisioning'|t }}</th><th>{{ 'Services'|t }}</th><th>{{ 'State'|t }}</th><th></th>
+        </tr></thead>
         <tbody>
         {% for p in products %}
             <tr>
+                {% if bulk %}<td class="catalog-check"><input type="checkbox" name="ids[]" value="{{ p.id }}" form="bulk-form" data-bulk-item aria-label="{{ 'Select :name'|t({name: p.name}) }}"{% if select_all %} checked{% endif %}></td>{% endif %}
                 <td><strong>{{ p.name }}</strong><div class="small muted mono">{{ p.slug }}</div></td>
-                <td>{{ categories[p.category]|default(p.category)|t }}</td>
+                <td>{{ categories[p.category]|default(p.category)|t }}{% if p.game_id and games[p.game_id] is defined %}<div class="small muted">{{ games[p.game_id] }}</div>{% endif %}</td>
                 <td class="text-right nowrap">{{ p.price|money(p.currency) }}<div class="small muted">{{ p.billing_cycle|humanize|t }}{% if p.setup_fee > 0 %} + {{ p.setup_fee|money(p.currency) }} {{ 'setup'|t }}{% endif %}</div></td>
                 <td>{{ p.stock is null ? '∞' : p.stock }}</td>
                 <td>{% if p.auto_provision %}{{ p.integration_name|default('–') }}{% else %}<span class="muted">{{ 'manual'|t }}</span>{% endif %}</td>
@@ -47,4 +65,5 @@
         </tbody>
     </table></div>
 </div>
+{% if bulk %}<script src="{{ asset('js/catalog.js') }}" defer></script>{% endif %}
 {% endblock %}

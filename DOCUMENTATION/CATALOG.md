@@ -48,6 +48,16 @@ Archived products
 
 The confirmation page shows the state of that moment. If the product is ordered (or otherwise used) before the deletion is confirmed, the transaction sees it and archives the product instead (message "used in the meantime … archived instead of deleted"). Orders lock the product rows, and every new order item and service needs the product row through its foreign key, so an order placed at the same moment either waits for the deletion and then finds no product ("This product is not available."), or is seen by it. Package changes read their target product with a shared lock before they are stored, for the same reason.
 
+## Bulk deletion
+
+The product list filters by **category** and **game** (new), so all packages of a game that is not offered can be removed at once:
+
+1. Filter the list (e.g. Game = Rust), tick the products – the box in the table header selects all shown products (Shift+click ticks a range); without JavaScript the link "Select all shown" does the same – and choose **Delete selected**.
+2. The confirmation page (a normal `GET` page, also without JavaScript) lists every selected product with its usage and outcome: *will be deleted* (never used), *will be archived* (in use) or *archived already*, with the totals.
+3. **Delete … and archive …** runs `ProductRemoval` for each product in its own transaction – the rules and the race protection of a single deletion apply; a product ordered in the meantime is archived ("used in the meantime"). The result page shows what happened per product and is shown once (reloading it repeats nothing).
+
+At most **200 products** per request (`ProductRemoval::MAX_BULK`); larger selections are refused with a message. Bulk deletion is offered in the catalog tab only, to staff with `products.manage`.
+
 ## Permissions and audit
 
 | Action | Permission | Audit log |
@@ -61,7 +71,10 @@ All actions are `POST` with CSRF token.
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/admin/products?archived=1` | archive tab of the product list |
+| GET | `/admin/products?archived=1&game=&category=` | archive tab, game and category filters of the product list (`select=all` ticks every row shown) |
+| GET | `/admin/products/bulk?ids[]=…` | bulk confirmation page (1–200 products) |
+| POST | `/admin/products/bulk/delete` | bulk deletion/archiving (`ids[]`, `expected[id]`) → redirect to the result |
+| GET | `/admin/products/bulk/result` | result of the last bulk deletion (once) |
 | GET | `/admin/products/{id}/delete` | confirmation page |
 | POST | `/admin/products/{id}/delete` | delete or archive (`expected` = what the page showed: `delete` or `archive`) |
 | POST | `/admin/products/{id}/restore` | restore an archived product (inactive) |
