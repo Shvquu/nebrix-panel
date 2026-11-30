@@ -1,4 +1,4 @@
-{# "Change software" of a game server (customer and admin page). Parameters: service, current, choices, blocker, history, backup (bool), base ("/services/1" or "/admin/services/1"), staff (bool). #}
+{# "Change software" of a game server (customer and admin page). Parameters: service, current, choices, blocker, repair (bool), history, backup (bool), base ("/services/1" or "/admin/services/1"), staff (bool). #}
 {% import 'macros/icons.twig' as i %}
 <div class="grid grid-2">
     <div class="card">
@@ -31,6 +31,7 @@
     <div class="card-header"><h2>{{ 'New server software'|t }}</h2></div>
     <div class="card-body">
         {% if blocker %}<div class="alert alert-info" role="status">{{ blocker|t }}</div>{% endif %}
+        {% if repair and not blocker %}<div class="alert alert-warning">{{ 'The last change of the server software did not finish: the server has the new software but was not reinstalled. Choose it again to reinstall the server.'|t }}</div>{% endif %}
         <fieldset class="form-row server-templates"{% if blocker %} disabled{% endif %}>
             <legend>{{ 'Choose the server software'|t }}</legend>
             {% set chosen = old('variant', '') ~ '' %}
@@ -38,7 +39,7 @@
             <label class="server-template">
                 <input type="radio" name="variant" value="{{ v.id }}"{% if chosen == (v.id ~ '') or (chosen == '' and loop.first) %} checked{% endif %}>
                 <span class="server-template-icon">{{ i.icon('gamepad') }}</span>
-                <span><strong>{{ v.name }}</strong>{% if v.description %}<span class="help d-block">{{ v.description }}</span>{% endif %}{% if v.min_memory_mb %}<span class="help d-block">{{ 'from :n GB memory'|t({n: (v.min_memory_mb / 1024)|round(0, 'ceil')}) }}</span>{% endif %}</span>
+                <span><strong>{{ v.name }}</strong>{% if current and v.id == current.id %} <span class="badge badge-warning badge-sentence">{{ 'current – reinstall to repair'|t }}</span>{% endif %}{% if v.description %}<span class="help d-block">{{ v.description }}</span>{% endif %}{% if v.min_memory_mb %}<span class="help d-block">{{ 'from :n GB memory'|t({n: (v.min_memory_mb / 1024)|round(0, 'ceil')}) }}</span>{% endif %}</span>
             </label>
             {% endfor %}
             {% if error('variant') %}<div class="field-error">{{ error('variant')|t }}</div>{% endif %}

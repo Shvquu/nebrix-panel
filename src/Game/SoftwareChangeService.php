@@ -81,7 +81,8 @@ class SoftwareChangeService
 
     /**
      * Variants the service can switch to: active, egg available, of its
-     * game and panel, fitting its memory – without the current one.
+     * game and panel, fitting its memory – without the current one (unless
+     * the server needs a repair, see needsRepair()).
      *
      * @return list<array<string, mixed>>
      */
@@ -91,7 +92,8 @@ class SoftwareChangeService
         if ($gameId <= 0 || $service->integrationId === null) {
             return [];
         }
-        $current = (int) ($service->attributes['game_variant_id'] ?? 0);
+        // The current variant is offered again only to repair a server whose last change failed after the new egg was applied.
+        $current = $this->needsRepair($service) ? 0 : (int) ($service->attributes['game_variant_id'] ?? 0);
         $variants = VariantOffer::withMemory($this->variants->active($gameId, $service->integrationId), (int) $service->config('memory_mb', 0));
 
         return array_values(array_filter($variants, static fn (array $variant): bool => (int) $variant['id'] !== $current));
@@ -186,9 +188,18 @@ class SoftwareChangeService
     }
 
     /**
-     * Applies a change (job): new egg, startup, image and variables, then
-     * the reinstall. Idempotent: a change that already reached the
-     * reinstall is not applied again.
+     * Applies a change (job) in two recorded steps, so a retry never repeats
+     * a step that already reached the panel:
+     *
+     * 1. queued/applying → egg_applied: PATCH startup (new egg, startup,
+     *    image, variables). In the same moment the service records the new
+     *    variant – it is what the server in Pterodactyl now has.
+     * 2. egg_applied → reinstalling: POST reinstall (a retry after a failed
+     *    reinstall only repeats this step).
+     *
+     * Every status change only moves forward from the expected previous
+     * status: a change that was given up meanwhile (scheduler expiry,
+     * failure) is never revived.
      *
      * @throws IntegrationException (retried by the queue)
      * @throws PermanentJobFailure
@@ -196,54 +207,106 @@ class SoftwareChangeService
     public function apply(int $changeId): void
     {
         $change = $this->db->fetchOne('SELECT * FROM `nx_game_software_changes` WHERE `id` = ?', [$changeId]) ?? throw new PermanentJobFailure('Software change not found.');
-        if (!in_array($change['status'], ['queued', 'applying'], true)) {
+        if (!in_array($change['status'], ['queued', 'applying', 'egg_applied'], true)) {
             return;
         }
         $service = $this->services->find((int) $change['service_id']) ?? throw new PermanentJobFailure('Service not found.');
         $variant = $change['to_variant_id'] !== null ? $this->variants->find((int) $change['to_variant_id']) : null;
-        // Checked again when the job runs: the variant must still be offered for this server – nothing is sent otherwise.
-        if ($variant === null || !$service->isActive() || $service->integrationId === null || !self::fits($variant, $service)) {
+        $serverId = (int) $service->remote('server_id', 0);
+        if ($variant === null || !$service->isActive() || $service->integrationId === null || $serverId <= 0) {
             throw new PermanentJobFailure('The server or the server software is no longer available.');
         }
-        $serverId = (int) $service->remote('server_id', 0);
-        if ($serverId <= 0) {
-            throw new PermanentJobFailure('The server has not been created yet.');
+
+        if ($change['status'] !== 'egg_applied') {
+            // Checked again when the job runs: the variant must still be offered for this server – nothing is sent otherwise.
+            if (!self::fits($variant, $service)) {
+                throw new PermanentJobFailure('The server or the server software is no longer available.');
+            }
+            if (!$this->advance($changeId, ['queued', 'applying'], 'applying')) {
+                return;
+            }
+            $client = $this->integrations->pterodactyl($this->integrations->get($service->integrationId));
+            $gameId = (int) ($service->attributes['game_id'] ?? 0);
+            $settings = GameServerSettings::resolve($service->config, $this->games->find($gameId), $variant);
+            $egg = $client->egg($settings['nest_id'], $settings['egg_id']);
+            $image = $settings['docker_image'] !== '' ? $settings['docker_image'] : $egg['docker_image'];
+            // Egg defaults, overridden by the game's (with the game's egg) and the product's values – only variables the egg has.
+            $environment = array_merge($egg['variables'], array_intersect_key($settings['environment'], $egg['variables']));
+            $client->updateStartup($serverId, $settings['egg_id'], $egg['startup'], $image, $environment);
+
+            // The server now has the new egg: the service records it, whatever happens to the reinstall.
+            $advanced = $this->db->transaction(function () use ($service, $variant, $changeId): bool {
+                $this->services->update($service->id, ['game_variant_id' => (int) $variant['id'], 'game_variant_name' => mb_substr((string) $variant['name'], 0, 100)]);
+
+                return $this->advance($changeId, ['applying'], 'egg_applied');
+            });
+            $this->audit->log($change['requested_by'] !== null ? (int) $change['requested_by'] : null, 'service.software_changed', 'service', $service->id, [
+                'change' => $changeId, 'from' => $change['from_name'], 'to' => (string) $variant['name'], 'egg' => $settings['egg_id'], 'image' => $image,
+            ]);
+            if (!$advanced) {
+                $this->logger->warning('Software change ended while the new egg was applied; the server was not reinstalled', ['change' => $changeId, 'service' => $service->id]);
+
+                return;
+            }
+        } else {
+            $client = $this->integrations->pterodactyl($this->integrations->get($service->integrationId));
         }
-        $this->db->update('nx_game_software_changes', ['status' => 'applying', 'updated_at' => $this->clock->nowString()], ['id' => $changeId]);
 
-        $gameId = (int) ($service->attributes['game_id'] ?? 0);
-        $settings = GameServerSettings::resolve($service->config, $this->games->find($gameId), $variant);
-        $client = $this->integrations->pterodactyl($this->integrations->get($service->integrationId));
-        $egg = $client->egg($settings['nest_id'], $settings['egg_id']);
-        $image = $settings['docker_image'] !== '' ? $settings['docker_image'] : $egg['docker_image'];
-        // Egg defaults, overridden by the game's (with the game's egg) and the product's values – only variables the egg has.
-        $environment = array_merge($egg['variables'], array_intersect_key($settings['environment'], $egg['variables']));
-        $client->updateStartup($serverId, $settings['egg_id'], $egg['startup'], $image, $environment);
         $client->reinstallServer($serverId);
-
-        $now = $this->clock->nowString();
-        $this->db->transaction(function () use ($service, $variant, $changeId, $now): void {
-            $this->services->update($service->id, ['game_variant_id' => (int) $variant['id'], 'game_variant_name' => mb_substr((string) $variant['name'], 0, 100)]);
-            $this->db->update('nx_game_software_changes', ['status' => 'reinstalling', 'error' => null, 'updated_at' => $now], ['id' => $changeId]);
-        });
-        $this->audit->log($change['requested_by'] !== null ? (int) $change['requested_by'] : null, 'service.software_changed', 'service', $service->id, [
-            'change' => $changeId, 'from' => $change['from_name'], 'to' => (string) $variant['name'], 'egg' => $settings['egg_id'], 'image' => $image,
-        ]);
+        $this->advance($changeId, ['egg_applied'], 'reinstalling');
     }
 
-    /** The job finally failed: the change and its task end as failed (details for staff only). */
+    /**
+     * The job finally failed: the change and its task end as failed
+     * (details for staff only, logged and audit-logged). When the new egg
+     * had already been applied, the service keeps the new variant (it is
+     * what the server has) and the same software can be chosen again to
+     * repair the server (reinstall).
+     */
     public function failed(int $changeId, string $error): void
     {
         $now = $this->clock->nowString();
-        $serviceId = $this->db->fetchValue('SELECT `service_id` FROM `nx_game_software_changes` WHERE `id` = ?', [$changeId]);
-        $this->db->run(
-            "UPDATE `nx_game_software_changes` SET `status` = 'failed', `error` = ?, `updated_at` = ?, `finished_at` = ? WHERE `id` = ? AND `status` IN ('queued', 'applying')",
+        $change = $this->db->fetchOne('SELECT `service_id`, `status`, `to_name` FROM `nx_game_software_changes` WHERE `id` = ?', [$changeId]);
+        $ended = $this->db->run(
+            "UPDATE `nx_game_software_changes` SET `status` = 'failed', `error` = ?, `updated_at` = ?, `finished_at` = ? WHERE `id` = ? AND `status` IN ('queued', 'applying', 'egg_applied')",
             [mb_substr($error, 0, 500), $now, $now, $changeId],
-        );
-        if ($serviceId !== null) {
-            $this->db->run("UPDATE `nx_service_tasks` SET `status` = 'failed', `updated_at` = ?, `finished_at` = ? WHERE `service_id` = ? AND `kind` = 'software_change' AND `status` = 'running'", [$now, $now, (int) $serviceId]);
+        )->rowCount() > 0;
+        if ($change === null) {
+            return;
         }
-        $this->logger->error('Game server software change failed', ['change' => $changeId, 'service' => $serviceId, 'message' => $error]);
+        $this->db->run("UPDATE `nx_service_tasks` SET `status` = 'failed', `updated_at` = ?, `finished_at` = ? WHERE `service_id` = ? AND `kind` = 'software_change' AND `status` = 'running'", [$now, $now, (int) $change['service_id']]);
+        $this->logger->error('Game server software change failed', ['change' => $changeId, 'service' => (int) $change['service_id'], 'step' => $change['status'], 'message' => $error]);
+        if ($ended) {
+            $this->audit->log(null, 'service.software_change_failed', 'service', (int) $change['service_id'], [
+                'change' => $changeId, 'to' => (string) $change['to_name'], 'egg_applied' => $change['status'] === 'egg_applied', 'error' => mb_substr($error, 0, 200),
+            ]);
+        }
+    }
+
+    /**
+     * Whether the server needs a repair: the last change applied the egg of
+     * the current variant but did not finish (the reinstall failed).
+     */
+    public function needsRepair(Service $service): bool
+    {
+        $last = $this->db->fetchOne('SELECT `to_variant_id`, `status` FROM `nx_game_software_changes` WHERE `service_id` = ? ORDER BY `id` DESC LIMIT 1', [$service->id]);
+
+        return $last !== null && $last['status'] === 'failed' && (int) $last['to_variant_id'] > 0
+            && (int) $last['to_variant_id'] === (int) ($service->attributes['game_variant_id'] ?? 0);
+    }
+
+    /**
+     * Moves a change from one of the expected states to the next one.
+     *
+     * @param list<string> $from
+     * @return bool false when the change was not in one of them
+     */
+    private function advance(int $changeId, array $from, string $to): bool
+    {
+        return $this->db->run(
+            'UPDATE `nx_game_software_changes` SET `status` = ?, `error` = NULL, `updated_at` = ? WHERE `id` = ? AND `status` IN (' . implode(', ', array_fill(0, count($from), '?')) . ')',
+            [$to, $this->clock->nowString(), $changeId, ...$from],
+        )->rowCount() > 0;
     }
 
     /**

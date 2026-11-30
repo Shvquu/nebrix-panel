@@ -91,7 +91,7 @@ class TrackedTasks
             $stamp = $now->format('Y-m-d H:i:s');
             if ($result === 'expired' && $task['kind'] === 'software_change') {
                 // A software change that never finished (or whose service ended) is given up as well.
-                $this->db->run("UPDATE `nx_game_software_changes` SET `status` = 'failed', `error` = 'Gave up waiting for the reinstall.', `updated_at` = ?, `finished_at` = ? WHERE `service_id` = ? AND `status` IN ('queued', 'applying', 'reinstalling')", [$stamp, $stamp, (int) $task['service_id']]);
+                $this->db->run("UPDATE `nx_game_software_changes` SET `status` = 'failed', `error` = 'Gave up waiting for the reinstall.', `updated_at` = ?, `finished_at` = ? WHERE `service_id` = ? AND `status` IN ('queued', 'applying', 'egg_applied', 'reinstalling')", [$stamp, $stamp, (int) $task['service_id']]);
             }
             if ($result === null) {
                 $this->db->update('nx_service_tasks', ['checked_at' => $stamp], ['id' => (int) $task['id']]);

@@ -27,6 +27,9 @@ final class FakePterodactyl
     /** HTTP status of a failing startup change (0 = it works). */
     public int $failStartup = 0;
 
+    /** HTTP status of a failing reinstall (0 = it works). */
+    public int $failReinstall = 0;
+
     /** Panel-side state of the servers ("installing" after a reinstall, null when ready). */
     public ?string $serverStatus = null;
 
@@ -80,6 +83,9 @@ final class FakePterodactyl
                 ? new Response($this->failStartup, ['Content-Type' => 'application/json'], '{"errors":[{"code":"ValidationException","detail":"The selected egg is invalid."}]}')
                 : $this->json(['attributes' => ['id' => 900]]))
             ->on('POST', '/api/application/servers/(?<id>\d+)/reinstall', function (): Response {
+                if ($this->failReinstall > 0) {
+                    return new Response($this->failReinstall, ['Content-Type' => 'application/json'], '{"errors":[{"code":"HttpException","detail":"daemon down"}]}');
+                }
                 $this->serverStatus = 'installing';
 
                 return new Response(204);

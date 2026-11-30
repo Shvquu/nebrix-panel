@@ -214,4 +214,6 @@ return [
     'A package change of this server is still open. Please wait until it has been applied or take it back first.' => 'Ein Paketwechsel dieses Servers ist noch offen. Bitte warten Sie, bis er durchgeführt ist, oder nehmen Sie ihn zuerst zurück.',
     'The server software is being changed. Please wait until it has finished.' => 'Die Server-Software wird gerade gewechselt. Bitte warten Sie, bis der Wechsel abgeschlossen ist.',
     'The server software of this server needs more memory than the new package has.' => 'Die Server-Software dieses Servers benötigt mehr Arbeitsspeicher, als das neue Paket bietet.',
+    'The last change of the server software did not finish: the server has the new software but was not reinstalled. Choose it again to reinstall the server.' => 'Der letzte Wechsel der Server-Software wurde nicht abgeschlossen: Der Server hat die neue Software, wurde aber nicht neu installiert. Wählen Sie sie erneut, um den Server neu zu installieren.',
+    'current – reinstall to repair' => 'aktuell – zur Reparatur neu installieren',
 ];

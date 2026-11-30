@@ -42,6 +42,7 @@ final class GameSoftwareController extends Controller
             'current' => $this->changes->current($service),
             'choices' => $this->changes->choices($service),
             'blocker' => $this->changes->blocker($service),
+            'repair' => $this->changes->needsRepair($service),
             'history' => $this->changes->history($service),
             'backup' => $this->backupOffered($service),
         ]);

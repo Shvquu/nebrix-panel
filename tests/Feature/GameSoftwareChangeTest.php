@@ -239,6 +239,66 @@ final class GameSoftwareChangeTest extends FeatureTestCase
         }
     }
 
+    public function testAFailedReinstallKeepsTheAppliedSoftwareAndCanBeRepaired(): void
+    {
+        $this->setUpServer();
+        $this->actingAs($this->owner);
+        $this->changeTo('Forge');
+        $this->panel->failReinstall = 500;
+        for ($attempt = 1; $attempt <= 3; $attempt++) {
+            try {
+                $this->runJob();
+                self::fail('The reinstall fails.');
+            } catch (IntegrationException) {
+            }
+        }
+        // The new egg was applied once; the retries only repeated the reinstall.
+        self::assertCount(1, $this->http->requests('PATCH', '/api/application/servers/900/startup'));
+        self::assertCount(3, $this->http->requests('POST', '/api/application/servers/900/reinstall'));
+        self::assertSame('egg_applied', $this->db->fetchValue('SELECT status FROM nx_game_software_changes'));
+        $payload = json_decode((string) $this->db->fetchValue("SELECT payload FROM nx_jobs WHERE type = 'game.software_change'"), true);
+        $this->app->container()->get(SoftwareChangeJob::class)->failed(is_array($payload) ? $payload : [], 'HTTP 500');
+
+        // The service records what the server really has: Forge (egg, startup, image) – and the mod installer follows it.
+        $service = $this->app->container()->get(ServiceRepository::class)->find($this->service) ?? throw new \RuntimeException('missing');
+        self::assertSame('Forge', $service->attributes['game_variant_name']);
+        self::assertSame('forge', $this->app->container()->get(ModInstaller::class)->settingsFor($service)['loader'] ?? null);
+        self::assertSame('failed', $this->db->fetchValue('SELECT status FROM nx_game_software_changes'));
+        $audit = json_decode((string) $this->db->fetchValue("SELECT details FROM nx_audit_log WHERE action = 'service.software_change_failed' AND target_id = ?", [$this->service]), true);
+        self::assertSame([true, 'Forge'], [$audit['egg_applied'] ?? null, $audit['to'] ?? null]);
+
+        // Repair: Forge is offered again and reinstalls the server.
+        $software = $this->app->container()->get(SoftwareChangeService::class);
+        self::assertTrue($software->needsRepair($service));
+        self::assertContains($this->variants['Forge'], array_map(static fn (array $v): int => (int) $v['id'], $software->choices($service)));
+        $page = $this->get('/services/' . $this->service . '/software')->body();
+        self::assertStringContainsString('The last change of the server software did not finish', $page);
+        self::assertStringContainsString('current – reinstall to repair', $page);
+        $this->panel->failReinstall = 0;
+        $this->app->container()->get(\Nebrix\Security\RateLimiter::class)->clear('service-reinstall:' . $this->service);
+        $this->assertRedirect($this->changeTo('Forge'), '/services/' . $this->service);
+        $this->runJob();
+        self::assertSame('reinstalling', $this->db->fetchValue('SELECT status FROM nx_game_software_changes ORDER BY id DESC LIMIT 1'));
+        self::assertCount(4, $this->http->requests('POST', '/api/application/servers/900/reinstall'));
+        self::assertFalse($software->needsRepair($this->app->container()->get(ServiceRepository::class)->find($this->service) ?? throw new \RuntimeException('missing')));
+    }
+
+    public function testAnExpiredChangeIsNeverRevivedByALateJob(): void
+    {
+        $this->setUpServer();
+        $this->actingAs($this->owner);
+        $this->changeTo('Forge');
+        // The scheduler gives up after 6 hours (the job never ran, e.g. the worker was down).
+        $this->clock()->freeze(new DateTimeImmutable('2026-11-30 18:30:00'));
+        $this->app->container()->get(TrackedTasks::class)->poll();
+        self::assertSame('failed', $this->db->fetchValue('SELECT status FROM nx_game_software_changes'));
+
+        $this->runJob();
+        self::assertSame('failed', $this->db->fetchValue('SELECT status FROM nx_game_software_changes'), 'Not overwritten.');
+        self::assertSame([], $this->http->requests('PATCH', '/api/application/servers/900/startup'), 'Nothing is sent to the panel.');
+        self::assertNull($this->app->container()->get(SoftwareChangeService::class)->blocker($this->app->container()->get(ServiceRepository::class)->find($this->service) ?? throw new \RuntimeException('missing')), 'A new change can start.');
+    }
+
     public function testFailuresEndTheChangeWithoutTouchingTheService(): void
     {
         $this->setUpServer();
