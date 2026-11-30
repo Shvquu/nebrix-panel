@@ -7,10 +7,13 @@ namespace Nebrix\Controller\Admin;
 use Nebrix\Authorization\Permission;
 use Nebrix\Game\GameImageStore;
 use Nebrix\Game\GameRepository;
+use Nebrix\Game\GameVariantRepository;
+use Nebrix\Game\GameVariantService;
 use Nebrix\Http\Controller;
 use Nebrix\Http\HttpException;
 use Nebrix\Http\Request;
 use Nebrix\Http\Response;
+use Nebrix\Integration\IntegrationException;
 use Nebrix\Security\ValidationException;
 use Nebrix\Security\Validator;
 use Psr\Log\LoggerInterface;
@@ -29,6 +32,8 @@ final class GameController extends Controller
         private readonly GameRepository $games,
         private readonly GameImageStore $images,
         private readonly LoggerInterface $logger,
+        private readonly GameVariantRepository $variants,
+        private readonly GameVariantService $variantService,
     ) {
     }
 
@@ -109,6 +114,7 @@ final class GameController extends Controller
     {
         return $this->render($request, 'admin/games/form.twig', [
             'game' => $game,
+            'software' => $game !== null ? $this->software($request, (int) $game['id']) : null,
             'usage' => $game !== null ? $this->games->usage((int) $game['id']) : null,
             'below_minimum' => $game !== null ? $this->games->productsBelowMinimum($game) : [],
             'products' => $game !== null ? $this->container->get(\Nebrix\Database\Connection::class)->fetchAll(
@@ -116,6 +122,84 @@ final class GameController extends Controller
                 [(int) $game['id']],
             ) : [],
         ]);
+    }
+
+    /**
+     * Section "Server software" of the game page: the stored variants and –
+     * after "Load from Pterodactyl" (?software=load&software_integration=…, products.manage) – the
+     * eggs of the chosen panel (1.x: of the chosen nest; 2.x: filtered by
+     * the search text). Errors of the panel are logged and shown generically.
+     *
+     * @return array<string, mixed>
+     */
+    private function software(Request $request, int $gameId): array
+    {
+        $panels = $this->variantService->panels();
+        $stored = $this->variants->forGame($gameId);
+        $input = [
+            'integration_id' => ctype_digit($request->string('software_integration')) ? (int) $request->string('software_integration') : (int) (array_key_first($panels) ?? 0),
+            'nest_id' => ctype_digit($request->string('software_nest')) && (int) $request->string('software_nest') > 0 ? (int) $request->string('software_nest') : null,
+            'search' => mb_substr(trim($request->string('software_search')), 0, 60),
+        ];
+        $loaded = null;
+        $nests = null;
+        $generation = null;
+        $error = null;
+        if ($request->query('software') === 'load' && $this->can($request, Permission::PRODUCTS_MANAGE)) {
+            $integration = $this->variantService->panel($input['integration_id']);
+            if ($integration === null) {
+                $error = 'Choose an active Pterodactyl integration.';
+            } else {
+                try {
+                    $generation = $this->variantService->generation($integration);
+                    if ($generation === 1) {
+                        $nests = $this->variantService->nests($integration);
+                    }
+                    if ($generation === 2 || $input['nest_id'] !== null) {
+                        $loaded = $this->variantService->eggs($integration, $input['nest_id'], $input['search']);
+                    }
+                } catch (IntegrationException $exception) {
+                    $this->logger->warning('Pterodactyl eggs could not be loaded', ['game' => $gameId, 'integration' => $integration->id, 'message' => $exception->getMessage()]);
+                    $error = 'Pterodactyl could not be reached or answered with an error. Details are in the log.';
+                }
+            }
+        }
+
+        // One row per egg: the loaded ones (with their stored variant) first, then the other stored variants.
+        $rows = [];
+        $byKey = [];
+        foreach ($stored as $variant) {
+            $byKey[(int) $variant['integration_id'] . '-' . (int) $variant['egg_id']] = $variant;
+        }
+        foreach ($loaded ?? [] as $egg) {
+            $key = $input['integration_id'] . '-' . $egg['id'];
+            $variant = $byKey[$key] ?? null;
+            unset($byKey[$key]);
+            $rows[] = [
+                'key' => $key, 'variant' => $variant, 'egg_id' => $egg['id'], 'nest_id' => $egg['nest_id'], 'egg_name' => $egg['name'], 'egg_description' => $egg['description'],
+                'images' => $egg['docker_images'], 'integration' => $panels[$input['integration_id']] ?? '', 'available' => true, 'loaded' => true,
+                'startup' => $egg['startup'], 'variables' => count($egg['variables']),
+            ];
+        }
+        foreach ($byKey as $key => $variant) {
+            $rows[] = [
+                'key' => $key, 'variant' => $variant, 'egg_id' => (int) $variant['egg_id'], 'nest_id' => $variant['nest_id'] !== null ? (int) $variant['nest_id'] : null,
+                'egg_name' => (string) ($variant['egg_name'] ?? ''), 'egg_description' => (string) ($variant['egg_description'] ?? ''), 'images' => GameVariantRepository::images($variant),
+                'integration' => (string) ($variant['integration_name'] ?? ''), 'available' => (int) $variant['available'] === 1, 'loaded' => false, 'startup' => null, 'variables' => null,
+            ];
+        }
+
+        return [
+            'panels' => $panels,
+            'variants' => $stored,
+            'rows' => $rows,
+            'loaded' => $loaded !== null,
+            'nests' => $nests,
+            'generation' => $generation,
+            'error' => $error,
+            'input' => $input,
+            'loaders' => GameVariantRepository::MOD_LOADERS,
+        ];
     }
 
     /**

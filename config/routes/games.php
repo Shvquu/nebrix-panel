@@ -23,5 +23,8 @@ return static function (Router $r): void {
         $r->get('/games/{id:\d+}', [Admin\GameController::class, 'edit']);
         $r->post('/games/{id:\d+}', [Admin\GameController::class, 'update']);
         $r->post('/games/{id:\d+}/delete', [Admin\GameController::class, 'delete']);
+        // Server software (Pterodactyl eggs): products.manage, re-checked by the controller.
+        $r->post('/games/{id:\d+}/variants', [Admin\GameVariantController::class, 'save']);
+        $r->post('/games/{id:\d+}/variants/sync', [Admin\GameVariantController::class, 'sync']);
     });
 };

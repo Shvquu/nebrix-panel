@@ -65,3 +65,15 @@
 
 /* Responsive images (picture() helper): the <picture> wrapper does not change the layout of its <img>. */
 picture { display: contents; }
+
+/* ------------------------------------------------------------------ administration: server software of a game */
+.software-load { margin-top: .75rem; }
+.software-table td { vertical-align: top; }
+.software-fields { min-width: 13rem; }
+.software-fields label { display: block; margin: 0 0 .15rem; }
+.software-fields label:not(:first-child) { margin-top: .45rem; }
+.software-fields input, .software-fields select { width: 100%; }
+.software-numbers { min-width: 8rem; width: 9rem; }
+.software-egg { min-width: 12rem; max-width: 20rem; }
+.software-desc { margin-top: .2rem; }
+.software-table tr.is-muted td { opacity: .7; }

@@ -1,0 +1,112 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Nebrix\Tests\Support;
+
+use GuzzleHttp\Psr7\Response;
+
+/**
+ * Fake Pterodactyl Application API on top of FakeHttp (no network): egg
+ * listings of a 1.x panel (nests) or a 2.x panel (eggs without nests),
+ * egg details with variables, users, servers (create, startup change,
+ * reinstall) – every request is recorded by FakeHttp for assertions.
+ * Tested against this mock only; real panels are never contacted.
+ */
+final class FakePterodactyl
+{
+    /** @var array<int, array{id: int, nest: int, name: string, description: string, images: array<string, string>, startup: string, variables: array<string, string>}> */
+    public array $eggs = [];
+
+    /** @var array<string, array<string, mixed>> servers by external ID */
+    public array $servers = [];
+
+    /** HTTP status of failing egg listings (0 = they work). */
+    public int $failEggs = 0;
+
+    public function __construct(
+        public readonly FakeHttp $http,
+        public readonly int $version,
+    ) {
+        $notFound = static fn (): Response => new Response(404, ['Content-Type' => 'application/json'], '{"errors":[{"code":"NotFoundHttpException","status":"404","detail":"Not found."}]}');
+        if ($version === 1) {
+            // 1.x has no top-level egg route.
+            $http->on('GET', '/api/application/eggs', $notFound)
+                ->on('GET', '/api/application/nests', fn (): Response => $this->json(['object' => 'list', 'data' => array_map(
+                    static fn (int $nest): array => ['object' => 'nest', 'attributes' => ['id' => $nest, 'name' => 'Nest ' . $nest]],
+                    array_values(array_unique(array_merge([1], array_column($this->eggs, 'nest')))),
+                ), 'meta' => ['pagination' => ['total_pages' => 1]]]))
+                ->on('GET', '/api/application/nests/(?<nest>\d+)/eggs', fn ($r, array $m): Response => $this->failEggs > 0 ? $this->failure() : $this->json(['object' => 'list', 'data' => array_values(array_map(
+                    fn (array $egg): array => ['object' => 'egg', 'attributes' => $this->attributes($egg)],
+                    array_filter($this->eggs, static fn (array $egg): bool => $egg['nest'] === (int) $m['nest']),
+                )), 'meta' => ['pagination' => ['total_pages' => 1]]]))
+                ->on('GET', '/api/application/nests/(?<nest>\d+)/eggs/(?<egg>\d+)', fn ($r, array $m): Response => isset($this->eggs[(int) $m['egg']])
+                    ? $this->json(['object' => 'egg', 'attributes' => $this->attributes($this->eggs[(int) $m['egg']])]) : $notFound());
+        } else {
+            $http->on('GET', '/api/application/eggs', fn (): Response => $this->failEggs > 0 ? $this->failure() : $this->json(['object' => 'list', 'data' => array_values(array_map(
+                fn (array $egg): array => ['object' => 'egg', 'attributes' => $this->attributes($egg)],
+                $this->eggs,
+            )), 'meta' => ['pagination' => ['total_pages' => 1]]]))
+                ->on('GET', '/api/application/eggs/(?<egg>\d+)', fn ($r, array $m): Response => isset($this->eggs[(int) $m['egg']])
+                    ? $this->json(['object' => 'egg', 'attributes' => $this->attributes($this->eggs[(int) $m['egg']])]) : $notFound());
+        }
+        $http->on('GET', '/api/application/users/external/(?<ext>[^/]+)', $notFound)
+            ->on('POST', '/api/application/users', ['attributes' => ['id' => 77, 'username' => 'nx1', 'email' => 'x@example.test']], 201)
+            ->on('GET', '/api/application/servers/external/(?<ext>[^/]+)', fn ($r, array $m): Response => isset($this->servers[$m['ext']])
+                ? $this->json(['attributes' => $this->servers[$m['ext']]]) : $notFound())
+            ->on('POST', '/api/application/servers', function ($request): Response {
+                $data = FakeHttp::json($request);
+                $this->servers[(string) $data['external_id']] = ['id' => 900 + count($this->servers), 'identifier' => 'abcd1234', 'uuid' => 'abcd1234-0000-0000-0000-000000000000', 'egg' => $data['egg']];
+
+                return $this->json(['attributes' => $this->servers[(string) $data['external_id']]], 201);
+            })
+            ->on('PATCH', '/api/application/servers/(?<id>\d+)/startup', fn (): Response => $this->json(['attributes' => ['id' => 900]]))
+            ->on('POST', '/api/application/servers/(?<id>\d+)/reinstall', static fn (): Response => new Response(204));
+    }
+
+    /**
+     * Adds an egg to the panel.
+     *
+     * @param array<string, string> $images label => image
+     * @param array<string, string> $variables env name => default value
+     */
+    public function egg(int $id, string $name, array $images = [], array $variables = [], int $nest = 1, string $description = ''): self
+    {
+        $this->eggs[$id] = [
+            'id' => $id, 'nest' => $nest, 'name' => $name, 'description' => $description !== '' ? $description : $name . ' server',
+            'images' => $images !== [] ? $images : ['Java 21' => 'ghcr.io/pterodactyl/yolks:java_21'], 'startup' => 'java -jar {{SERVER_JARFILE}}', 'variables' => $variables,
+        ];
+
+        return $this;
+    }
+
+    /**
+     * @param array{id: int, nest: int, name: string, description: string, images: array<string, string>, startup: string, variables: array<string, string>} $egg
+     * @return array<string, mixed>
+     */
+    private function attributes(array $egg): array
+    {
+        return [
+            'id' => $egg['id'], 'nest' => $egg['nest'], 'name' => $egg['name'], 'description' => $egg['description'],
+            'docker_image' => (string) reset($egg['images']), 'docker_images' => $egg['images'], 'startup' => $egg['startup'],
+            'relationships' => ['variables' => ['object' => 'list', 'data' => array_map(
+                static fn (string $env, string $value): array => ['object' => 'egg_variable', 'attributes' => ['env_variable' => $env, 'name' => ucfirst(strtolower($env)), 'default_value' => $value]],
+                array_keys($egg['variables']),
+                $egg['variables'],
+            )]],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    private function json(array $data, int $status = 200): Response
+    {
+        return new Response($status, ['Content-Type' => 'application/json'], json_encode($data, JSON_THROW_ON_ERROR));
+    }
+
+    private function failure(): Response
+    {
+        return new Response($this->failEggs, ['Content-Type' => 'application/json'], '{"errors":[{"code":"HttpException","detail":"Server error <secret-detail>"}]}');
+    }
+}

@@ -1,0 +1,100 @@
+{# Game page (Admin → Games): server software loaded from Pterodactyl. Parameters: g (game), software (GameController::software()). #}
+{% import 'macros/forms.twig' as f %}
+{% set s = software %}
+{% set loader_labels = {'paper': 'Paper (plugins)', 'purpur': 'Purpur (plugins)', 'spigot': 'Spigot (plugins)', 'bukkit': 'Bukkit (plugins)', 'folia': 'Folia (plugins)', 'fabric': 'Fabric (mods)', 'forge': 'Forge (mods)', 'neoforge': 'NeoForge (mods)', 'quilt': 'Quilt (mods)', 'velocity': 'Velocity (proxy plugins)', 'bungeecord': 'BungeeCord (proxy plugins)', 'waterfall': 'Waterfall (proxy plugins)'} %}
+<section class="card mt-2" id="software" aria-labelledby="software-title">
+    <div class="card-header"><h2 id="software-title">{{ 'Server software (from Pterodactyl)'|t }}</h2>{% if s.variants|length > 0 %}<span class="small muted">{{ ':n variant|:n variants'|plural(s.variants|filter(v => v.active and v.available)|length) }} {{ 'offered'|t }}</span>{% endif %}</div>
+    <div class="card-body">
+        <p class="small muted">{{ 'Offer several eggs of the game as server software (e.g. Vanilla, Paper, Forge). With more than one active variant customers choose the software when they order and can change it later (the server is then reinstalled). Products that set their own egg do not offer a choice.'|t }}</p>
+        {% if error('variants') %}<div class="alert alert-danger">{{ error('variants')|t }}</div>{% endif %}
+        {% if s.error %}<div class="alert alert-danger">{{ s.error|t }}</div>{% endif %}
+        {% if can('products.manage') %}
+            {% if s.panels is empty %}
+                <p class="alert alert-warning">{{ 'Add and enable a Pterodactyl integration first (Admin → Integrations).'|t }}</p>
+            {% else %}
+            <form method="get" action="/admin/games/{{ g.id }}#software" class="filters software-load" novalidate>
+                <input type="hidden" name="software" value="load">
+                {{ f.select('software_integration', 'Pterodactyl integration', s.panels, s.input.integration_id) }}
+                {% if s.nests is not null %}
+                    {{ f.select('software_nest', 'Nest (Pterodactyl 1.x)', s.nests, s.input.nest_id, {placeholder: 'Choose …'}) }}
+                {% endif %}
+                {{ f.input('software_search', 'Search eggs (Pterodactyl 2.x)', s.input.search, 'search', {maxlength: 60, placeholder: 'e.g. Minecraft'|t}) }}
+                <button class="btn btn-outline" type="submit">{{ 'Load from Pterodactyl'|t }}</button>
+            </form>
+            {% if s.nests is not null and not s.loaded %}<p class="small muted">{{ 'This panel uses nests (Pterodactyl 1.x): choose the nest of the game and load again.'|t }}</p>{% endif %}
+            {% if s.loaded and s.rows|filter(r => r.loaded)|length == 0 %}<p class="small muted">{{ 'No eggs found.'|t }}</p>{% endif %}
+            {% endif %}
+        {% endif %}
+    </div>
+    {% if s.rows|length > 0 %}
+    <form method="post" action="/admin/games/{{ g.id }}/variants" novalidate>
+        {{ csrf_field() }}
+        <div class="table-wrap"><table class="table software-table">
+            <caption class="sr-only">{{ 'Server software (from Pterodactyl)'|t }}</caption>
+            <thead><tr>
+                <th scope="col">{{ 'Offer'|t }}</th>
+                <th scope="col">{{ 'Egg'|t }}</th>
+                <th scope="col">{{ 'Shown to customers'|t }}</th>
+                <th scope="col">{{ 'Order and minimum'|t }}</th>
+                <th scope="col">{{ 'Docker image and mods'|t }}</th>
+                <th scope="col">{{ 'Default'|t }}</th>
+            </tr></thead>
+            <tbody>
+            {% for r in s.rows %}
+                {% set v = r.variant %}
+                {% set k = r.key %}
+                {% set fid = 'sw-' ~ k %}
+                <tr class="{{ v and not v.active ? 'is-muted' : '' }}">
+                    <td><input type="checkbox" name="rows[{{ k }}][offered]" value="1" aria-label="{{ 'Offer :name'|t({name: r.egg_name ?: v.name|default('')}) }}"{% if v and v.active %} checked{% endif %}>
+                        {% if r.nest_id %}<input type="hidden" name="rows[{{ k }}][nest]" value="{{ r.nest_id }}">{% endif %}</td>
+                    <td class="software-egg">
+                        <strong>{{ r.egg_name ?: ('Egg'|t ~ ' ' ~ r.egg_id) }}</strong>
+                        {% if not r.available %} <span class="badge badge-warning">{{ 'no longer in Pterodactyl'|t }}</span>{% elseif v and not v.active %} <span class="badge badge-neutral">{{ 'inactive'|t }}</span>{% elseif not v %} <span class="badge badge-info">{{ 'new'|t }}</span>{% elseif v.is_default %} <span class="badge badge-success">{{ 'Default'|t }}</span>{% endif %}
+                        <div class="small muted mono">{{ r.integration }} · {{ r.nest_id ? 'Nest'|t ~ ' ' ~ r.nest_id ~ ' · ' : '' }}{{ 'Egg'|t }} {{ r.egg_id }}</div>
+                        {% if r.egg_description %}<div class="small muted software-desc">{{ r.egg_description|length > 110 ? r.egg_description|slice(0, 109) ~ '…' : r.egg_description }}</div>{% endif %}
+                    </td>
+                    <td class="software-fields">
+                        <label class="small muted" for="{{ fid }}-name">{{ 'Display name'|t }}</label>
+                        <input id="{{ fid }}-name" type="text" name="rows[{{ k }}][name]" value="{{ v ? v.name : r.egg_name }}" maxlength="100">
+                        <label class="small muted" for="{{ fid }}-description">{{ 'Short description'|t }}</label>
+                        <input id="{{ fid }}-description" type="text" name="rows[{{ k }}][description]" value="{{ v ? v.description : r.egg_description|slice(0, 300) }}" maxlength="300">
+                    </td>
+                    <td class="software-fields software-numbers">
+                        <label class="small muted" for="{{ fid }}-sort">{{ 'Sort order'|t }}</label>
+                        <input id="{{ fid }}-sort" type="number" name="rows[{{ k }}][sort]" value="{{ v ? v.sort : loop.index0 * 10 }}" min="-1000" max="1000">
+                        <label class="small muted" for="{{ fid }}-memory">{{ 'Min. memory (GB)'|t }}</label>
+                        <input id="{{ fid }}-memory" type="number" name="rows[{{ k }}][min_memory_gb]" value="{{ v and v.min_memory_mb ? v.min_memory_mb // 1024 : '' }}" min="0" max="1024">
+                    </td>
+                    <td class="software-fields">
+                        <label class="small muted" for="{{ fid }}-image">{{ 'Docker image'|t }}</label>
+                        <select id="{{ fid }}-image" name="rows[{{ k }}][docker_image]">
+                            <option value="">{{ 'Egg default'|t }}</option>
+                            {% for label, image in r.images %}<option value="{{ image }}"{% if v and v.docker_image == image %} selected{% endif %}>{{ label }}{% if label != image %} ({{ image }}){% endif %}</option>{% endfor %}
+                        </select>
+                        <label class="small muted" for="{{ fid }}-loader">{{ 'Mod installer'|t }}</label>
+                        <select id="{{ fid }}-loader" name="rows[{{ k }}][mod_loader]">
+                            <option value="">{{ 'None'|t }}</option>
+                            {% for loader in s.loaders %}<option value="{{ loader }}"{% if v and v.mod_loader == loader %} selected{% endif %}>{{ loader_labels[loader]|t }}</option>{% endfor %}
+                        </select>
+                    </td>
+                    <td class="text-center"><input type="radio" name="default" value="{{ k }}" aria-label="{{ 'Default'|t }}: {{ v ? v.name : r.egg_name }}"{% if v and v.is_default %} checked{% endif %}{% if not r.available %} disabled{% endif %}></td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table></div>
+        {% if can('products.manage') %}
+        <div class="card-footer gap">
+            <button class="btn btn-primary" type="submit">{{ 'Save server software'|t }}</button>
+            <span class="small muted">{{ 'Ticked eggs are offered; variants that are no longer ticked are deactivated, never deleted. The minimum memory hides smaller packages for this software.'|t }}</span>
+        </div>
+        {% endif %}
+    </form>
+    {% if s.variants|length > 0 and can('products.manage') %}
+    <form method="post" action="/admin/games/{{ g.id }}/variants/sync" class="card-footer gap">
+        {{ csrf_field() }}
+        <button class="btn btn-outline" type="submit">{{ 'Sync again'|t }}</button>
+        <span class="small muted">{{ 'Reads names, descriptions and Docker images of the eggs from Pterodactyl again. Eggs that were removed there are marked as no longer available.'|t }}</span>
+    </form>
+    {% endif %}
+    {% endif %}
+</section>
