@@ -281,6 +281,45 @@ final class ProductDeletionTest extends FeatureTestCase
         self::assertSame(0, $this->rows("SELECT COUNT(*) FROM nx_audit_log WHERE action LIKE 'product.%'"));
     }
 
+    public function testTheConfirmationPageShowsServicesCustomersAndOrdersOnlyWithTheirPermissions(): void
+    {
+        $product = $this->product('TS Private');
+        $owner = $this->createUser(Role::CUSTOMER, ['email' => 'secret-owner@example.test']);
+        $this->service($owner, $product, Service::STATUS_ACTIVE, ['name' => 'Secret Clan Server']);
+        $buyer = $this->createUser(Role::CUSTOMER, ['email' => 'secret-buyer@example.test']);
+        $order = $this->order($buyer, $product);
+        $number = (string) $this->db->fetchValue('SELECT number FROM nx_orders WHERE id = ?', [$order['order_id']]);
+        $page = fn (array $permissions): string => $this->asStaff($permissions)->get('/admin/products/' . $product . '/delete')->body();
+
+        // products.manage alone: counts only.
+        $html = $page(['products.view', 'products.manage']);
+        self::assertStringContainsString('This product is in use and can only be archived.', $html);
+        self::assertStringContainsString('1 service', $html);
+        self::assertStringContainsString('1 order', $html);
+        foreach (['Secret Clan Server', 'secret-owner@example.test', 'secret-buyer@example.test', $number, '/admin/services/', '/admin/orders/'] as $hidden) {
+            self::assertStringNotContainsString($hidden, $html, $hidden);
+        }
+        // services.view: the services, but not their owners' e-mail addresses.
+        $html = $page(['products.view', 'products.manage', 'services.view']);
+        self::assertStringContainsString('Secret Clan Server', $html);
+        self::assertStringNotContainsString('secret-owner@example.test', $html);
+        self::assertStringNotContainsString($number, $html);
+        // customers.view and orders.view: e-mail addresses and order numbers too.
+        $html = $page(['products.view', 'products.manage', 'services.view', 'customers.view', 'orders.view']);
+        self::assertStringContainsString('secret-owner@example.test', $html);
+        self::assertStringContainsString($number, $html);
+    }
+
+    /**
+     * @param list<string> $permissions
+     */
+    private function asStaff(array $permissions): self
+    {
+        $this->actingAs($this->staffWith($permissions));
+
+        return $this;
+    }
+
     public function testTheAdminApiListsArchivedProductsWithTheirDate(): void
     {
         $this->app->container()->get(\Nebrix\Settings\SettingsRepository::class)->set('api.enabled', true);

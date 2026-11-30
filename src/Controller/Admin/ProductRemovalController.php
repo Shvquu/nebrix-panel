@@ -42,7 +42,8 @@ final class ProductRemovalController extends Controller
         return $this->render($request, 'admin/products/delete.twig', [
             'product' => $product,
             'archived' => ProductRepository::isArchived($product),
-            'usage' => $this->usage->report($product),
+            // Names, e-mail addresses and order numbers only with the permissions to see them.
+            'usage' => $this->usage->report($product, $this->can($request, Permission::SERVICES_VIEW), $this->can($request, Permission::CUSTOMERS_VIEW), $this->can($request, Permission::ORDERS_VIEW)),
             'categories' => ProductCategory::labels(),
         ]);
     }

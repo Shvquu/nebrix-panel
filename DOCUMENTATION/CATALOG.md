@@ -8,8 +8,8 @@ Admin → Products → **Delete** (in the list, or "Delete or archive…" at the
 
 | Shown | Source | Effect |
 |---|---|---|
-| Services by status (pending, provisioning, active, suspended, failed, cancelled, terminated), the latest ten with links | `nx_services.product_id` | decides: used |
-| Orders by status (also cancelled ones), the latest ten with links | `nx_order_items.product_id` | decides: used |
+| Services by status (pending, provisioning, active, suspended, failed, cancelled, terminated); the latest ten with links only with `services.view`, their owners' e-mail addresses only with `customers.view` | `nx_services.product_id` | decides: used |
+| Orders by status (also cancelled ones); the latest ten with links only with `orders.view` | `nx_order_items.product_id` | decides: used |
 | Package changes from or to the product, open ones counted separately | `nx_service_changes.from_product_id` / `to_product_id` | decides: used |
 | Coupons, sales (scope "selected products"), add-ons that list the product | `product_ids` lists | cleaned up on deletion |
 | Bundles with the product as a component | `nx_bundles.components` (JSON) | cleaned up on deletion |

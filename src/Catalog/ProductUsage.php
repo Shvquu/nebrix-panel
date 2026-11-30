@@ -113,12 +113,15 @@ final class ProductUsage
     }
 
     /**
-     * Everything the confirmation page shows for one product.
+     * Everything the confirmation page shows for one product. Without the
+     * matching permission of the viewer only counts are returned: the
+     * latest services need services.view (their owners' e-mail addresses
+     * also customers.view), the latest orders orders.view.
      *
      * @param array<string, mixed> $product row of nx_products
      * @return array<string, mixed>
      */
-    public function report(array $product): array
+    public function report(array $product, bool $withServices = false, bool $withCustomers = false, bool $withOrders = false): array
     {
         $id = (int) $product['id'];
         $contracts = $this->contracts($id);
@@ -145,19 +148,19 @@ final class ProductUsage
                 'by_status' => array_filter($serviceStates),
                 // Services that still run or bill (not terminated or cancelled).
                 'running' => array_sum(array_intersect_key($serviceStates, array_flip(['pending', 'provisioning', 'active', 'suspended', 'failed']))),
-                'list' => $this->db->fetchAll(
-                    'SELECT s.`id`, s.`name`, s.`status`, u.`email` FROM `nx_services` s JOIN `nx_users` u ON u.`id` = s.`user_id` WHERE s.`product_id` = ? ORDER BY s.`id` DESC LIMIT ' . self::LIST_LIMIT,
+                'list' => $withServices ? $this->db->fetchAll(
+                    'SELECT s.`id`, s.`name`, s.`status`' . ($withCustomers ? ', u.`email`' : '') . ' FROM `nx_services` s JOIN `nx_users` u ON u.`id` = s.`user_id` WHERE s.`product_id` = ? ORDER BY s.`id` DESC LIMIT ' . self::LIST_LIMIT,
                     [$id],
-                ),
+                ) : [],
             ],
             'orders' => [
                 'total' => $contracts['orders'],
                 'items' => $contracts['order_items'],
                 'by_status' => $orderStates,
-                'list' => $this->db->fetchAll(
+                'list' => $withOrders ? $this->db->fetchAll(
                     'SELECT DISTINCT o.`id`, o.`number`, o.`status`, o.`created_at` FROM `nx_order_items` oi JOIN `nx_orders` o ON o.`id` = oi.`order_id` WHERE oi.`product_id` = ? ORDER BY o.`id` DESC LIMIT ' . self::LIST_LIMIT,
                     [$id],
-                ),
+                ) : [],
             ],
             'changes' => [
                 'total' => $contracts['changes'],

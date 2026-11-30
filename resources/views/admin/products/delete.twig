@@ -71,13 +71,13 @@
             {% if usage.services.list is not empty %}
             <h3 class="catalog-subhead">{{ 'Latest services'|t }}</h3>
             <ul class="catalog-list">
-                {% for s in usage.services.list %}<li>{% if can('services.view') %}<a href="/admin/services/{{ s.id }}">#{{ s.id }} {{ s.name }}</a>{% else %}#{{ s.id }} {{ s.name }}{% endif %} <span class="small muted">{{ s.email }}</span> <span class="badge {{ s.status|status_class }}">{{ s.status|t }}</span></li>{% endfor %}
+                {% for s in usage.services.list %}<li><a href="/admin/services/{{ s.id }}">#{{ s.id }} {{ s.name }}</a>{% if s.email is defined %} <span class="small muted">{{ s.email }}</span>{% endif %} <span class="badge {{ s.status|status_class }}">{{ s.status|t }}</span></li>{% endfor %}
             </ul>
             {% endif %}
             {% if usage.orders.list is not empty %}
             <h3 class="catalog-subhead">{{ 'Latest orders'|t }}</h3>
             <ul class="catalog-list">
-                {% for o in usage.orders.list %}<li>{% if can('orders.view') %}<a href="/admin/orders/{{ o.id }}">{{ o.number }}</a>{% else %}{{ o.number }}{% endif %} <span class="small muted">{{ o.created_at|d }}</span> <span class="badge {{ o.status|status_class }}">{{ o.status|t }}</span></li>{% endfor %}
+                {% for o in usage.orders.list %}<li><a href="/admin/orders/{{ o.id }}">{{ o.number }}</a> <span class="small muted">{{ o.created_at|d }}</span> <span class="badge {{ o.status|status_class }}">{{ o.status|t }}</span></li>{% endfor %}
             </ul>
             {% endif %}
         </div>
