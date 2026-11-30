@@ -70,7 +70,7 @@ class PresetImporter
         $file = $this->config->string('paths.base') . self::FILE;
         $preset = is_file($file) ? require $file : null;
         if (!is_array($preset) || !is_array($preset['games'] ?? null)) {
-            throw new RuntimeException('The game catalog preset is missing or invalid.');
+            throw new PresetImportException('The game catalog preset is missing or invalid.');
         }
 
         return $preset;
@@ -121,7 +121,7 @@ class PresetImporter
      * @return array{games: list<array<string, mixed>>, counts: array<string, int>, generation: int, location: int, location_name: string}
      *
      * @throws IntegrationException
-     * @throws RuntimeException when the location cannot be determined
+     * @throws PresetImportException when the location cannot be determined
      */
     public function preview(Integration $integration, ?int $locationId): array
     {
@@ -193,30 +193,47 @@ class PresetImporter
      * Imports what the preview shows (the egg listing comes from the panel
      * or its short cache, existing games and products are checked again).
      *
-     * @return array{games: list<array<string, mixed>>, counts: array<string, int>, generation: int, location: int, location_name: string}
+     * @return array{games: list<array<string, mixed>>, counts: array<string, int>, generation: int, location: int, location_name: string, created: array{games: int, variants: int, products: int}}
      *
      * @throws IntegrationException
-     * @throws RuntimeException
+     * @throws PresetImportException also when the run stops midway (what was created is kept and audited)
      */
     public function apply(Integration $integration, ?int $locationId, ?int $actorId, ?string $ip): array
     {
         $preview = $this->preview($integration, $locationId);
         $preset = $this->preset();
         $now = $this->clock->nowString();
-        foreach ($preview['games'] as $index => $game) {
-            if ($game['action'] !== 'create') {
-                continue;
+        // What was really committed (one transaction per game) – audited also when the run stops.
+        $created = ['games' => 0, 'variants' => 0, 'products' => 0];
+        $failure = null;
+        try {
+            foreach ($preview['games'] as $index => $game) {
+                if ($game['action'] !== 'create') {
+                    continue;
+                }
+                $definition = $game['definition'];
+                $image = $this->cover((string) $game['slug']);
+                try {
+                    $preview['games'][$index]['id'] = $this->db->transaction(fn (): int => $this->createGame($integration, $preview['location'], $game, $definition, $preset, $image, $now));
+                } catch (\Throwable $exception) {
+                    $this->images->delete($image);
+                    throw $exception;
+                }
+                $created['games']++;
+                $created['variants'] += count($game['eggs']);
+                $created['products'] += count(array_filter($game['products'], static fn (array $product): bool => $product['action'] === 'create'));
             }
-            $definition = $game['definition'];
-            $image = $this->cover((string) $game['slug']);
-            try {
-                $preview['games'][$index]['id'] = $this->db->transaction(fn (): int => $this->createGame($integration, $preview['location'], $game, $definition, $preset, $image, $now));
-            } catch (\Throwable $exception) {
-                $this->images->delete($image);
-                throw $exception;
-            }
+        } catch (\Throwable $exception) {
+            $failure = $exception;
+            $this->logger->error('Game preset import stopped', ['integration' => $integration->id, 'created' => $created, 'exception' => $exception::class, 'message' => $exception->getMessage()]);
+
+            throw new PresetImportException('The import stopped because of an error. The games created until then are kept; run the import again to add the rest. Details are in the log.', 0, $exception);
+        } finally {
+            $this->audit->log($actorId, 'game.preset_imported', 'integration', $integration->id, [
+                'planned' => $preview['counts'], 'created' => $created, 'complete' => $failure === null, 'location' => $preview['location'],
+            ], $ip);
         }
-        $this->audit->log($actorId, 'game.preset_imported', 'integration', $integration->id, $preview['counts'] + ['location' => $preview['location']], $ip);
+        $preview['created'] = $created;
 
         return $preview;
     }
@@ -350,7 +367,7 @@ class PresetImporter
 
         foreach ($products as $product) {
             if ($product['kind'] === 'configurator' && ProductConfigurator::configErrors($product['config'], (string) ($preset['currency'] ?? 'EUR'), ProductCategory::MINECRAFT) !== []) {
-                throw new RuntimeException(sprintf('The configurator of "%s" in the preset is inconsistent.', $definition['slug']));
+                throw new PresetImportException(sprintf('The configurator of "%s" in the preset is inconsistent.', $definition['slug']));
             }
         }
 
@@ -407,7 +424,7 @@ class PresetImporter
      * @return array{0: int, 1: string}
      *
      * @throws IntegrationException
-     * @throws RuntimeException
+     * @throws PresetImportException
      */
     private function location(Integration $integration, ?int $locationId): array
     {
@@ -419,13 +436,13 @@ class PresetImporter
         }
         if ($locationId !== null) {
             if (!isset($locations[$locationId])) {
-                throw new RuntimeException('The Pterodactyl location does not exist in this panel.');
+                throw new PresetImportException('The Pterodactyl location does not exist in this panel.');
             }
 
             return [$locationId, $locations[$locationId]];
         }
         if (count($locations) !== 1) {
-            throw new RuntimeException('Choose the Pterodactyl location of the products (the panel has several or none).');
+            throw new PresetImportException('Choose the Pterodactyl location of the products (the panel has several or none).');
         }
 
         return [(int) array_key_first($locations), (string) reset($locations)];

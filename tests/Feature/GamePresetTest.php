@@ -309,6 +309,54 @@ final class GamePresetTest extends FeatureTestCase
         self::assertSame(1, (int) $this->db->fetchValue("SELECT COUNT(*) FROM nx_audit_log WHERE action = 'game.preset_imported' AND actor_id IS NULL"));
     }
 
+    public function testAnImportThatStopsKeepsAndAuditsWhatWasCreated(): void
+    {
+        $this->setUpPanel();
+        // The database refuses the second game (Rust).
+        $this->app->container()->set(GameRepository::class, static fn ($c): GameRepository => new class ($c->get(\Nebrix\Database\Connection::class), $c->get(\Nebrix\Core\Clock::class)) extends GameRepository {
+            public function save(?int $id, array $data, array $extra = []): int
+            {
+                if (($data['slug'] ?? null) === 'rust') {
+                    throw new \PDOException('SQLSTATE[HY000]: General error: secret-sql-detail INSERT INTO nx_games');
+                }
+
+                return parent::save($id, $data, $extra);
+            }
+        });
+        $this->actingAs($this->createUser(Role::ADMIN));
+        $response = $this->post('/admin/games/preset/import', ['integration_id' => (string) $this->integration, 'location_id' => '2']);
+        $this->assertRedirect($response, '/admin/games/preset');
+        $page = $this->followRedirect($response)->body();
+        self::assertStringContainsString('The import stopped because of an error.', $page);
+        self::assertStringNotContainsString('secret-sql-detail', $page);
+        self::assertStringNotContainsString('SQLSTATE', $page);
+
+        // Minecraft was committed before (one transaction per game); nothing of Rust or the games after it.
+        self::assertSame(['minecraft'], array_column($this->db->fetchAll('SELECT slug FROM nx_games'), 'slug'));
+        self::assertSame(0, (int) $this->db->fetchValue("SELECT COUNT(*) FROM nx_products WHERE slug LIKE 'rust-%'"));
+        $audit = json_decode((string) $this->db->fetchValue("SELECT details FROM nx_audit_log WHERE action = 'game.preset_imported'"), true);
+        self::assertSame([1, 9, 5, false], [$audit['created']['games'] ?? null, $audit['created']['variants'] ?? null, $audit['created']['products'] ?? null, $audit['complete'] ?? null]);
+    }
+
+    public function testDatabaseErrorsAreNotShownToStaff(): void
+    {
+        $this->setUpPanel();
+        $c = $this->app->container();
+        $failing = new class ($c->get(Config::class), $c->get(\Nebrix\Database\Connection::class), $c->get(\Nebrix\Core\Clock::class), $c->get(GameRepository::class), $c->get(GameVariantRepository::class), $c->get(\Nebrix\Game\GameVariantService::class), $c->get(ProductRepository::class), $c->get(GameImageStore::class), $c->get(IntegrationManager::class), $c->get(\Nebrix\Audit\AuditLogger::class), $c->get(\Psr\Log\LoggerInterface::class)) extends PresetImporter {
+            public function preview(\Nebrix\Integration\Integration $integration, ?int $locationId): array
+            {
+                throw new \PDOException('SQLSTATE[42S02]: Base table or view not found: secret-sql-detail');
+            }
+        };
+        $c->set(PresetImporter::class, static fn (): PresetImporter => $failing);
+        $this->actingAs($this->createUser(Role::ADMIN));
+        $page = $this->post('/admin/games/preset/preview', ['integration_id' => (string) $this->integration, 'location_id' => ''])->body();
+        self::assertStringContainsString('The preset could not be processed. Details are in the log.', $page);
+        self::assertStringNotContainsString('secret-sql-detail', $page);
+        $this->assertRedirect($this->post('/admin/games/preset/import', ['integration_id' => (string) $this->integration]), '/admin/games/preset');
+        self::assertStringNotContainsString('secret-sql-detail', $this->get('/admin/games/preset')->body());
+    }
+
     public function testOnlyStaffWithProductManagementImport(): void
     {
         $this->setUpPanel();

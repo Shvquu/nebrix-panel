@@ -159,6 +159,26 @@ final class GameVariantTest extends FeatureTestCase
         self::assertSame(1, (int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_game_variants WHERE game_id = ?', [$otherGame]));
     }
 
+    public function testARefusedRowChangesNothing(): void
+    {
+        $this->setUpPanel(2);
+        $this->actingAs($this->createUser(Role::ADMIN));
+        $this->get('/admin/games/' . $this->game, ['software' => 'load', 'software_integration' => (string) $this->integration]);
+        $this->save([$this->integration . '-5' => $this->row(0, ['name' => 'Vanilla']), $this->integration . '-6' => $this->row(0, ['name' => 'Paper'])], $this->integration . '-5');
+        $audits = (int) $this->db->fetchValue("SELECT COUNT(*) FROM nx_audit_log WHERE action = 'game.variants_saved'");
+        $before = $this->db->fetchAll('SELECT id, active, is_default, name FROM nx_game_variants ORDER BY id');
+
+        // The first row would deactivate Vanilla (the default), the second has an image the egg does not have: nothing is written.
+        $this->save([
+            $this->integration . '-5' => $this->row(0, ['offered' => '']),
+            $this->integration . '-6' => $this->row(0, ['name' => 'Renamed', 'docker_image' => 'evil.example/x:1']),
+            $this->integration . '-7' => $this->row(0),
+        ]);
+        self::assertSame($before, $this->db->fetchAll('SELECT id, active, is_default, name FROM nx_game_variants ORDER BY id'));
+        self::assertSame($audits, (int) $this->db->fetchValue("SELECT COUNT(*) FROM nx_audit_log WHERE action = 'game.variants_saved'"));
+        self::assertSame(1, (int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_game_variants WHERE game_id = ? AND is_default = 1 AND active = 1', [$this->game]));
+    }
+
     public function testSyncRefreshesEggsAndMarksMissingOnesUnavailable(): void
     {
         $this->setUpPanel(1);

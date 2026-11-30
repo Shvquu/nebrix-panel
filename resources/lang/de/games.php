@@ -216,4 +216,6 @@ return [
     'The server software of this server needs more memory than the new package has.' => 'Die Server-Software dieses Servers benötigt mehr Arbeitsspeicher, als das neue Paket bietet.',
     'The last change of the server software did not finish: the server has the new software but was not reinstalled. Choose it again to reinstall the server.' => 'Der letzte Wechsel der Server-Software wurde nicht abgeschlossen: Der Server hat die neue Software, wurde aber nicht neu installiert. Wählen Sie sie erneut, um den Server neu zu installieren.',
     'current – reinstall to repair' => 'aktuell – zur Reparatur neu installieren',
+    'The import stopped because of an error. The games created until then are kept; run the import again to add the rest. Details are in the log.' => 'Der Import wurde wegen eines Fehlers abgebrochen. Die bis dahin angelegten Spiele bleiben erhalten; starten Sie den Import erneut, um den Rest hinzuzufügen. Details stehen im Protokoll.',
+    'The preset could not be processed. Details are in the log.' => 'Die Vorlage konnte nicht verarbeitet werden. Details stehen im Protokoll.',
 ];

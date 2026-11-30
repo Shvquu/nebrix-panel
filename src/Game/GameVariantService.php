@@ -6,6 +6,7 @@ namespace Nebrix\Game;
 
 use Nebrix\Cache\SecureCache;
 use Nebrix\Core\Clock;
+use Nebrix\Database\Connection;
 use Nebrix\Integration\Integration;
 use Nebrix\Integration\IntegrationException;
 use Nebrix\Integration\IntegrationManager;
@@ -35,6 +36,7 @@ class GameVariantService
         private readonly SecureCache $cache,
         private readonly Clock $clock,
         private readonly LoggerInterface $logger,
+        private readonly Connection $db,
     ) {
     }
 
@@ -136,7 +138,9 @@ class GameVariantService
      * Saves the choice of the server software form. Rows are keyed
      * "<integration>-<egg>"; ticked rows become (or stay) active variants,
      * existing variants that are not ticked are deactivated (never
-     * deleted). New eggs are read from the panel's listing again.
+     * deleted). New eggs are read from the panel's listing again. Every row
+     * is checked first; the changes are written in one transaction, so a
+     * refused row changes nothing.
      *
      * @param array<string, array{offered: bool, name: string|null, description: string|null, sort: int|null, min_memory_gb: int|null, docker_image: string|null, mod_loader: string|null, nest: int|null}> $rows
      * @return array{created: int, updated: int, deactivated: int}
@@ -146,9 +150,9 @@ class GameVariantService
      */
     public function saveSelection(int $gameId, array $rows, ?string $defaultKey): array
     {
-        $counts = ['created' => 0, 'updated' => 0, 'deactivated' => 0];
-        $defaultId = null;
         $now = $this->clock->nowString();
+        // 1. Check every row (and read new eggs from the panel) before anything is written.
+        $plan = [];
         foreach ($rows as $key => $row) {
             if (preg_match('/^(\d{1,10})-(\d{1,10})$/', $key, $match) !== 1) {
                 continue;
@@ -163,8 +167,7 @@ class GameVariantService
             }
             if ($existing !== null && !$row['offered']) {
                 if ((int) $existing['active'] === 1) {
-                    $this->variants->save((int) $existing['id'], ['active' => 0, 'is_default' => 0]);
-                    $counts['deactivated']++;
+                    $plan[] = ['key' => $key, 'id' => (int) $existing['id'], 'kind' => 'deactivated', 'data' => ['active' => 0, 'is_default' => 0]];
                 }
                 continue;
             }
@@ -208,15 +211,24 @@ class GameVariantService
                 'mod_loader' => in_array($loader, GameVariantRepository::MOD_LOADERS, true) ? $loader : null,
                 'active' => 1,
             ];
-            $id = $this->variants->save($existing !== null ? (int) $existing['id'] : null, $data);
-            $counts[$existing === null ? 'created' : 'updated']++;
-            if ($defaultKey === $key) {
-                $defaultId = $id;
-            }
+            $plan[] = ['key' => $key, 'id' => $existing !== null ? (int) $existing['id'] : null, 'kind' => $existing === null ? 'created' : 'updated', 'data' => $data];
         }
-        $this->variants->ensureDefault($gameId, $defaultId);
 
-        return $counts;
+        // 2. Write everything at once (the caller audits after the commit).
+        return $this->db->transaction(function () use ($plan, $gameId, $defaultKey): array {
+            $counts = ['created' => 0, 'updated' => 0, 'deactivated' => 0];
+            $defaultId = null;
+            foreach ($plan as $step) {
+                $id = $this->variants->save($step['id'], $step['data']);
+                $counts[$step['kind']]++;
+                if ($step['kind'] !== 'deactivated' && $defaultKey === $step['key']) {
+                    $defaultId = $id;
+                }
+            }
+            $this->variants->ensureDefault($gameId, $defaultId);
+
+            return $counts;
+        });
     }
 
     /**

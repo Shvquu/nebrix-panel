@@ -9,9 +9,9 @@ use Nebrix\Console\Command;
 use Nebrix\Console\Input;
 use Nebrix\Console\Output;
 use Nebrix\Game\GameVariantService;
+use Nebrix\Game\PresetImportException;
 use Nebrix\Game\PresetImporter;
 use Nebrix\Integration\IntegrationException;
-use RuntimeException;
 
 /**
  * bin/nebrix games:import-preset --integration=ID [--location=ID] [--dry-run]
@@ -58,7 +58,7 @@ final class GamesImportPresetCommand implements Command
             $output->error('Pterodactyl could not be reached or answered with an error: ' . $exception->getMessage());
 
             return 1;
-        } catch (RuntimeException $exception) {
+        } catch (PresetImportException $exception) {
             $output->error($exception->getMessage());
 
             return 1;

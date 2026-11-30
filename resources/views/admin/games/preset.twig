@@ -25,9 +25,9 @@
     </div>
     <div class="card-body">
         <ul class="preset-counts">
-            <li><strong>{{ report.counts.games }}</strong> {{ (result ? 'games created' : 'new games')|t }}{% if report.counts.unmatched > 0 %} <span class="badge badge-sentence badge-warning">{{ ':n without egg (inactive)'|t({n: report.counts.unmatched}) }}</span>{% endif %}</li>
-            <li><strong>{{ report.counts.variants }}</strong> {{ 'server software variants'|t }}</li>
-            <li><strong>{{ report.counts.products }}</strong> {{ (result ? 'products created' : 'new products')|t }}</li>
+            <li><strong>{{ result ? result.created.games : report.counts.games }}</strong> {{ (result ? 'games created' : 'new games')|t }}{% if report.counts.unmatched > 0 %} <span class="badge badge-sentence badge-warning">{{ ':n without egg (inactive)'|t({n: report.counts.unmatched}) }}</span>{% endif %}</li>
+            <li><strong>{{ result ? result.created.variants : report.counts.variants }}</strong> {{ 'server software variants'|t }}</li>
+            <li><strong>{{ result ? result.created.products : report.counts.products }}</strong> {{ (result ? 'products created' : 'new products')|t }}</li>
             <li><strong>{{ report.counts.games_skipped }}</strong> {{ 'games and'|t }} <strong>{{ report.counts.products_skipped }}</strong> {{ 'products skipped (already there)'|t }}</li>
         </ul>
         {% if report.counts.inexact > 0 %}<div class="alert alert-info">{{ 'Some prices cannot be shown with 19 % VAT and whole-cent net prices (e.g. 8,99 €). These products get the next lower price; they are marked below.'|t }}</div>{% endif %}

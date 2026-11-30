@@ -6,6 +6,7 @@ namespace Nebrix\Controller\Admin;
 
 use Nebrix\Authorization\Permission;
 use Nebrix\Game\GameVariantService;
+use Nebrix\Game\PresetImportException;
 use Nebrix\Game\PresetImporter;
 use Nebrix\Http\Controller;
 use Nebrix\Http\Request;
@@ -51,8 +52,14 @@ final class GamePresetController extends Controller
             $this->flash($request, 'error', 'Pterodactyl could not be reached or answered with an error. Details are in the log.');
 
             return $this->screen($request, $input, null, null);
-        } catch (RuntimeException $exception) {
+        } catch (PresetImportException $exception) {
             $this->flash($request, 'error', $exception->getMessage());
+
+            return $this->screen($request, $input, null, null);
+        } catch (\Throwable $exception) {
+            // e.g. database errors: details only in the log
+            $this->logger->error('Game preset preview failed', ['integration' => $integration->id, 'exception' => $exception::class, 'message' => $exception->getMessage()]);
+            $this->flash($request, 'error', 'The preset could not be processed. Details are in the log.');
 
             return $this->screen($request, $input, null, null);
         }
@@ -71,14 +78,18 @@ final class GamePresetController extends Controller
             $this->flash($request, 'error', 'Pterodactyl could not be reached or answered with an error. Details are in the log.');
 
             return $this->redirect('/admin/games/preset');
-        } catch (RuntimeException $exception) {
+        } catch (PresetImportException $exception) {
             $this->flash($request, 'error', $exception->getMessage());
 
             return $this->redirect('/admin/games/preset');
+        } catch (RuntimeException $exception) {
+            $this->logger->error('Game preset import failed', ['integration' => $integration->id, 'exception' => $exception::class, 'message' => $exception->getMessage()]);
+            $this->flash($request, 'error', 'The preset could not be processed. Details are in the log.');
+
+            return $this->redirect('/admin/games/preset');
         }
-        $counts = $result['counts'];
         $this->flash($request, 'success', $this->translator->translate(':games games and :products products created, :skipped games skipped.', [
-            'games' => (string) $counts['games'], 'products' => (string) $counts['products'], 'skipped' => (string) $counts['games_skipped'],
+            'games' => (string) $result['created']['games'], 'products' => (string) $result['created']['products'], 'skipped' => (string) $result['counts']['games_skipped'],
         ]));
 
         return $this->screen($request, $input, null, $result);
