@@ -154,6 +154,9 @@ class GameVariantService
                 continue;
             }
             [$integrationId, $eggId] = [(int) $match[1], (int) $match[2]];
+            if ($integrationId === 0) {
+                continue; // variants of a deleted integration cannot be offered or changed
+            }
             $existing = $this->variants->findByEgg($gameId, $integrationId, $eggId);
             if ($existing === null && !$row['offered']) {
                 continue;
