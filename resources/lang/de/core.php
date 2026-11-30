@@ -135,4 +135,18 @@ return [
     'This gift card purchase is not waiting for review.' => 'Dieser Gutscheinkauf wartet nicht auf eine Prüfung.',
     'The gift card purchase has been approved; the code has been e-mailed to the buyer.' => 'Der Gutscheinkauf wurde freigegeben; der Code wurde an den Käufer gesendet.',
     'The gift card purchase has been rejected; no code was issued. Refund the payment under Payments.' => 'Der Gutscheinkauf wurde abgelehnt; es wurde kein Code ausgegeben. Erstatten Sie die Zahlung unter Zahlungen.',
+    // Filter and select options of admin lists and forms
+    'Pending' => 'Ausstehend',
+    'Suspended' => 'Gesperrt',
+    'Terminated' => 'Beendet',
+    'Unpaid' => 'Offen',
+    'Credit top-up' => 'Guthabenaufladung',
+    'Closed' => 'Geschlossen',
+    'Taken back' => 'Zurückgenommen',
+    'Successful' => 'Erfolgreich',
+    'Staff only' => 'Nur Mitarbeiter',
+    'Percentage' => 'Prozentual',
+    'First invoice only' => 'Nur erste Rechnung',
+    'Payment' => 'Zahlung',
+    'Customer reply' => 'Antwort vom Kunden',
 ];

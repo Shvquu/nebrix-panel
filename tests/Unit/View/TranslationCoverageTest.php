@@ -43,6 +43,17 @@ final class TranslationCoverageTest extends TestCase
             foreach ([...$filters[1], ...$labels[1], ...$helps[1]] as $text) {
                 $texts[stripslashes($text)] = basename($file);
             }
+            // Inline options of f.select(name, label, {value: 'Text', …}) – the macro translates them.
+            preg_match_all("/f\\.select\\(\\s*'[^']*'\\s*,\\s*'[^']*'\\s*,\\s*\\{([^{}]*)\\}/", $source, $selects);
+            foreach ($selects[1] as $options) {
+                preg_match_all("/:\\s*'((?:[^'\\\\]|\\\\.)+)'/", $options, $optionTexts);
+                foreach ($optionTexts[1] as $text) {
+                    $text = stripslashes($text);
+                    if (preg_match('/[a-z]{2}/', $text) === 1 && !in_array($text, ['Stripe', 'PayPal'], true)) {
+                        $texts[$text] = basename($file);
+                    }
+                }
+            }
         }
         foreach ($this->files(self::ROOT . '/src/Controller', '.php') as $file) {
             preg_match_all("/flash\\(\\\$request,\\s*'[a-z]+',\\s*'((?:[^'\\\\]|\\\\.)+)'/", (string) file_get_contents($file), $flashes);
