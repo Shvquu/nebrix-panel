@@ -1,0 +1,77 @@
+{# "Change software" of a game server (customer and admin page). Parameters: service, current, choices, blocker, history, backup (bool), base ("/services/1" or "/admin/services/1"), staff (bool). #}
+{% import 'macros/icons.twig' as i %}
+<div class="grid grid-2">
+    <div class="card">
+        <div class="card-header"><h2>{{ 'Current server software'|t }}</h2></div>
+        <div class="card-body">
+            <p class="software-current"><strong>{{ current ? current.name : (service.attributes.game_variant_name ?? 'Default software of the game'|t) }}</strong>{% if service.attributes.game_name %} <span class="muted">· {{ service.attributes.game_name }}</span>{% endif %}</p>
+            {% if current and current.description %}<p class="small muted">{{ current.description }}</p>{% endif %}
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-header"><h2>{{ 'Before you change'|t }}</h2></div>
+        <div class="card-body">
+            <div class="alert alert-warning software-warning">
+                <strong>{{ 'The server will be reinstalled.'|t }}</strong>
+                {{ 'The new software is installed in place of the current one. Files on the server can be lost or no longer fit – worlds, configurations, plugins and mods. Create a backup first and download what you want to keep.'|t }}
+            </div>
+            {% if backup and not blocker %}
+            <form method="post" action="{{ base }}/{{ staff ? 'remote' : 'action' }}" class="inline">
+                {{ csrf_field() }}<input type="hidden" name="action" value="backup_create">
+                <button class="btn btn-outline" type="submit">{{ i.icon('database') }} {{ 'Create a backup now'|t }}</button>
+            </form>
+            <p class="small muted mt-1">{{ 'The backup runs in the background; wait until it has finished before you change the software.'|t }}</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<form method="post" action="{{ base }}/software" class="card mt-2" novalidate data-confirm="{{ 'Change the server software now? The server will be reinstalled and files may be lost.'|t }}">
+    {{ csrf_field() }}
+    <div class="card-header"><h2>{{ 'New server software'|t }}</h2></div>
+    <div class="card-body">
+        {% if blocker %}<div class="alert alert-info" role="status">{{ blocker|t }}</div>{% endif %}
+        <fieldset class="form-row server-templates"{% if blocker %} disabled{% endif %}>
+            <legend>{{ 'Choose the server software'|t }}</legend>
+            {% set chosen = old('variant', '') ~ '' %}
+            {% for v in choices %}
+            <label class="server-template">
+                <input type="radio" name="variant" value="{{ v.id }}"{% if chosen == (v.id ~ '') or (chosen == '' and loop.first) %} checked{% endif %}>
+                <span class="server-template-icon">{{ i.icon('gamepad') }}</span>
+                <span><strong>{{ v.name }}</strong>{% if v.description %}<span class="help d-block">{{ v.description }}</span>{% endif %}{% if v.min_memory_mb %}<span class="help d-block">{{ 'from :n GB memory'|t({n: (v.min_memory_mb / 1024)|round(0, 'ceil')}) }}</span>{% endif %}</span>
+            </label>
+            {% endfor %}
+            {% if error('variant') %}<div class="field-error">{{ error('variant')|t }}</div>{% endif %}
+        </fieldset>
+        <div class="form-row">
+            <label class="checkbox"><input type="checkbox" name="confirm" value="1"{% if blocker %} disabled{% endif %}> <span>{{ 'I understand that the server is reinstalled and that files may be lost.'|t }}</span></label>
+            {% if error('confirm') %}<div class="field-error">{{ error('confirm')|t }}</div>{% endif %}
+        </div>
+    </div>
+    <div class="card-footer gap">
+        <button class="btn btn-danger" type="submit"{% if blocker %} disabled{% endif %}>{{ 'Change software and reinstall'|t }}</button>
+        <a class="btn btn-outline" href="{{ base }}">{{ 'Cancel'|t }}</a>
+    </div>
+</form>
+
+{% if history|length > 0 %}
+<div class="card mt-2">
+    <div class="card-header"><h2>{{ 'Previous changes'|t }}</h2></div>
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th scope="col">{{ 'Date'|t }}</th><th scope="col">{{ 'Change'|t }}</th><th scope="col">{{ 'Status'|t }}</th></tr></thead>
+        <tbody>
+        {% for h in history %}
+            <tr>
+                <td class="nowrap">{{ h.created_at|dt }}</td>
+                <td>{{ h.from_name ?: 'Default software of the game'|t }} &rarr; <strong>{{ h.to_name }}</strong>{% if staff and h.by_staff %} <span class="badge badge-neutral">{{ 'by staff'|t }}</span>{% endif %}</td>
+                <td>
+                    {% if h.status == 'done' %}<span class="badge badge-success">{{ 'Done'|t }}</span>
+                    {% elseif h.status == 'failed' %}<span class="badge badge-danger">{{ 'Failed'|t }}</span>{% if staff and h.error %}<div class="small muted">{{ h.error }}</div>{% elseif not staff %}<div class="small muted">{{ 'The change did not succeed. Our team has been notified.'|t }}</div>{% endif %}
+                    {% else %}<span class="badge badge-info">{{ 'In progress'|t }}</span>{% endif %}
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table></div>
+</div>
+{% endif %}

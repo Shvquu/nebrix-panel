@@ -28,7 +28,7 @@ class TrackedTasks
     private const SUPPORTED = [
         'vps' => ['backup_create'],
         'lxc' => ['backup_create'],
-        'minecraft' => ['backup_create', 'backup_restore'],
+        'minecraft' => ['backup_create', 'backup_restore', 'software_change'],
     ];
 
     public function __construct(
@@ -89,6 +89,10 @@ class TrackedTasks
             }
 
             $stamp = $now->format('Y-m-d H:i:s');
+            if ($result === 'expired' && $task['kind'] === 'software_change') {
+                // A software change that never finished (or whose service ended) is given up as well.
+                $this->db->run("UPDATE `nx_game_software_changes` SET `status` = 'failed', `error` = 'Gave up waiting for the reinstall.', `updated_at` = ?, `finished_at` = ? WHERE `service_id` = ? AND `status` IN ('queued', 'applying', 'reinstalling')", [$stamp, $stamp, (int) $task['service_id']]);
+            }
             if ($result === null) {
                 $this->db->update('nx_service_tasks', ['checked_at' => $stamp], ['id' => (int) $task['id']]);
                 continue;
@@ -120,6 +124,9 @@ class TrackedTasks
             if ($kind === 'backup_restore') {
                 return $client->serverStatus($identifier) === 'restoring_backup' ? null : true;
             }
+            if ($kind === 'software_change') {
+                return $this->softwareChange($service, $client);
+            }
             $latest = null;
             foreach ($client->backups($identifier) as $backup) {
                 if (!$backup['completed']) {
@@ -145,6 +152,40 @@ class TrackedTasks
         }
 
         return $status['exitstatus'] === 'OK';
+    }
+
+    /**
+     * State of a server software change (nx_game_software_changes): running
+     * while the job has not applied it, then while Pterodactyl reports the
+     * reinstall (Application API, no client key needed). The change row
+     * ends with the task.
+     *
+     * @throws IntegrationException
+     */
+    private function softwareChange(Service $service, \Nebrix\Integration\Pterodactyl\PterodactylClient $client): ?bool
+    {
+        $change = $this->db->fetchOne('SELECT `id`, `status` FROM `nx_game_software_changes` WHERE `service_id` = ? ORDER BY `id` DESC LIMIT 1', [$service->id]);
+        if ($change === null || $change['status'] === 'done') {
+            return true;
+        }
+        if ($change['status'] === 'failed') {
+            return false;
+        }
+        if ($change['status'] !== 'reinstalling') {
+            return null;
+        }
+        $status = $client->server((int) $service->remote('server_id', 0))['status'] ?? null;
+        if ($status === 'installing') {
+            return null;
+        }
+        $done = $status !== 'install_failed';
+        $now = $this->clock->nowString();
+        $this->db->run(
+            "UPDATE `nx_game_software_changes` SET `status` = ?, `error` = ?, `updated_at` = ?, `finished_at` = ? WHERE `id` = ? AND `status` = 'reinstalling'",
+            [$done ? 'done' : 'failed', $done ? null : 'The reinstall failed in Pterodactyl.', $now, $now, (int) $change['id']],
+        );
+
+        return $done;
     }
 
     /** Removes finished tasks after 30 days (scheduler). */

@@ -194,6 +194,30 @@ class PterodactylClient
     }
 
     /**
+     * Changes the egg, startup command, image and variables of a server
+     * (Application API). Without skip_scripts the egg's install script runs
+     * at the next reinstall.
+     *
+     * @param array<string, string> $environment
+     */
+    public function updateStartup(int $id, int $eggId, string $startup, string $image, array $environment): void
+    {
+        if (!self::isImage($image)) {
+            throw new IntegrationException('Invalid Docker image.');
+        }
+        $this->application->request('PATCH', '/api/application/servers/' . $this->id($id) . '/startup', [
+            'json' => ['egg' => $this->id($eggId), 'startup' => $startup, 'image' => $image, 'environment' => $environment === [] ? new \stdClass() : $environment, 'skip_scripts' => false],
+            'action' => 'servers.startup',
+        ]);
+    }
+
+    /** Reinstalls a server (runs the egg's install script again). */
+    public function reinstallServer(int $id): void
+    {
+        $this->application->request('POST', '/api/application/servers/' . $this->id($id) . '/reinstall', ['action' => 'servers.reinstall']);
+    }
+
+    /**
      * Docker image, startup command and variable defaults of an egg. 1.x
      * needs the egg's nest; 2.0 addresses eggs directly.
      *

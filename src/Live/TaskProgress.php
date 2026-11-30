@@ -102,6 +102,7 @@ final class TaskProgress
         if (is_string($row['tracked_task'] ?? null) && $row['tracked_task'] !== '' && $status === 'active') {
             $tasks[] = match ($row['tracked_task']) {
                 'backup_restore' => self::task('backup_restore', self::RUNNING, 'The backup is being restored', 'In progress', null),
+                'software_change' => self::task('software_change', self::RUNNING, 'The server software is being changed', 'The server is being reinstalled', null),
                 default => self::task('backup_create', self::RUNNING, 'A backup is being created', 'In progress', null),
             };
         }

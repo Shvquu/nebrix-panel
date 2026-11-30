@@ -24,6 +24,12 @@ final class FakePterodactyl
     /** HTTP status of failing egg listings (0 = they work). */
     public int $failEggs = 0;
 
+    /** HTTP status of a failing startup change (0 = it works). */
+    public int $failStartup = 0;
+
+    /** Panel-side state of the servers ("installing" after a reinstall, null when ready). */
+    public ?string $serverStatus = null;
+
     public function __construct(
         public readonly FakeHttp $http,
         public readonly int $version,
@@ -60,8 +66,15 @@ final class FakePterodactyl
 
                 return $this->json(['attributes' => $this->servers[(string) $data['external_id']]], 201);
             })
-            ->on('PATCH', '/api/application/servers/(?<id>\d+)/startup', fn (): Response => $this->json(['attributes' => ['id' => 900]]))
-            ->on('POST', '/api/application/servers/(?<id>\d+)/reinstall', static fn (): Response => new Response(204));
+            ->on('GET', '/api/application/servers/(?<id>\d+)', fn ($r, array $m): Response => $this->json(['attributes' => ['id' => (int) $m['id'], 'identifier' => 'abcd1234', 'status' => $this->serverStatus, 'allocation' => 1]]))
+            ->on('PATCH', '/api/application/servers/(?<id>\d+)/startup', fn (): Response => $this->failStartup > 0
+                ? new Response($this->failStartup, ['Content-Type' => 'application/json'], '{"errors":[{"code":"ValidationException","detail":"The selected egg is invalid."}]}')
+                : $this->json(['attributes' => ['id' => 900]]))
+            ->on('POST', '/api/application/servers/(?<id>\d+)/reinstall', function (): Response {
+                $this->serverStatus = 'installing';
+
+                return new Response(204);
+            });
     }
 
     /**
