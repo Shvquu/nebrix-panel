@@ -21,8 +21,21 @@ final class GameImageStore extends MediaStore
     /**
      * @param bool $requireHttpUpload false only in tests and the demo seed (files that were not uploaded through PHP)
      */
-    public function __construct(Config $config, ?string $directory = null, bool $requireHttpUpload = true, ?LoggerInterface $logger = null)
+    public function __construct(
+        private readonly Config $settings,
+        private readonly ?string $folder = null,
+        bool $requireHttpUpload = true,
+        private readonly ?LoggerInterface $log = null,
+    ) {
+        parent::__construct($settings, $folder ?? $settings->string('paths.base') . '/storage/uploads/games', $requireHttpUpload, $log);
+    }
+
+    /**
+     * The same store for files the panel ships itself (the covers of the
+     * game catalog preset) instead of HTTP uploads – same checks otherwise.
+     */
+    public function localFiles(): self
     {
-        parent::__construct($config, $directory ?? $config->string('paths.base') . '/storage/uploads/games', $requireHttpUpload, $logger);
+        return new self($this->settings, $this->folder, false, $this->log);
     }
 }

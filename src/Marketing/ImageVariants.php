@@ -147,6 +147,10 @@ final class ImageVariants
             if ($image === false) {
                 throw new RuntimeException('The image cannot be decoded.');
             }
+            // Palette PNGs (e.g. optimised images): WebP and AVIF need a true-colour image.
+            if (!imageistruecolor($image)) {
+                imagepalettetotruecolor($image);
+            }
             // GD images are freed when the objects go out of scope.
             foreach (self::widthsFor($width) as $targetWidth) {
                 $resized = $this->resize($image, $width, $height, $targetWidth, max(1, (int) round($height * $targetWidth / $width)));

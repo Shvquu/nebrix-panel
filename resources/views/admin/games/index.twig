@@ -3,7 +3,7 @@
 {% block content %}
 <div class="page-header">
     <div><h1>{{ 'Games'|t }}</h1><p class="muted">{{ 'Customers choose a game before they order a game server. Assign game server products to a game in the product form.'|t }}</p></div>
-    {% if can('products.manage') %}<div class="actions"><a class="btn btn-primary" href="/admin/games/create">{{ 'New game'|t }}</a></div>{% endif %}
+    {% if can('products.manage') %}<div class="actions"><a class="btn btn-outline" href="/admin/games/preset">{{ 'Import preset'|t }}</a> <a class="btn btn-primary" href="/admin/games/create">{{ 'New game'|t }}</a></div>{% endif %}
 </div>
 <div class="card">
     <div class="table-wrap"><table class="table">

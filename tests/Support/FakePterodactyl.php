@@ -30,6 +30,9 @@ final class FakePterodactyl
     /** Panel-side state of the servers ("installing" after a reinstall, null when ready). */
     public ?string $serverStatus = null;
 
+    /** @var array<int, string> locations: ID => short name */
+    public array $locations = [2 => 'fsn'];
+
     public function __construct(
         public readonly FakeHttp $http,
         public readonly int $version,
@@ -56,7 +59,12 @@ final class FakePterodactyl
                 ->on('GET', '/api/application/eggs/(?<egg>\d+)', fn ($r, array $m): Response => isset($this->eggs[(int) $m['egg']])
                     ? $this->json(['object' => 'egg', 'attributes' => $this->attributes($this->eggs[(int) $m['egg']])]) : $notFound());
         }
-        $http->on('GET', '/api/application/users/external/(?<ext>[^/]+)', $notFound)
+        $http->on('GET', '/api/application/locations', fn (): Response => $this->json(['object' => 'list', 'data' => array_map(
+            static fn (int $id, string $name): array => ['object' => 'location', 'attributes' => ['id' => $id, 'short' => $name, 'long' => 'Location ' . $name]],
+            array_keys($this->locations),
+            $this->locations,
+        ), 'meta' => ['pagination' => ['total_pages' => 1]]]))
+            ->on('GET', '/api/application/users/external/(?<ext>[^/]+)', $notFound)
             ->on('POST', '/api/application/users', ['attributes' => ['id' => 77, 'username' => 'nx1', 'email' => 'x@example.test']], 201)
             ->on('GET', '/api/application/servers/external/(?<ext>[^/]+)', fn ($r, array $m): Response => isset($this->servers[$m['ext']])
                 ? $this->json(['attributes' => $this->servers[$m['ext']]]) : $notFound())
