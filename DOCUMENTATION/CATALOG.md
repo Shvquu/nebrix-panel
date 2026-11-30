@@ -23,7 +23,7 @@ Admin → Products → **Delete** (in the list, or "Delete or archive…" at the
 A product without any service (in any status), order item or package change can be deleted. Everything happens in one transaction that first locks the product row and then checks the usage again:
 
 * the product ID is removed from the product lists of coupons, sales and add-ons;
-  * a **coupon** left without products is **deactivated** – an empty list would mean "valid for all products"; choose new products before activating it again;
+  * a **coupon** left without products is **deactivated** and stays **restricted to no product** (`product_ids = '0'`, `CouponService::NO_PRODUCTS`) – an empty list would mean "valid for all products". Every coupon check (order, cart, REST API, the permanent coupon that follows a service to a new package, `CouponService::restriction()` / `coversProduct()`) treats it as valid for no product, also if it is activated again; choose new products before activating it;
   * a **sale** of selected products left without products is deactivated;
   * an **add-on** left without products and without categories is deactivated;
 * the product is removed from the components of **bundles**; a bundle left with fewer than two components is deactivated;

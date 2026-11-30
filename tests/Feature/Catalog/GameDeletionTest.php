@@ -103,7 +103,7 @@ final class GameDeletionTest extends FeatureTestCase
         self::assertSame(0, $this->rows('SELECT COUNT(*) FROM nx_game_variants WHERE game_id = ?', [$game]), 'The server software goes with the game.');
         self::assertSame(0, $this->rows('SELECT COUNT(*) FROM nx_products WHERE id IN (?, ?)', [$basic, $pro]));
         self::assertSame(1, $this->rows('SELECT COUNT(*) FROM nx_products WHERE id = ?', [$other]));
-        self::assertSame(['product_ids' => null, 'is_active' => 0], $this->db->fetchOne('SELECT product_ids, is_active FROM nx_coupons WHERE id = ?', [$coupon]));
+        self::assertSame(['product_ids' => \Nebrix\Billing\Coupons\CouponService::NO_PRODUCTS, 'is_active' => 0], $this->db->fetchOne('SELECT product_ids, is_active FROM nx_coupons WHERE id = ?', [$coupon]));
         self::assertSame(['product_ids' => (string) $other, 'is_active' => 1], $this->db->fetchOne('SELECT product_ids, is_active FROM nx_coupons WHERE id = ?', [$shared]));
         self::assertFileDoesNotExist($this->imageDir . '/' . $image);
         self::assertSame([], array_map('basename', glob($this->imageDir . '/variants/' . substr($image, 0, 32) . '.*') ?: []), 'The image variants are removed too.');

@@ -73,7 +73,7 @@ final class ProductDeletionTest extends FeatureTestCase
         self::assertSame(1, $this->rows('SELECT COUNT(*) FROM nx_products WHERE id = ?', [$other]));
         // Coupons: removed from the list; a coupon only for this product is deactivated (an empty list would mean "all products").
         self::assertSame(['product_ids' => (string) $other, 'is_active' => 1], $this->db->fetchOne('SELECT product_ids, is_active FROM nx_coupons WHERE id = ?', [$shared]));
-        self::assertSame(['product_ids' => null, 'is_active' => 0], $this->db->fetchOne('SELECT product_ids, is_active FROM nx_coupons WHERE id = ?', [$only]));
+        self::assertSame(['product_ids' => \Nebrix\Billing\Coupons\CouponService::NO_PRODUCTS, 'is_active' => 0], $this->db->fetchOne('SELECT product_ids, is_active FROM nx_coupons WHERE id = ?', [$only]));
         self::assertSame(['product_ids' => null, 'is_active' => 1], $this->db->fetchOne('SELECT product_ids, is_active FROM nx_coupons WHERE id = ?', [$all]));
         self::assertSame(['product_ids' => null, 'is_active' => 0], $this->db->fetchOne('SELECT product_ids, is_active FROM nx_sales WHERE id = ?', [$saleOnly]));
         self::assertSame(['product_ids' => (string) $other, 'is_active' => 1], $this->db->fetchOne('SELECT product_ids, is_active FROM nx_sales WHERE id = ?', [$saleShared]));

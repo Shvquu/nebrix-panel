@@ -74,7 +74,7 @@ return [
     'The product is archived already.' => 'Das Produkt ist bereits archiviert.',
     'The product has been restored. It is inactive: activate it in the form when it should be sold again.' => 'Das Produkt wurde wiederhergestellt. Es ist inaktiv: Aktivieren Sie es im Formular, wenn es wieder verkauft werden soll.',
     'The product is not archived.' => 'Das Produkt ist nicht archiviert.',
-    'Coupon ":name" applied only to this product. It has been deactivated – without products it would apply to every product, so choose new products before you activate it again.' => 'Der Gutschein „:name“ galt nur für dieses Produkt. Er wurde deaktiviert – ohne Produkte würde er für alle Produkte gelten; wählen Sie daher neue Produkte, bevor Sie ihn wieder aktivieren.',
+    'Coupon ":name" applied only to this product. It has been deactivated and now applies to no product – choose new products before you activate it again.' => 'Der Gutschein „:name“ galt nur für dieses Produkt. Er wurde deaktiviert und gilt jetzt für kein Produkt – wählen Sie neue Produkte, bevor Sie ihn wieder aktivieren.',
     'Sale ":name" applied only to this product and has been deactivated.' => 'Die Sale-Aktion „:name“ galt nur für dieses Produkt und wurde deaktiviert.',
     'Add-on ":name" was offered only for this product and has been deactivated.' => 'Die Zusatzoption „:name“ wurde nur für dieses Produkt angeboten und wurde deaktiviert.',
     'Bundle ":name" has fewer than two products or categories left and has been deactivated.' => 'Das Kombiangebot „:name“ hat weniger als zwei Produkte oder Kategorien übrig und wurde deaktiviert.',

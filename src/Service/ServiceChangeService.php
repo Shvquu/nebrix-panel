@@ -787,9 +787,9 @@ class ServiceChangeService
                    JOIN `nx_coupons` c ON c.`id` = o.`coupon_id` WHERE oi.`id` = ? AND c.`duration` = 'forever'",
                 [$service->orderItemId],
             );
-            // The coupon only follows the service to products it is valid for.
-            $allowed = array_filter(array_map('intval', explode(',', (string) ($coupon['product_ids'] ?? ''))));
-            if ($coupon !== null && ($allowed === [] || in_array((int) $product['id'], $allowed, true))) {
+            // The coupon only follows the service to products it is valid for (a coupon whose
+            // products were all deleted stays restricted – to no product, never to all).
+            if ($coupon !== null && \Nebrix\Billing\Coupons\CouponService::coversProduct($coupon, (int) $product['id'])) {
                 $base -= $coupon['type'] === 'percent'
                     ? Money::discount($base, (int) $coupon['value'])
                     : (strtoupper((string) $coupon['currency']) === strtoupper($service->currency) ? min((int) $coupon['value'], $base) : 0);

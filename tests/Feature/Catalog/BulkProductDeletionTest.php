@@ -134,7 +134,7 @@ final class BulkProductDeletionTest extends FeatureTestCase
         $this->actingAs($this->createUser(Role::ADMIN));
         $response = $this->post('/admin/products/bulk/delete', $this->selection([$first, $second]));
         self::assertStringContainsString('Coupon &quot;BOTH&quot; applied only to this product', $this->followRedirect($response)->body());
-        self::assertSame(['product_ids' => null, 'is_active' => 0], $this->db->fetchOne('SELECT product_ids, is_active FROM nx_coupons WHERE id = ?', [$coupon]));
+        self::assertSame(['product_ids' => \Nebrix\Billing\Coupons\CouponService::NO_PRODUCTS, 'is_active' => 0], $this->db->fetchOne('SELECT product_ids, is_active FROM nx_coupons WHERE id = ?', [$coupon]));
     }
 
     public function testAProductOrderedAfterTheConfirmationIsArchived(): void

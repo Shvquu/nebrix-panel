@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Nebrix\Catalog;
 
+use Nebrix\Billing\Coupons\CouponService;
 use Nebrix\Core\Clock;
 use Nebrix\Database\Connection;
 use Nebrix\Repository\ProductRepository;
@@ -115,11 +116,13 @@ final class ProductRemoval
         $now = $this->clock->nowString();
         $cleaned = ['coupons' => [], 'sales' => [], 'addons' => [], 'bundles' => [], 'templates' => 0, 'cart_items' => 0, 'price_history' => 0];
 
-        // Coupons: an empty list means "all products" – a coupon only for this product is deactivated instead.
+        // Coupons: an empty list means "all products" – a coupon only for this product stays restricted
+        // (to no product, CouponService::NO_PRODUCTS) and is deactivated. Forever coupons of existing
+        // services (package changes) therefore never start to apply to other products.
         foreach ($this->db->fetchAll('SELECT `id`, `code`, `product_ids`, `is_active` FROM `nx_coupons` WHERE FIND_IN_SET(?, `product_ids`) > 0 ORDER BY `id` FOR UPDATE', [(string) $id]) as $row) {
             $left = ProductUsage::without((string) $row['product_ids'], $id);
             $deactivate = $left === [] && (int) $row['is_active'] === 1;
-            $this->db->update('nx_coupons', ['product_ids' => $left !== [] ? implode(',', $left) : null] + ($left === [] ? ['is_active' => 0] : []) + ['updated_at' => $now], ['id' => (int) $row['id']]);
+            $this->db->update('nx_coupons', ['product_ids' => $left !== [] ? implode(',', $left) : CouponService::NO_PRODUCTS] + ($left === [] ? ['is_active' => 0] : []) + ['updated_at' => $now], ['id' => (int) $row['id']]);
             $cleaned['coupons'][] = ['id' => (int) $row['id'], 'name' => (string) $row['code'], 'emptied' => $left === [], 'deactivated' => $deactivate];
         }
         // Sales of selected products: without products the sale applies to nothing.

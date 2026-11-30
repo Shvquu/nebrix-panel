@@ -28,6 +28,14 @@ class CouponService
     public const ONCE = 'once';
     public const FOREVER = 'forever';
 
+    /**
+     * Stored product list of a coupon whose products were all deleted
+     * (Admin → Products → Delete): still restricted, to no product. An empty
+     * list (NULL) means "all products", so a restricted coupon never becomes
+     * one through a deletion. Product IDs start at 1, so 0 matches nothing.
+     */
+    public const NO_PRODUCTS = '0';
+
     public function __construct(
         private readonly Connection $db,
         private readonly Clock $clock,
@@ -42,6 +50,35 @@ class CouponService
     public static function isValidCode(string $code): bool
     {
         return preg_match('/^[A-Z0-9][A-Z0-9_-]{2,31}$/', $code) === 1;
+    }
+
+    /**
+     * The products a coupon is restricted to: null = all products (no list
+     * stored), otherwise the product IDs – an empty list when the coupon is
+     * restricted but its products no longer exist (NO_PRODUCTS): it then
+     * matches no product. Every check of a coupon's products uses this.
+     *
+     * @return list<int>|null
+     */
+    public static function restriction(mixed $productIds): ?array
+    {
+        if ($productIds === null || trim((string) $productIds) === '') {
+            return null;
+        }
+
+        return array_values(array_unique(array_filter(array_map('intval', array_map('trim', explode(',', (string) $productIds))), static fn (int $id): bool => $id > 0)));
+    }
+
+    /**
+     * Whether a coupon may be used for (or follow a service to) a product.
+     *
+     * @param array<string, mixed> $coupon
+     */
+    public static function coversProduct(array $coupon, int $productId): bool
+    {
+        $products = self::restriction($coupon['product_ids'] ?? null);
+
+        return $products === null || in_array($productId, $products, true);
     }
 
     /**
@@ -216,9 +253,7 @@ class CouponService
      */
     private static function validFor(array $coupon, array $product): bool
     {
-        $products = array_filter(array_map('intval', explode(',', (string) $coupon['product_ids'])));
-
-        return ($products === [] || in_array((int) $product['id'], $products, true))
+        return self::coversProduct($coupon, (int) $product['id'])
             && ($coupon['type'] !== self::FIXED || strtoupper((string) $coupon['currency']) === strtoupper((string) $product['currency']));
     }
 
