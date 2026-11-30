@@ -189,4 +189,33 @@ final class ImageVariantsTest extends FeatureTestCase
         $store->delete($name);
         self::assertSame([], glob($this->gameDir . '/variants/' . substr($name, 0, 32) . '.*') ?: []);
     }
+
+    /**
+     * Images narrower than 10 px (e.g. a 1×1 test PNG) get a variant in their
+     * own width ("<base>.1.<hash>.webp"): it has to be listed, served and
+     * deleted like any other, not left behind as an orphan file.
+     */
+    public function testTinyImagesLeaveNoOrphanVariantsAfterDeletion(): void
+    {
+        [$name] = $this->gameWithImage(1, 1);
+        $store = $this->app->container()->get(GameImageStore::class);
+        $base = substr($name, 0, 32);
+        self::assertCount(1 + count(ImageVariants::formats()), glob($this->gameDir . '/variants/' . $base . '.*') ?: [], 'Manifest plus one 1 px variant per format.');
+        $manifest = $store->variants()->manifest($name);
+        self::assertNotNull($manifest);
+        self::assertSame([1, 1], [$manifest['width'], $manifest['height']]);
+        foreach (ImageVariants::formats() as $format) {
+            self::assertSame([1], array_column($manifest['sources'][$format] ?? [], 'width'), 'Every variant written is listed in the manifest.');
+            $variant = $manifest['sources'][$format][0]['file'] ?? '';
+            self::assertSame($base, ImageVariants::originalBase($variant));
+            self::assertSame(200, $this->get('/media/games/v/' . $variant)->status());
+        }
+        // Still strict: only widths write() can produce.
+        foreach (['0', '01', '0480', '12345', ''] as $width) {
+            self::assertNull(ImageVariants::originalBase($base . '.' . $width . '.0123456789.webp'), 'Width "' . $width . '"');
+        }
+
+        $store->delete($name);
+        self::assertSame([], glob($this->gameDir . '/variants/*') ?: [], 'No orphan variant after deletion.');
+    }
 }

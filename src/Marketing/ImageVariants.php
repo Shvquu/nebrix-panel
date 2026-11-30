@@ -28,8 +28,14 @@ final class ImageVariants
     /** Widths of the variants in pixels. */
     public const WIDTHS = [480, 960, 1600];
 
-    /** <original base name>.<width>.<hash>.<format> */
-    public const NAME_PATTERN = '/^([a-f0-9]{32})\.(\d{2,4})\.([a-f0-9]{10})\.(avif|webp)$/';
+    /**
+     * <original base name>.<width>.<hash>.<format> – the width as write()
+     * prints it: 1 to 4 digits without leading zero. Images narrower than
+     * 10 px get a variant in their own width too; a stricter pattern would
+     * leave those files unlisted, unserved and undeletable. Keep in sync
+     * with the routes in config/routes/performance.php.
+     */
+    public const NAME_PATTERN = '/^([a-f0-9]{32})\.([1-9]\d{0,3})\.([a-f0-9]{10})\.(avif|webp)$/';
 
     /** Formats in the order browsers should pick them (smallest first). */
     public const MIME = ['avif' => 'image/avif', 'webp' => 'image/webp'];

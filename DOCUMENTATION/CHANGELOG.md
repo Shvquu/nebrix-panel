@@ -149,6 +149,7 @@ Complete modernization of the RED-Host panel as **Nebrix**. The legacy PHP 7 app
 
 ### Added (performance)
 - Cached public catalog with fingerprint-based invalidation (website pages 22–29 ms/92 queries → 5–6 ms/3 queries on the demo data), fewer queries on the store, admin dashboard and admin service list, responsive AVIF/WebP image variants with `srcset` and lazy loading, Brotli/gzip and long-lived caching of versioned assets, ETag/304 for guest website pages, masked CSRF tokens, Web Vitals measurement without personal data with an Admin → Performance page, and production checks (OPcache, Twig cache, class map, image formats, compression). Migrations `2026_11_30_000130`–`000132`. See [PERFORMANCE.md](PERFORMANCE.md).
+- Fix: images narrower than 10 px (e.g. a 1×1 PNG) got variant files whose names the variant name pattern rejected, so they were never listed, served or deleted with the image; variant names and routes now accept every width from 1 px (still without leading zeros).
 
 ### Added (live status and game-server comfort)
 - Live status via server-sent events (polling fallback) with pulsing power dot, progress bars for setup, reinstall, backups/restores, snapshots and package changes, a live game-server console through the console proxy (Pterodactyl client API key), a "Jetzt spielen" section with address, players, version and ping (Minecraft ping, Steam A2S), and a Modrinth mod/plugin installer for Minecraft. Migrations `2026_11_30_000120`–`000123`. See [LIVE_AND_GAMES.md](LIVE_AND_GAMES.md).
