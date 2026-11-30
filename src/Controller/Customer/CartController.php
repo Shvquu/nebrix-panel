@@ -91,8 +91,10 @@ final class CartController extends Controller
             $this->carts->add($user->id, $product, ...$this->choice($request, $user, $product));
         } catch (OrderException $exception) {
             $this->flash($request, 'error', $exception->getMessage());
+            // A product deleted or archived in the meantime has no store page any more.
+            $current = $this->products->find((int) $product['id']);
 
-            return $this->redirect('/store/' . $product['slug']);
+            return $this->redirect($current !== null && !ProductRepository::isArchived($current) ? '/store/' . $product['slug'] : '/store');
         }
         $this->flash($request, 'success', 'The product has been added to your cart.');
 

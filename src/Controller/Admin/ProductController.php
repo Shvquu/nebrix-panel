@@ -112,7 +112,12 @@ final class ProductController extends Controller
             // An archived product stays inactive until it is restored (Admin → Products → Restore).
             $data['is_active'] = false;
         }
-        $this->products->update($id, $data);
+        if (!$this->products->update($id, $data)) {
+            // Deleted by someone else while the form was open.
+            $this->flash($request, 'error', 'The product no longer exists.');
+
+            return $this->redirect('/admin/products');
+        }
         // Price changes do not alter existing services; they keep the price agreed at order time.
         $this->audit($request, 'product.updated', 'product', $id, ['price' => $data['price'], 'active' => $data['is_active']]);
         $this->flash($request, 'success', 'Product saved. Existing services keep their current price.');

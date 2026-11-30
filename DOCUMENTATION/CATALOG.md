@@ -50,6 +50,8 @@ Archived products
 
 The confirmation page shows the state of that moment. If the product is ordered (or otherwise used) before the deletion is confirmed, the transaction sees it and archives the product instead (message "used in the meantime … archived instead of deleted"). Orders lock the product rows, and every new order item and service needs the product row through its foreign key, so an order placed at the same moment either waits for the deletion and then finds no product ("This product is not available."), or is seen by it. Package changes read their target product with a shared lock before they are stored, for the same reason.
 
+The same holds for other writes that started before a deletion: adding a product to the cart reads the product with a shared lock before the item is stored, so a product deleted or archived meanwhile is refused with the normal "This product is not available." (never a foreign key error), and saving the product form locks the product row first – a product deleted meanwhile is not written to and gets no orphan price history ("The product no longer exists.").
+
 ## Bulk deletion
 
 The product list filters by **category** and **game** (new), so all packages of a game that is not offered can be removed at once:

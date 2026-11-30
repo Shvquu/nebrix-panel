@@ -86,10 +86,17 @@ class CartService
      * @param array<int, int> $addons add-on ID => quantity
      *
      * @throws CartFullException
+     * @throws OrderException the product was deleted or archived in the meantime
      */
     public function add(int $userId, array $product, array $input, array $configuration, string $cycle, array $addons): int
     {
         return $this->db->transaction(function () use ($userId, $product, $input, $configuration, $cycle, $addons): int {
+            // The product still exists and is not archived – read with a shared lock (first, so the lock order
+            // product → cart is the one of the checkout): a deletion running at the same time either waits for
+            // this item and removes it, or this sees the deletion (instead of a foreign key error).
+            if ($this->db->fetchValue('SELECT `id` FROM `nx_products` WHERE `id` = ? AND `archived_at` IS NULL LOCK IN SHARE MODE', [(int) $product['id']]) === null) {
+                throw new OrderException('This product is not available.');
+            }
             $cartId = $this->lockCart($userId);
             if ((int) $this->db->fetchValue('SELECT COUNT(*) FROM `nx_cart_items` WHERE `cart_id` = ?', [$cartId]) >= $this->maxItems()) {
                 throw new CartFullException('Your cart is full. Please order the items in it first.');

@@ -143,6 +143,7 @@ return [
     'Products, services or orders use this game. Delete it together with its products, or deactivate it.' => 'Produkte, Dienste oder Bestellungen verwenden dieses Spiel. Löschen Sie es zusammen mit seinen Produkten oder deaktivieren Sie es.',
 
     'The game no longer exists.' => 'Das Spiel gibt es nicht mehr.',
+    'The product no longer exists.' => 'Das Produkt gibt es nicht mehr.',
     'Left unchanged (added after the confirmation): :names.' => 'Unverändert gelassen (nach der Bestätigungsseite hinzugefügt): :names.',
 
     // Coupon form: products chosen explicitly

@@ -268,18 +268,34 @@ class ProductRepository
     /**
      * @param array<string, mixed> $data
      */
-    public function update(int $id, array $data): void
+    /**
+     * Updates a product and records changed list prices. The row is locked
+     * first: a product deleted meanwhile (Admin → Products → Delete) is not
+     * written to and gets no price history rows (the history has no foreign
+     * key). Returns false when the product no longer exists.
+     *
+     * @param array<string, mixed> $data
+     */
+    public function update(int $id, array $data): bool
     {
         $data = $this->filter($data);
         $data['updated_at'] = $this->clock->nowString();
-        $previous = array_key_exists('price', $data) ? $this->db->fetchValue('SELECT `price` FROM `nx_products` WHERE `id` = ?', [$id]) : null;
-        $this->db->update('nx_products', $data, ['id' => $id]);
-        if ($previous !== null && (int) $previous !== (int) $data['price']) {
-            $this->recordPrice($id, (int) $data['price'], $data['updated_at']);
-        }
-        if (array_key_exists('price', $data) || array_key_exists('billing_cycles', $data) || array_key_exists('billing_cycle', $data)) {
-            $this->recordCyclePrices($id, $data['updated_at']);
-        }
+
+        return $this->db->transaction(function () use ($id, $data): bool {
+            $current = $this->db->fetchOne('SELECT `price` FROM `nx_products` WHERE `id` = ? FOR UPDATE', [$id]);
+            if ($current === null) {
+                return false;
+            }
+            $this->db->update('nx_products', $data, ['id' => $id]);
+            if (array_key_exists('price', $data) && (int) $current['price'] !== (int) $data['price']) {
+                $this->recordPrice($id, (int) $data['price'], $data['updated_at']);
+            }
+            if (array_key_exists('price', $data) || array_key_exists('billing_cycles', $data) || array_key_exists('billing_cycle', $data)) {
+                $this->recordCyclePrices($id, $data['updated_at']);
+            }
+
+            return true;
+        });
     }
 
     /**
