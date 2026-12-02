@@ -12,8 +12,8 @@ use Nebrix\Http\Router;
  * Web Vitals beacons of real visitors and Admin → Performance.
  */
 return static function (Router $r): void {
-    $r->get('/media/v/{name:[a-f0-9]{32}\.\d{2,4}\.[a-f0-9]{10}\.(?:avif|webp)}', [MediaVariantController::class, 'marketing']);
-    $r->get('/media/games/v/{name:[a-f0-9]{32}\.\d{2,4}\.[a-f0-9]{10}\.(?:avif|webp)}', [MediaVariantController::class, 'game']);
+    $r->get('/media/v/{name:[a-f0-9]{32}\.[1-9]\d{0,3}\.[a-f0-9]{10}\.(?:avif|webp)}', [MediaVariantController::class, 'marketing']);
+    $r->get('/media/games/v/{name:[a-f0-9]{32}\.[1-9]\d{0,3}\.[a-f0-9]{10}\.(?:avif|webp)}', [MediaVariantController::class, 'game']);
 
     // sendBeacon cannot send a CSRF token; the controller checks the origin, rate-limits and stores only aggregates.
     $r->post('/rum', [WebVitalsController::class, 'store'], ['csrf' => false]);
