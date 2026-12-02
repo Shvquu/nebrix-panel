@@ -4,17 +4,23 @@ declare(strict_types=1);
 
 namespace Nebrix\Controller\Account;
 
+use Nebrix\Account\AccountPreferences;
 use Nebrix\Http\Controller;
 use Nebrix\Http\Request;
 use Nebrix\Http\Response;
 use Nebrix\Repository\UserRepository;
-use Nebrix\Settings\SettingsRepository;
 
+/**
+ * Account › Profile: contact and billing data. The interface language and the
+ * credit auto-pay switch moved to Account › Settings (SettingsController);
+ * both fields are still accepted here when a form sends them, through the
+ * same AccountPreferences rules.
+ */
 final class ProfileController extends Controller
 {
     public function __construct(
         private readonly UserRepository $users,
-        private readonly SettingsRepository $settings,
+        private readonly AccountPreferences $preferences,
     ) {
     }
 
@@ -23,17 +29,12 @@ final class ProfileController extends Controller
         return $this->render($request, 'account/profile.twig', [
             'profile' => $this->user($request)->attributes,
             'vat_status' => $this->container->get(\Nebrix\Billing\Tax\TaxService::class)->vatIdStatus($this->user($request)),
-            'languages' => array_intersect_key(
-                ['en' => 'English', 'de' => 'Deutsch'],
-                array_flip($this->settings->list('general.available_languages') ?: ['en']),
-            ),
         ]);
     }
 
     public function update(Request $request): Response
     {
         $user = $this->user($request);
-        $languages = implode(',', $this->settings->list('general.available_languages') ?: ['en']);
 
         // E-mail and role cannot be changed here (mass-assignment protection).
         $data = $this->validate($request, [
@@ -47,10 +48,18 @@ final class ProfileController extends Controller
             'city' => 'nullable|string|max:100',
             'country' => 'nullable|country',
             'phone' => 'nullable|string|max:50',
-            'language' => 'required|in:' . $languages,
+            'language' => $this->preferences->languageRule(false),
             'auto_pay_credit' => 'bool',
         ]);
-        $data['auto_pay_credit'] = $data['auto_pay_credit'] ? 1 : 0;
+        // Preferences are only written when the form sends them (they live on the settings page now).
+        if ($data['language'] === null) {
+            unset($data['language']);
+        }
+        if ($request->input('auto_pay_credit') === null) {
+            unset($data['auto_pay_credit']);
+        } else {
+            $data['auto_pay_credit'] = $data['auto_pay_credit'] ? 1 : 0;
+        }
         // The country decides the VAT on invoices. After the first paid invoice it can only be
         // changed by our staff (who check the new address), so it cannot be switched around an invoice.
         $currentCountry = (string) ($user->attributes['country'] ?? '');

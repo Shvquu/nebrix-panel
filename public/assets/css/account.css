@@ -11,6 +11,16 @@
 .acct-card-title .icon { width: 18px; height: 18px; color: var(--ui-text-muted); flex-shrink: 0; }
 .acct-form-note { font-size: var(--ui-text-sm); color: var(--ui-text-2); margin: 0 0 1rem; }
 .acct-linkcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: .75rem; }
+.acct-linkcards--column { grid-template-columns: minmax(0, 1fr); }
+.acct-linkcards .ui-linkcard { margin: 0; box-shadow: none; }
+.acct-facts { display: grid; gap: .6rem; margin: 0; }
+.acct-facts > div { display: flex; justify-content: space-between; gap: 1rem; align-items: center; font-size: var(--ui-text-sm); }
+.acct-facts dt { color: var(--ui-text-muted); }
+.acct-facts dd { margin: 0; font-weight: 600; text-align: right; }
+.acct-stack form { margin: 0; }
+.acct-stack .ui-card__footer { border-radius: 0 0 var(--ui-radius-lg) var(--ui-radius-lg); }
+.ui-fieldset + .ui-fieldset { margin-top: 1.25rem; }
+.ui-fieldset .ui-form-grid > :last-child, .ui-fieldset .form-row:last-child { margin-bottom: .75rem; }
 .acct-device { display: inline-flex; align-items: center; gap: .5rem; min-width: 0; }
 .acct-device .icon { width: 16px; height: 16px; color: var(--ui-text-muted); flex-shrink: 0; }
 .acct-device abbr { text-decoration: none; cursor: help; border-bottom: 1px dotted var(--ui-text-muted); }

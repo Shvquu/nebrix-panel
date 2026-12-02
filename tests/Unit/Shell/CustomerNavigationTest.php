@@ -34,7 +34,8 @@ final class CustomerNavigationTest extends TestCase
         foreach (self::LEGACY_HREFS as $href) {
             self::assertContains($href, $hrefs, $href . ' is missing from the navigation');
         }
-        self::assertContains('/account/profile#settings', $hrefs, 'ACCOUNT › Settings points to the profile until phase 5 adds /account/settings');
+        self::assertContains('/account/settings', $hrefs, 'ACCOUNT › Settings is the settings page of phase 5.8');
+        self::assertNotContains('/account/profile#settings', $hrefs);
     }
 
     public function testGroupsFollowTheBriefWithEverythingEnabled(): void

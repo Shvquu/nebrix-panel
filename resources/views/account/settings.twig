@@ -1,0 +1,58 @@
+{% extends 'layouts/customer.twig' %}
+{% import 'macros/forms.twig' as f %}
+{% import 'macros/ui.twig' as ui %}
+{% import 'macros/icons.twig' as i %}
+{% set breadcrumbs = [{label: 'Dashboard'|t, href: '/dashboard'}, {label: 'Account'|t, href: '/account/profile'}, {label: 'Settings'|t}] %}
+{% block title %}{{ 'Settings'|t }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ asset('css/account.css') }}">{% endblock %}
+{% block page_header %}
+{{ ui.page_header({title: 'Settings'|t, subtitle: 'Language, appearance and how renewals are paid. Your personal data is on the profile page, e-mail address and password on the security page.'|t}) }}
+{% include 'partials/ui/account_nav.twig' %}
+{% endblock %}
+{% block content %}
+<div class="acct-grid acct-grid--aside">
+    <form method="post" action="/account/settings" novalidate class="acct-stack">
+        {{ csrf_field() }}
+        <div class="ui-card">
+            <div class="ui-card__header"><h2 class="acct-card-title">{{ i.icon('sliders-horizontal') }} {{ 'Preferences'|t }}</h2></div>
+            <div class="ui-card__body">
+                {{ f.select('language', 'Language', languages, language, {help: 'Used for the customer area and the e-mails we send you.'}) }}
+                {{ f.radio_cards('theme', 'Appearance', {light: 'Light', dark: 'Dark', system: 'Follow the device setting'}, theme_choice, {
+                    icons: {light: 'sun', dark: 'moon', system: 'monitor'},
+                    descriptions: {light: 'Bright surfaces, dark text.'|t, dark: 'The dark palette of the panel.'|t, system: 'Switches with your operating system.'|t},
+                    help: 'Stored in this browser only; the menu in the top bar changes it as well.'
+                }) }}
+                {{ f.switch('auto_pay_credit', 'Pay renewals automatically from my credit balance', auto_pay_credit, {help: credit_auto_pay_available ? 'Renewal invoices are settled from your account credit as soon as it covers them.' : 'Automatic payment from credit is currently switched off for all customers; your choice is kept for when it is enabled.'}) }}
+            </div>
+            <div class="ui-card__footer ui-actions"><button class="ui-btn ui-btn--primary" type="submit">{{ 'Save settings'|t }}</button></div>
+        </div>
+    </form>
+    <div class="acct-stack">
+        <div class="ui-card">
+            <div class="ui-card__header"><h2 class="acct-card-title">{{ i.icon('layout-dashboard') }} {{ 'Dashboard'|t }}</h2></div>
+            <div class="ui-card__body">
+                <p class="acct-form-note">{{ 'The order and visibility of the dashboard widgets are stored for your account.'|t }}</p>
+                <div class="ui-actions">
+                    <a class="ui-btn" href="/dashboard?customize=1#customize">{{ i.icon('sliders-horizontal') }} {{ 'Customize dashboard'|t }}</a>
+                    <form method="post" action="/dashboard/layout/reset" data-confirm="{{ 'Restore the default dashboard?'|t }}" data-confirm-ok="{{ 'Restore default'|t }}">{{ csrf_field() }}<button class="ui-btn ui-btn--ghost" type="submit">{{ i.icon('refresh-cw') }} {{ 'Restore default'|t }}</button></form>
+                </div>
+            </div>
+        </div>
+        <div class="ui-card">
+            <div class="ui-card__header"><h2 class="acct-card-title">{{ i.icon('bell') }} {{ 'Notifications & e-mails'|t }}</h2></div>
+            <div class="ui-card__body acct-linkcards acct-linkcards--column">
+                <a class="ui-card ui-linkcard" href="/account/notifications"><span class="ui-linkcard__icon">{{ i.icon('mail') }}</span><span class="ui-linkcard__body"><strong>{{ 'E-mail settings'|t }}</strong><span>{{ 'Which events you are told about by e-mail or Discord.'|t }}</span></span>{{ i.icon('chevron-right') }}</a>
+                {% if communication_available %}<a class="ui-card ui-linkcard" href="/account/communication"><span class="ui-linkcard__icon">{{ i.icon('sparkles') }}</span><span class="ui-linkcard__body"><strong>{{ 'Newsletter & reviews'|t }}</strong><span>{{ 'Optional e-mails such as the newsletter and review invitations.'|t }}</span></span>{{ i.icon('chevron-right') }}</a>{% endif %}
+                <a class="ui-card ui-linkcard" href="/notifications"><span class="ui-linkcard__icon">{{ i.icon('bell') }}</span><span class="ui-linkcard__body"><strong>{{ 'Notification center'|t }}</strong><span>{{ 'Everything that happened with your invoices, services and tickets.'|t }}</span></span>{{ i.icon('chevron-right') }}</a>
+            </div>
+        </div>
+        <div class="ui-card">
+            <div class="ui-card__header"><h2 class="acct-card-title">{{ i.icon('shield-check') }} {{ 'Personal data & security'|t }}</h2></div>
+            <div class="ui-card__body acct-linkcards acct-linkcards--column">
+                <a class="ui-card ui-linkcard" href="/account/profile"><span class="ui-linkcard__icon">{{ i.icon('user') }}</span><span class="ui-linkcard__body"><strong>{{ 'Profile'|t }}</strong><span>{{ 'Name, company, address and phone number for your invoices.'|t }}</span></span>{{ i.icon('chevron-right') }}</a>
+                <a class="ui-card ui-linkcard" href="/account/security"><span class="ui-linkcard__icon">{{ i.icon('lock') }}</span><span class="ui-linkcard__body"><strong>{{ 'Security'|t }}</strong><span>{{ 'Password, two-factor authentication and sessions.'|t }}</span></span>{{ i.icon('chevron-right') }}</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

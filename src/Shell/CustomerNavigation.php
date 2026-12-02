@@ -13,9 +13,9 @@ use Nebrix\Catalog\ProductCategory;
  * ones the previous hand-written sidebar used; every href of that sidebar
  * is still present (tests/Unit/Shell/CustomerNavigationTest.php).
  *
- * Until phase 5 of the redesign adds the wallet and settings pages, "Wallet"
- * points to the credit top-up on the invoice page and "Settings" to the
- * profile page (no dead links).
+ * Until phase 5 of the redesign adds the wallet page, "Wallet" points to the
+ * credit top-up on the invoice page (no dead links). "Settings" is the
+ * account settings page (language, theme, auto-pay) since phase 5.8.
  */
 final class CustomerNavigation extends Navigation
 {
@@ -43,7 +43,7 @@ final class CustomerNavigation extends Navigation
             ]],
             ['key' => 'account', 'label' => 'Account', 'items' => [
                 ['label' => 'Profile', 'href' => '/account/profile', 'icon' => 'user'],
-                ['label' => 'Settings', 'href' => '/account/profile#settings', 'icon' => 'settings', 'match' => 'none'],
+                ['label' => 'Settings', 'href' => '/account/settings', 'icon' => 'settings'],
                 ['label' => 'Security', 'href' => '/account/security', 'icon' => 'shield-check'],
                 ['label' => 'Team', 'href' => '/account/team', 'icon' => 'users'],
                 ['label' => 'Notifications', 'href' => '/notifications', 'icon' => 'bell'],

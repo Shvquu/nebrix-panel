@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Nebrix\Controller\Customer\SettingsController;
 use Nebrix\Controller\Shell\NotificationController;
 use Nebrix\Controller\Shell\SearchController;
 use Nebrix\Controller\Shell\TransactionController;
@@ -9,7 +10,8 @@ use Nebrix\Http\Router;
 
 /*
  * Interface frame of the customer and admin areas: command palette search,
- * notification center (bell), the customer's transaction list of the menu.
+ * notification center (bell), the customer's transaction list of the menu,
+ * the account settings page (language, theme, auto-pay).
  */
 return static function (Router $r): void {
     // Customer area
@@ -23,6 +25,10 @@ return static function (Router $r): void {
         $r->post('/notifications/read-all', [NotificationController::class, 'customerReadAll']);
         $r->post('/notifications/{id:\d+}/read', [NotificationController::class, 'customerRead']);
         $r->post('/notifications/{id:\d+}/open', [NotificationController::class, 'customerOpen']);
+
+        // Account › Settings (redesign phase 5.8): language, theme cookie, auto-pay from credit.
+        $r->get('/account/settings', [SettingsController::class, 'show']);
+        $r->post('/account/settings', [SettingsController::class, 'update']);
     });
 
     // Administration (search groups are filtered by the staff member's permissions;
