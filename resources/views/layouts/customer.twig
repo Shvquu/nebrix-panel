@@ -8,6 +8,7 @@
     <script src="{{ asset('js/ui/shell.js') }}" defer></script>
     <script src="{{ asset('js/ui/menu.js') }}" defer></script>
     <script src="{{ asset('js/ui/tooltip.js') }}" defer></script>
+    <script src="{{ asset('js/ui/confirm.js') }}" defer></script>
     <script src="{{ asset('js/shell/palette.js') }}" defer></script>
     <script src="{{ asset('js/shell/navigation.js') }}" defer></script>
     <script src="{{ asset('js/shell/notifications.js') }}" defer></script>
@@ -50,5 +51,6 @@
     placeholder: 'Search services, invoices, tickets …'|t
 } %}
 {% include 'partials/ui/icon_templates.twig' %}
+{% include 'partials/ui/confirm.twig' %}
 {% endif %}
 {% endblock %}

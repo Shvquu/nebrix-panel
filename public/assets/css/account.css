@@ -1,0 +1,16 @@
+/* Nebrix – account pages (profile, settings, security, team, notifications, keys, tokens,
+   referrals, partner, two-factor setup, team invitation). Tokens from ui.css; no inline styles. */
+.acct-nav { margin: -.25rem 0 1.25rem; }
+.acct-stack { display: grid; gap: 1.25rem; }
+.acct-stack > .ui-card, .acct-stack > .card { margin: 0; }
+.acct-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; align-items: start; }
+.acct-grid > .ui-card, .acct-grid > .card { margin: 0; }
+.acct-grid--aside { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+@media (max-width: 900px) { .acct-grid, .acct-grid--aside { grid-template-columns: minmax(0, 1fr); } }
+.acct-card-title { display: flex; align-items: center; gap: .6rem; min-width: 0; }
+.acct-card-title .icon { width: 18px; height: 18px; color: var(--ui-text-muted); flex-shrink: 0; }
+.acct-form-note { font-size: var(--ui-text-sm); color: var(--ui-text-2); margin: 0 0 1rem; }
+.acct-linkcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: .75rem; }
+.acct-device { display: inline-flex; align-items: center; gap: .5rem; min-width: 0; }
+.acct-device .icon { width: 16px; height: 16px; color: var(--ui-text-muted); flex-shrink: 0; }
+.acct-device abbr { text-decoration: none; cursor: help; border-bottom: 1px dotted var(--ui-text-muted); }
