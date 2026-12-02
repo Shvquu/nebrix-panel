@@ -35,6 +35,8 @@ final class TwigExtension extends AbstractExtension
             new TwigFunction('query', $this->query(...)),
             new TwigFunction('app_query', fn (string $key): string => is_string($value = $this->view->currentRequest()?->allQuery()[$key] ?? null) ? $value : ''),
             new TwigFunction('portal_groups', static fn (): array => \Nebrix\Catalog\ProductCategory::groups()),
+            // Where "Wallet" links lead (one place to switch once the wallet page exists).
+            new TwigFunction('wallet_url', static fn (bool $topUp = false): string => $topUp ? \Nebrix\Shell\WalletLink::TOP_UP_URL : \Nebrix\Shell\WalletLink::URL),
         ];
     }
 

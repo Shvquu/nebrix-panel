@@ -1,0 +1,30 @@
+{# Welcome strip of the dashboard (always shown, not a widget): greeting, customer number, account status, registration date, wallet balance, support PIN and quick icon actions. Params: greeting, support_pin, currency. #}
+{% import 'macros/icons.twig' as i %}
+{% import 'customer/services/_macros.twig' as m %}
+<section class="ui-card dash-welcome" aria-labelledby="dash-welcome-title">
+    <div class="dash-welcome__id">
+        <span class="ui-avatar dash-welcome__avatar" aria-hidden="true">{{ auth_user.displayName|first|upper }}</span>
+        <div class="dash-welcome__text">
+            <h2 class="dash-welcome__name" id="dash-welcome-title">{{ greeting|t }}, <strong class="dash-welcome__who">{{ auth_user.displayName }}</strong></h2>
+            <dl class="dash-welcome__meta">
+                <div><dt>{{ 'Customer number'|t }}</dt><dd><span id="customer-number" class="mono">C{{ auth_user.id }}</span>{{ m.copy('C' ~ auth_user.id, 'Customer number'|t) }}</dd></div>
+                <div><dt>{{ 'Account status'|t }}</dt><dd><span class="ui-badge {{ auth_user.status|status_class }}">{{ auth_user.status|humanize|t }}</span></dd></div>
+                <div><dt>{{ 'Customer since'|t }}</dt><dd>{{ auth_user.attributes.created_at|d }}</dd></div>
+                <div><dt>{{ 'Wallet balance'|t }}</dt><dd><a class="dash-welcome__balance{{ auth_user.creditBalance < 0 ? ' text-danger' : '' }}" href="{{ wallet_url() }}">{{ auth_user.creditBalance|money(currency) }}</a></dd></div>
+            </dl>
+        </div>
+    </div>
+    <div class="dash-welcome__actions">
+        <details class="dash-pin" data-popover>
+            <summary class="ui-btn btn btn-sm">{{ i.icon('key-round') }} {{ 'Support PIN'|t }}</summary>
+            <div class="dash-pin__panel">
+                <p class="dash-pin__value"><span id="support-pin" class="mono">{{ support_pin }}</span>{{ m.copy(support_pin, 'Support PIN'|t) }}</p>
+                <p class="small muted">{{ 'Tell our support this PIN to prove your identity.'|t }}</p>
+                <form method="post" action="/account/support-pin" data-confirm="{{ 'Create a new support PIN? The current PIN stops working.'|t }}">{{ csrf_field() }}<button type="submit" class="btn btn-sm btn-outline">{{ i.icon('refresh-cw') }} {{ 'New PIN'|t }}</button></form>
+            </div>
+        </details>
+        <a class="ui-iconbtn" href="{{ wallet_url(true) }}" aria-label="{{ 'Top up credit'|t }}" data-tooltip="{{ 'Top up credit'|t }}" data-tooltip-side="bottom">{{ i.icon('coins') }}</a>
+        {% if setting('system.tickets_enabled') %}<a class="ui-iconbtn" href="/tickets" aria-label="{{ 'Support tickets'|t }}" data-tooltip="{{ 'Support tickets'|t }}" data-tooltip-side="bottom">{{ i.icon('life-buoy') }}</a>{% endif %}
+        <a class="ui-iconbtn" href="/account/profile" aria-label="{{ 'Edit profile'|t }}" data-tooltip="{{ 'Edit profile'|t }}" data-tooltip-side="bottom">{{ i.icon('pencil') }}</a>
+    </div>
+</section>

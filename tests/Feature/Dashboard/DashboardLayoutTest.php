@@ -86,7 +86,7 @@ final class DashboardLayoutTest extends FeatureTestCase
         $body = $this->get('/dashboard')->body();
         self::assertSame([], $this->rendered($body), 'Invalid input hides nothing it cannot read – here: all hidden.');
         self::assertStringContainsString('All widgets are hidden.', $body);
-        self::assertStringContainsString('class="p-profile-name"', $body, 'The profile card always stays.');
+        self::assertStringContainsString('class="ui-card dash-welcome"', $body, 'The welcome strip always stays.');
     }
 
     public function testWidgetsThatAreNotOfferedKeepTheirState(): void

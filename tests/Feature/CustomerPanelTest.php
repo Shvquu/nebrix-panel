@@ -19,8 +19,8 @@ final class CustomerPanelTest extends FeatureTestCase
 
         $body = $this->get('/dashboard')->body();
 
-        self::assertStringContainsString('class="p-profile-name">' . $customer->displayName(), $body);
-        self::assertStringContainsString('C' . $customer->id, $body, 'Customer number in the profile card.');
+        self::assertStringContainsString('<strong class="dash-welcome__who">' . $customer->displayName() . '</strong>', $body);
+        self::assertStringContainsString('C' . $customer->id, $body, 'Customer number in the welcome strip.');
         self::assertStringContainsString('Clan TS', $body);
         self::assertStringContainsString('Planned maintenance on Sunday.', $body);
         self::assertSame(1, preg_match('/id="support-pin" class="mono">(\d{3}-\d{3}-\d{3})</', $body, $pin), 'Support PIN shown.');

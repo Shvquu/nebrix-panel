@@ -68,6 +68,13 @@ return [
     'No services match your search.' => 'Keine Dienste entsprechen Ihrer Suche.',
     ':count services shown' => ':count Dienste angezeigt',
 
+    // ------------------------------------------------------ welcome strip
+    'Good morning' => 'Guten Morgen',
+    'Good afternoon' => 'Guten Tag',
+    'Good evening' => 'Guten Abend',
+    'Account status' => 'Kontostatus',
+    'Wallet balance' => 'Guthaben',
+
     // ------------------------------------------------- dashboard widgets
     'Customize' => 'Anpassen',
     'Customize dashboard' => 'Dashboard anpassen',

@@ -10,7 +10,6 @@ use Nebrix\Billing\Money;
 use Nebrix\Billing\Tax\TaxService;
 use Nebrix\Catalog\BillingCycle;
 use Nebrix\Catalog\ProductCategory;
-use Nebrix\Customer\SupportPin;
 use Nebrix\Database\Connection;
 use Nebrix\Discord\DiscordService;
 use Nebrix\Marketing\BlogPosts;
@@ -35,7 +34,6 @@ class DashboardWidgets
         private readonly ServiceCards $cards,
         private readonly ProductRepository $products,
         private readonly TaxService $taxes,
-        private readonly SupportPin $supportPin,
         private readonly DiscordService $discord,
         private readonly StatusService $status,
         private readonly CreditService $credit,
@@ -123,7 +121,6 @@ class DashboardWidgets
             $data += [
                 'product_count' => count($active()),
                 'monthly_costs' => $this->monthlyCosts($user, $active()),
-                'support_pin' => $this->supportPin->forUser($user),
             ];
         }
 

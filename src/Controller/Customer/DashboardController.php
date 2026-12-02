@@ -16,9 +16,9 @@ use Nebrix\Security\RateLimiter;
 use Nebrix\Settings\SettingsRepository;
 
 /**
- * Customer portal start page: profile card and the widgets the customer
- * chose (onboarding checklist, services, open invoices, credit, key
- * figures, tickets, news and status, Discord), in the customer's order
+ * Customer portal start page: welcome strip and the widgets the customer
+ * chose (onboarding checklist, KPIs, quick actions, categories, services,
+ * finances, activity, tickets, status, Discord), in the customer's order
  * (DashboardLayout).
  */
 final class DashboardController extends Controller
@@ -35,6 +35,7 @@ final class DashboardController extends Controller
         private readonly DashboardWidgets $widgets,
         private readonly DashboardLayout $layout,
         private readonly \Nebrix\Dashboard\Onboarding $onboarding,
+        private readonly \Nebrix\Core\Clock $clock,
     ) {
     }
 
@@ -55,7 +56,27 @@ final class DashboardController extends Controller
             'visible_widgets' => $visible,
             'customize' => $request->query('customize') === '1',
             'label_colors' => ServiceLabels::COLOR_NAMES,
+            // Welcome strip (always shown): greeting by the shop's local time and the support PIN popover.
+            'greeting' => $this->greeting(),
+            'support_pin' => $this->supportPin->forUser($user),
         ] + $this->widgets->data($user, $visible));
+    }
+
+    /** "Good morning" (5–11 h), "Good afternoon" (11–18 h) or "Good evening" in the shop's time zone. */
+    private function greeting(): string
+    {
+        try {
+            $zone = new \DateTimeZone($this->settings->string('general.timezone') ?: 'UTC');
+        } catch (\Exception) {
+            $zone = new \DateTimeZone('UTC');
+        }
+        $hour = (int) $this->clock->now()->setTimezone($zone)->format('G');
+
+        return match (true) {
+            $hour >= 5 && $hour < 11 => 'Good morning',
+            $hour >= 11 && $hour < 18 => 'Good afternoon',
+            default => 'Good evening',
+        };
     }
 
     /**

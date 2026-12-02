@@ -1,23 +1,23 @@
 {% extends 'layouts/customer.twig' %}
 {% import 'macros/icons.twig' as i %}
+{% import 'macros/ui.twig' as ui %}
 {% block title %}{{ 'Dashboard'|t }}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="{{ asset('css/dashboard.css') }}">{% endblock %}
+{% block page_header %}
+{% set header_actions %}<a class="btn btn-sm btn-outline" href="{{ customize ? '/dashboard' : '/dashboard?customize=1#customize' }}" data-customize-toggle aria-controls="customize" aria-expanded="{{ customize ? 'true' : 'false' }}">{{ i.icon('sliders-horizontal') }} {{ 'Customize'|t }}</a>{% endset %}
+{{ ui.page_header({title: 'Dashboard'|t}, header_actions) }}
+{% endblock %}
 {% block content %}
-<div class="dash-title-row">
-    <h1 class="p-title">{{ 'Dashboard'|t }}</h1>
-    <a class="btn btn-sm btn-outline" href="{{ customize ? '/dashboard' : '/dashboard?customize=1#customize' }}" data-customize-toggle aria-controls="customize" aria-expanded="{{ customize ? 'true' : 'false' }}">{{ i.icon('sliders') }} {{ 'Customize'|t }}</a>
-</div>
-
 {% for n in status_notices %}
-<div class="alert {{ n.type == 'maintenance' ? 'alert-info' : 'alert-warning' }} p-status-notice">
-    {{ i.icon(n.type == 'maintenance' ? 'refresh' : 'info') }}
-    <div><strong>{{ n.title }}</strong>
+<div class="ui-alert alert {{ n.type == 'maintenance' ? 'alert-info' : 'alert-warning' }}" role="status">
+    {{ i.icon(n.type == 'maintenance' ? 'clock' : 'triangle-alert') }}
+    <div class="ui-alert__body"><strong>{{ n.title }}</strong>
         {% if n.type == 'maintenance' %}<span class="small">· {{ n.starts_at|dt }}{% if n.ends_at %} – {{ n.ends_at|dt }}{% endif %}</span>{% endif %}
         <a href="/status">{{ 'Details on the status page'|t }}</a></div>
 </div>
 {% endfor %}
-{% if notice %}<div class="p-notice">{{ i.icon('info') }}<div class="message-body">{{ notice }}</div></div>{% endif %}
-{% if unpaid|length > 0 %}<div class="alert alert-warning">{{ 'You have :n unpaid invoice(s) totalling :total.'|t({n: unpaid|length, total: unpaid_total|money(currency)}) }} <a href="/invoices">{{ 'View invoices'|t }}</a></div>{% endif %}
+{% if notice %}<div class="ui-alert alert alert-info" role="status">{{ i.icon('info') }}<div class="ui-alert__body">{{ notice }}</div></div>{% endif %}
+{% if unpaid|length > 0 %}<div class="ui-alert alert alert-warning" role="status">{{ i.icon('receipt') }}<div class="ui-alert__body">{{ 'You have :n unpaid invoice(s) totalling :total.'|t({n: unpaid|length, total: unpaid_total|money(currency)}) }} <a href="/invoices">{{ 'View invoices'|t }}</a></div></div>{% endif %}
 
 {# Order and visibility of the widgets (works without JavaScript; drag and drop and instant moves with it). #}
 <section class="p-card dash-customize{{ customize ? '' : ' hidden' }}" id="customize" aria-labelledby="customize-title" data-customize>
@@ -48,24 +48,7 @@
     </form>
 </section>
 
-{# Profile card #}
-<section class="p-card p-profile">
-    <div class="p-profile-avatar" aria-hidden="true">{{ auth_user.displayName|first|upper }}</div>
-    <div class="p-profile-main">
-        <h2 class="p-profile-name">{{ auth_user.displayName }}</h2>
-        <div class="p-profile-line">{{ 'Customer number'|t }}: <strong id="customer-number" class="mono">C{{ auth_user.id }}</strong>
-            <button type="button" class="p-mini-btn" data-copy="#customer-number" data-copied="{{ 'Copied'|t }}" aria-label="{{ 'Copy'|t }}">{{ i.icon('copy') }}</button></div>
-        <div class="p-profile-meta">
-            <span>{{ i.icon('wallet') }} {{ 'Credit'|t }}: <strong class="{{ auth_user.creditBalance < 0 ? 'text-danger' : '' }}">{{ auth_user.creditBalance|money(currency) }}</strong></span>
-            <span>{{ i.icon('user') }} {{ 'Customer since'|t }} {{ auth_user.attributes.created_at|d }}</span>
-        </div>
-    </div>
-    <div class="p-profile-actions">
-        <a class="p-icon-btn" href="/invoices#top-up" title="{{ 'Top up credit'|t }}" aria-label="{{ 'Top up credit'|t }}">{{ i.icon('coins') }}</a>
-        {% if setting('system.tickets_enabled') %}<a class="p-icon-btn" href="/tickets" title="{{ 'Support tickets'|t }}" aria-label="{{ 'Support tickets'|t }}">{{ i.icon('support') }}</a>{% endif %}
-        <a class="p-icon-btn" href="/account/profile" title="{{ 'Edit profile'|t }}" aria-label="{{ 'Edit profile'|t }}">{{ i.icon('edit') }}</a>
-    </div>
-</section>
+{{ include('customer/dashboard/_welcome.twig') }}
 
 <div class="dash-widgets">
     {% for w in widgets %}{% if w.visible %}
@@ -83,4 +66,5 @@
 <script src="{{ asset('js/dashboard/cards.js') }}" defer></script>
 <script src="{{ asset('js/dashboard/sparklines.js') }}" defer></script>
 <script src="{{ asset('js/dashboard/layout.js') }}" defer></script>
+<script src="{{ asset('js/dashboard/popover.js') }}" defer></script>
 {% endblock %}
