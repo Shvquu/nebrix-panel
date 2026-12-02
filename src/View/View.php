@@ -29,6 +29,9 @@ class View
 
     /** @var (\Closure(int, string): int)|null unread notifications of a user and area (bell badge) */
     private ?\Closure $unreadCounter = null;
+
+    /** @var (\Closure(int): int)|null items in a user's cart (top bar badge) */
+    private ?\Closure $cartCounter = null;
     /** @var list<\Twig\Extension\ExtensionInterface> */
     private array $extensions = [];
 
@@ -64,7 +67,11 @@ class View
                 'auto_reload' => true,
             ]);
             $twig->addExtension(new TwigExtension($this));
-            $twig->addExtension(new \Nebrix\Shell\ShellTwigExtension($this, fn (int $userId, string $audience): int => $this->unreadCounter !== null ? ($this->unreadCounter)($userId, $audience) : 0));
+            $twig->addExtension(new \Nebrix\Shell\ShellTwigExtension(
+                $this,
+                fn (int $userId, string $audience): int => $this->unreadCounter !== null ? ($this->unreadCounter)($userId, $audience) : 0,
+                fn (int $userId): int => $this->cartCounter !== null ? ($this->cartCounter)($userId) : 0,
+            ));
             foreach ($this->extensions as $extension) {
                 $twig->addExtension($extension);
             }
@@ -120,6 +127,8 @@ class View
 
         return [
             'theme' => in_array($theme, ['light', 'dark', 'system'], true) ? $theme : 'system',
+            // Collapsed sidebar rail, remembered in a cookie so the page renders without a flash (ui/shell.js).
+            'sidebar' => $request?->cookie('nx_sidebar') === 'collapsed' ? 'collapsed' : 'expanded',
             'auth_user' => $user instanceof User ? $user : null,
             'current_path' => $request?->path() ?? '/',
             'flashes' => $flashes,
@@ -160,6 +169,12 @@ class View
     public function setUnreadCounter(\Closure $counter): void
     {
         $this->unreadCounter = $counter;
+    }
+
+    /** @param \Closure(int): int $counter */
+    public function setCartCounter(\Closure $counter): void
+    {
+        $this->cartCounter = $counter;
     }
 
     public function currentRequest(): ?Request

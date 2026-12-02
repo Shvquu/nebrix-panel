@@ -99,6 +99,7 @@ return static function (Container $c, Config $config, string $basePath): void {
         );
         // Interface frame: unread notifications of the bell (resolved on first use).
         $view->setUnreadCounter(static fn (int $userId, string $audience): int => $c->get(Nebrix\Shell\InAppNotifications::class)->unreadBadge($userId, $audience));
+        $view->setCartCounter(static fn (int $userId): int => $c->get(Nebrix\Billing\Cart\CartService::class)->count($userId));
 
         // Performance: responsive images (picture()), critical font preload.
         return $view->withExtension(new Nebrix\View\PerformanceExtension($c));
