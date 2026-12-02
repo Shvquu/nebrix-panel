@@ -493,11 +493,18 @@ return [
     // Pagination component (partials/pagination.twig)
     'Previous page' => 'Vorherige Seite',
     'Next page' => 'Nächste Seite',
-    'Page :page of :pages' => 'Seite :page von :pages',
+    'Page :current of :total' => 'Seite :current von :total',
     'Page :page' => 'Seite :page',
 
     // Orders
     'Your orders, their status and the services they created.' => 'Ihre Bestellungen, ihr Status und die daraus entstandenen Dienste.',
     'item' => 'Position',
     'items' => 'Positionen',
+
+    // Transactions
+    'Refunds' => 'Erstattungen',
+    'Transaction type' => 'Transaktionsart',
+    'No refunds yet.' => 'Noch keine Erstattungen.',
+    'No payments yet.' => 'Noch keine Zahlungen.',
+    'Show all transactions' => 'Alle Transaktionen anzeigen',
 ];

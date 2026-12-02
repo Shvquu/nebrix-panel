@@ -1,23 +1,53 @@
 {% extends 'layouts/customer.twig' %}
+{% import 'macros/ui.twig' as ui %}
+{% import 'macros/icons.twig' as i %}
 {% block title %}{{ 'Transactions'|t }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ asset('css/finance.css') }}">{% endblock %}
+{% set breadcrumbs = [{label: 'Dashboard'|t, href: '/dashboard'}, {label: 'Transactions'|t}] %}
+{% block page_header %}
+{% set actions %}<a class="btn btn-outline" href="/invoices">{{ i.icon('invoice') }} {{ 'Invoices'|t }}</a> <a class="btn btn-outline" href="/wallet">{{ i.icon('wallet') }} {{ 'Wallet'|t }}</a>{% endset %}
+{{ ui.page_header({title: 'Transactions'|t, subtitle: 'Payments and refunds of your account.'|t}, actions) }}
+{% endblock %}
 {% block content %}
 {% import 'macros/empty.twig' as nxe %}
-<div class="page-header"><div><h1>{{ 'Transactions'|t }}</h1><p class="muted">{{ 'Payments and refunds of your account.'|t }}</p></div></div>
-<div class="card"><div class="table-wrap"><table class="table">
-    <thead><tr><th>{{ 'Date'|t }}</th><th>{{ 'Payment method'|t }}</th><th>{{ 'Invoice'|t }}</th><th>{{ 'Status'|t }}</th><th class="text-right">{{ 'Amount'|t }}</th></tr></thead>
-    <tbody>
-    {% for t in transactions %}
-        <tr>
-            <td>{{ t.created_at|dt }}</td>
-            <td>{{ t.gateway|humanize|t }}{% if t.type == 'refund' %} <span class="badge badge-info">{{ 'refund'|t }}</span>{% endif %}</td>
-            <td>{% if t.invoice_number %}<a class="mono" href="/invoices/{{ t.invoice_id }}">{{ t.invoice_number }}</a>{% else %}–{% endif %}</td>
-            <td><span class="badge {{ t.status|status_class }}">{{ t.status|t }}</span></td>
-            <td class="text-right">{{ t.type == 'refund' ? '−' : '' }}{{ t.amount|money(t.currency) }}</td>
-        </tr>
-    {% else %}
-        {{ nxe.row(5, {icon: 'transactions', title: 'No transactions yet.'|t, text: 'Payments and refunds appear here as soon as you pay an invoice.'|t, action: {label: 'Show invoices'|t, href: '/invoices'}}) }}
-    {% endfor %}
-    </tbody>
-</table></div></div>
-{% include 'partials/pagination.twig' %}
+{% set all = counts.payment + counts.refund %}
+<div class="fin-toolbar">
+    <nav class="ui-tabs ui-tabs--segmented" aria-label="{{ 'Transaction type'|t }}">
+        <a href="{{ query({type: null, page: null}) ?: '/transactions' }}"{% if type is null %} aria-current="page"{% endif %}>{{ 'All'|t }} <span class="ui-tabs__count">{{ all }}</span></a>
+        <a href="{{ query({type: 'payment', page: null}) }}"{% if type == 'payment' %} aria-current="page"{% endif %}>{{ 'Payments'|t }} <span class="ui-tabs__count">{{ counts.payment }}</span></a>
+        <a href="{{ query({type: 'refund', page: null}) }}"{% if type == 'refund' %} aria-current="page"{% endif %}>{{ 'Refunds'|t }} <span class="ui-tabs__count">{{ counts.refund }}</span></a>
+    </nav>
+</div>
+<div class="card">
+    <div class="ui-table-wrap table-wrap" role="region" aria-label="{{ 'Transactions'|t }}" tabindex="0">
+    <table class="ui-table ui-table--stack table">
+        <caption class="sr-only">{{ 'Transactions'|t }}</caption>
+        <thead><tr>
+            <th scope="col">{{ 'Date'|t }}</th>
+            <th scope="col">{{ 'Payment method'|t }}</th>
+            <th scope="col" data-priority="2">{{ 'Invoice'|t }}</th>
+            <th scope="col">{{ 'Status'|t }}</th>
+            <th scope="col" class="is-numeric">{{ 'Amount'|t }}</th>
+        </tr></thead>
+        <tbody>
+        {% for t in transactions %}
+            <tr>
+                <td data-label="{{ 'Date'|t }}" class="fin-nowrap"><time datetime="{{ t.created_at|date('Y-m-d\\TH:i') }}">{{ t.created_at|dt }}</time></td>
+                <td data-label="{{ 'Payment method'|t }}"><span class="fin-method">{{ i.icon(t.gateway == 'credit' ? 'wallet' : (t.gateway in ['stripe', 'paypal'] ? 'card' : 'coins')) }} {{ t.gateway|humanize|t }}</span>{% if t.type == 'refund' %} <span class="ui-badge badge badge-info">{{ 'refund'|t }}</span>{% endif %}</td>
+                <td data-label="{{ 'Invoice'|t }}" data-priority="2">{% if t.invoice_number %}<a class="mono" href="/invoices/{{ t.invoice_id }}">{{ t.invoice_number }}</a>{% else %}<span class="muted">–</span>{% endif %}</td>
+                <td data-label="{{ 'Status'|t }}"><span class="ui-badge badge {{ t.status|status_class }}">{{ t.status|t }}</span></td>
+                <td data-label="{{ 'Amount'|t }}" class="is-numeric"><span class="ui-amount{{ t.type == 'refund' ? ' ui-amount--negative' : (t.status == 'completed' ? ' ui-amount--positive' : ' ui-amount--muted') }}">{{ t.type == 'refund' ? '−' : '' }}{{ t.amount|money(t.currency) }}</span></td>
+            </tr>
+        {% else %}
+            {% if type is null %}
+            {{ nxe.row(5, {icon: 'transactions', title: 'No transactions yet.'|t, text: 'Payments and refunds appear here as soon as you pay an invoice.'|t, action: {label: 'Show invoices'|t, href: '/invoices'}}) }}
+            {% else %}
+            {{ nxe.row(5, {icon: 'transactions', title: (type == 'refund' ? 'No refunds yet.' : 'No payments yet.')|t, action: {label: 'Show all transactions'|t, href: '/transactions'}}) }}
+            {% endif %}
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% include 'partials/pagination.twig' %}
+</div>
 {% endblock %}

@@ -1,12 +1,15 @@
 {# expects: page, total, per_page #}
+{% import 'macros/icons.twig' as i %}
 {% set pages = ((total / per_page)|round(0, 'ceil'))|default(1) %}
 {% if pages > 1 %}
-<nav class="pagination" aria-label="{{ 'Pagination'|t }}">
-    {% if page > 1 %}<a href="{{ query({page: page - 1}) }}">&larr;</a>{% endif %}
+<nav class="ui-pagination pagination" aria-label="{{ 'Pagination'|t }}">
+    {% if page > 1 %}<a href="{{ query({page: page - 1}) }}" rel="prev" aria-label="{{ 'Previous page'|t }}">{{ i.icon('chevron-left') }}</a>{% endif %}
+    <span class="ui-pagination__pages">
     {% for p in max(1, page - 3)..min(pages, page + 3) %}
-        {% if p == page %}<span class="current">{{ p }}</span>{% else %}<a href="{{ query({page: p}) }}">{{ p }}</a>{% endif %}
+        {% if p == page %}<span class="current" aria-current="page"><span class="sr-only">{{ 'Page :current of :total'|t({current: p, total: pages}) }}</span><span aria-hidden="true">{{ p }}</span></span>{% else %}<a href="{{ query({page: p}) }}"{% if (p - page)|abs > 1 %} data-far{% endif %} aria-label="{{ 'Page :page'|t({page: p}) }}">{{ p }}</a>{% endif %}
     {% endfor %}
-    {% if page < pages %}<a href="{{ query({page: page + 1}) }}">&rarr;</a>{% endif %}
-    <span class="muted small">{{ total }} {{ 'total'|t }}</span>
+    </span>
+    {% if page < pages %}<a href="{{ query({page: page + 1}) }}" rel="next" aria-label="{{ 'Next page'|t }}">{{ i.icon('chevron-right') }}</a>{% endif %}
+    <span class="ui-pagination__info muted small">{{ total }} {{ 'total'|t }}</span>
 </nav>
 {% endif %}
