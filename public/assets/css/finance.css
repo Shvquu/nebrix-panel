@@ -1,0 +1,93 @@
+/*
+ * Nebrix – finance pages of the customer panel: orders, wallet, invoices
+ * (list, detail, spending chart, bulk payment), transactions, payment
+ * methods and gift cards. Loaded by those pages through {% block styles %};
+ * generic components live in ui.css.
+ */
+
+/* Two-column page: main content + aside (wallet, invoice detail) */
+.fin-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); gap: 1.25rem; align-items: start; }
+.fin-layout > .fin-aside { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
+.fin-layout > .fin-aside .card { margin-bottom: 0; }
+.fin-main { min-width: 0; }
+@media (max-width: 1023px) {
+  .fin-layout { grid-template-columns: minmax(0, 1fr); }
+  .fin-layout > .fin-aside { order: -1; }
+}
+
+/* Balance card of the wallet */
+.fin-balance { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.fin-balance__value { font-size: var(--ui-text-2xl); font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.fin-balance__value.is-negative { color: var(--ui-danger); }
+
+/* Switch rows (auto-pay) */
+.fin-switch-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.fin-switch-row .ui-switch { flex-shrink: 0; margin-top: .1rem; }
+.fin-switch-row .help { margin-top: .2rem; }
+
+/* Order items inside the table */
+.fin-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .2rem; }
+.fin-items li { display: flex; gap: .4rem; align-items: baseline; flex-wrap: wrap; }
+.fin-items a .icon { width: 14px; height: 14px; vertical-align: -2px; }
+.fin-cell { display: inline-flex; flex-direction: column; gap: .1rem; min-width: 0; }
+.fin-cell-sub { display: block; font-size: var(--ui-text-xs); color: var(--ui-text-muted); margin-top: .1rem; }
+@media (max-width: 767px) {
+  .ui-table--stack .fin-cell { align-items: flex-end; }
+  .ui-table--stack .fin-items li { justify-content: flex-end; }
+}
+
+/* Bulk payment bar of the invoice list (contract: public/assets/js/dashboard/bulk.js) */
+.fin-bulkbar { display: flex; align-items: center; gap: .6rem 1rem; flex-wrap: wrap; padding: .7rem 1rem; margin-bottom: 1rem; }
+.fin-bulkbar .fin-bulk-all { display: inline-flex; align-items: center; gap: .45rem; margin: 0; font-weight: 600; font-size: var(--ui-text-sm); cursor: pointer; }
+.fin-bulkbar .fin-bulk-all[hidden] { display: none; }
+.fin-bulkbar input[type=checkbox], .fin-select { width: 18px; height: 18px; margin: 0; cursor: pointer; flex-shrink: 0; }
+.fin-bulk-actions { display: flex; gap: .4rem; margin-left: auto; flex-wrap: wrap; }
+.fin-bulkbar.is-idle .fin-bulk-sum, .fin-bulkbar.is-idle .fin-bulk-actions { display: none; }
+@media (max-width: 767px) { .fin-bulk-actions { margin-left: 0; width: 100%; } .fin-bulk-actions .btn { flex: 1; } }
+
+/* Spending chart (geometry from Nebrix\Dashboard\SpendingChart) */
+.fin-chart { margin: 0; }
+.fin-bars { width: 100%; height: auto; display: block; }
+.fin-bar-track { fill: var(--ui-bg-2); }
+.fin-bar-value { fill: color-mix(in srgb, var(--ui-accent) 65%, var(--ui-card)); }
+.fin-bar.is-current .fin-bar-value, .fin-bar:hover .fin-bar-value { fill: var(--ui-accent); }
+.fin-bar-label { fill: var(--ui-text-muted); font-size: 12px; font-family: inherit; }
+.fin-chart figcaption { margin-top: .5rem; }
+.fin-chart-table { margin-top: .75rem; }
+.fin-chart-table .ui-table { margin-top: .5rem; }
+.fin-chart-table tbody th { text-transform: none; letter-spacing: 0; font-size: var(--ui-text-sm); color: var(--ui-text); background: transparent; font-weight: 600; }
+@media (max-width: 600px) { .fin-bar-label { font-size: 26px; } }
+
+/* Invoice detail */
+.fin-parties { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.fin-parties address { font-style: normal; font-size: var(--ui-text-sm); color: var(--ui-text-2); white-space: pre-line; }
+.fin-parties strong { display: block; color: var(--ui-text); margin-bottom: .15rem; }
+@media (max-width: 600px) { .fin-parties { grid-template-columns: minmax(0, 1fr); } }
+.fin-totals td { border-bottom: 0; padding-top: .35rem; padding-bottom: .35rem; }
+.fin-totals tr:first-child td { padding-top: .85rem; border-top: 1px solid var(--ui-border); }
+.fin-totals .is-total td { font-weight: 700; font-size: var(--ui-text-md); }
+.fin-pay-methods .ui-radio-cards { grid-template-columns: minmax(0, 1fr); margin-bottom: 1rem; }
+.fin-pay-methods .ui-radio-card .icon { width: 20px; height: 20px; color: var(--ui-text-muted); flex-shrink: 0; }
+.fin-pay-methods .ui-radio-card:has(input:checked) .icon { color: var(--ui-link); }
+.fin-pay-methods .ui-radio-card > span { display: flex; flex-direction: column; gap: .1rem; }
+.fin-payments { list-style: none; margin: 0; padding: 0; }
+.fin-payments li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .2rem .75rem; align-items: center; padding: .6rem 0; border-bottom: 1px solid var(--ui-border); font-size: var(--ui-text-sm); }
+.fin-payments li:last-child { border-bottom: 0; }
+.fin-payments .fin-payments__meta { color: var(--ui-text-muted); font-size: var(--ui-text-xs); grid-column: 1; }
+.fin-docs { display: flex; flex-wrap: wrap; gap: .5rem; }
+.fin-docs .btn .icon { width: 16px; height: 16px; }
+
+/* Payment methods */
+.fin-method { display: inline-flex; align-items: center; gap: .55rem; font-weight: 600; }
+.fin-method .icon { width: 20px; height: 20px; color: var(--ui-text-muted); }
+
+/* Filters above a table */
+.fin-toolbar { display: flex; align-items: center; justify-content: space-between; gap: .75rem 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.fin-toolbar .ui-tabs { margin-bottom: 0; border-bottom: 0; }
+.fin-toolbar .ui-filters .form-row { min-width: 140px; }
+.fin-toolbar .ui-filters label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.fin-toolbar .ui-filters .form-row { position: relative; }
+@media (max-width: 767px) { .fin-toolbar .ui-tabs { width: 100%; overflow-x: auto; flex-wrap: nowrap; } .fin-toolbar .ui-tabs a { white-space: nowrap; } }
+
+/* Tables: numbers and dates never wrap */
+.fin-nowrap { white-space: nowrap; }

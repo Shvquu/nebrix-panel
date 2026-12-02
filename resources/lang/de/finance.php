@@ -488,4 +488,16 @@ return [
     'Enter a whole number of services.' => 'Geben Sie eine ganze Zahl von Diensten ein.',
     'Choose an existing customer group.' => 'Wählen Sie eine vorhandene Kundengruppe.',
     'Unknown metric.' => 'Unbekannte Kennzahl.',
+
+    // ------------------------------------------------- customer finance pages (redesign phase 5)
+    // Pagination component (partials/pagination.twig)
+    'Previous page' => 'Vorherige Seite',
+    'Next page' => 'Nächste Seite',
+    'Page :page of :pages' => 'Seite :page von :pages',
+    'Page :page' => 'Seite :page',
+
+    // Orders
+    'Your orders, their status and the services they created.' => 'Ihre Bestellungen, ihr Status und die daraus entstandenen Dienste.',
+    'item' => 'Position',
+    'items' => 'Positionen',
 ];
