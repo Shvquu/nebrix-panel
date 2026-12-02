@@ -1,8 +1,30 @@
 # Interface frame (customer and admin areas)
 
-This document describes the parts of the interface that are shared by every page of the customer area (`layouts/customer.twig`) and the administration (`layouts/admin.twig`): the command palette, navigation enhancements, toasts, the notification center, the mobile bottom navigation, micro-animations and empty states.
+This document describes the parts of the interface that are shared by every page of the customer area (`layouts/customer.twig`) and the administration (`layouts/admin.twig`): the application shell (tokens, sidebar, top bar, menus), the command palette, navigation enhancements, toasts, the notification center, the mobile bottom navigation, micro-animations and empty states.
 
 Everything is server-rendered; the JavaScript in `public/assets/js/shell/` only enhances the pages (no framework, no CDN, no inline scripts or styles – the strict Content Security Policy stays unchanged unless noted). All features respect `prefers-reduced-motion`, keep the keyboard focus visible and work without JavaScript in a reduced form.
+
+## Application shell (redesign phases 2 and 3)
+
+Both panels render the same shell from `layouts/customer.twig` and `layouts/admin.twig` (DOCUMENTATION/COMPONENT_ARCHITECTURE.md): a skip link (`<a class="ui-skip" href="#main">`), the sidebar partial, a main column with the top bar partial and `<main class="ui-content p-content" id="main" tabindex="-1">` (toasts, optional breadcrumbs, `block page_header`, `block content`), the bottom navigation (customer area), the command palette and one set of icon `<template data-icon="…">`s (`partials/ui/icon_templates.twig`) that the palette and the bell clone for their rows. Page stylesheets go into `{% block styles %}` (rendered in `<head>`), not into `block content`.
+
+### Design tokens, Inter and icons
+
+`public/assets/css/ui.css` is loaded before `app.css`. It declares the `--ui-*` tokens (colours of the brief with the dark palette as primary design and a derived light theme, spacing, type, radius, shadow, z-index, motion and layout scales), the Inter `@font-face` (`public/assets/fonts/critical/InterVariable.woff2`, preloaded), the base typography and the component library (`.ui-btn`, `.ui-iconbtn`, `.ui-badge[data-tone]`, `.ui-card`, `.ui-kpi`, `.ui-page-header`, `.ui-crumbs`, `.ui-table`, form controls incl. `.ui-switch` / `.ui-radio-card` / `.ui-fieldset` / `.ui-filters`, `.ui-alert`, `.ui-tabs`, `.ui-pagination`, `.ui-menu`, `.ui-dialog`, `.ui-tooltip`). Legacy classes (`.btn`, `.badge`, `.card`, `.table`, `.alert`, `.p-icon-btn`, `.p-card`, …) are listed in the same rule blocks, so pages that still use them render the new look; `app.css` keeps the old variable names as aliases of the tokens. `tests/Unit/View/ThemeContrastTest.php` checks every token pair for WCAG AA in both themes.
+
+Icons are the Lucide path data in `macros/icons.twig` (`i.icon(name, class)`, 24 × 24, stroke 1.75); the old names stay as aliases.
+
+### Sidebar
+
+`partials/ui/sidebar.twig` renders the groups of `customer_nav()` / `admin_nav()` (Twig functions of `ShellTwigExtension` backed by `src/Shell/CustomerNavigation.php` and `AdminNavigation.php`; every entry carries its condition, so the templates only loop). Customer groups: OVERVIEW (Dashboard), PRODUCTS (My services, Orders), FINANCES (Wallet → `/invoices#top-up` until the wallet page exists, Invoices, Transactions, Payment methods, Gift cards), SUPPORT (Support tickets, Help center, System status – help center and status page keep their public layouts), ACCOUNT (Profile, Settings → `/account/profile#settings` until phase 5, Security, Team, Notifications, SSH keys, E-mail settings `/account/notifications`, Newsletter & reviews `/account/communication`, API access, Referral program, Partner program). The store groups ("Order now") are the **Order** menu of the top bar; "Administration" is in the profile menu of staff. `tests/Unit/Shell/CustomerNavigationTest.php` guards that every link of the former sidebar is still present.
+
+The active entry has `aria-current="page"` and `.is-active` (the palette still collects pages from `.p-nav a[href]` and, for the Order menu, from `[data-palette-pages] a[href]`). The footer keeps the § 312k links. **Collapse menu** turns the sidebar into a 72 px icon rail (`html[data-sidebar="collapsed"]`, ≥ 1024 px) with tooltips on hover and focus (`public/assets/js/ui/tooltip.js`, one `role="tooltip"` element linked with `aria-describedby`). The state is stored in `localStorage` (`nx.sidebar`) and the cookie `nx_sidebar=collapsed`; `View::globals()` renders `data-sidebar` on `<html>` from the cookie and the tiny synchronous `public/assets/js/ui/boot.js` in `<head>` restores it from `localStorage` before the first paint, so the rail never flashes. Below 1024 px the sidebar is a left drawer: the menu button of the top bar and **Menu** of the bottom navigation open it (`shell/mobile.js`: `role="dialog"`, the main column is `inert`, focus moves to the current entry, Escape / backdrop / the buttons close it and return the focus); without JavaScript the bottom-navigation anchor shows it with `:target`.
+
+### Top bar
+
+`partials/ui/topbar.twig` (`area: customer | admin`): menu button, the search field (`[data-palette-trigger]`, product search / customer search without JavaScript), and the actions: **Order** menu (customer area, the store groups + "All products"), cart with the item count (`cart_count()`, one `COUNT(*)` per page, badge only when > 0), the notification bell, the **theme menu** (Light / Dark / Follow the device setting as `menuitemradio`; `ui/shell.js` writes the `nx_theme` cookie – "system" deletes it – and `window.NebrixShell.toggleTheme()` serves the palette command) and the **profile menu** (name and e-mail, Profile, Security, Team, Administration for staff; admin: My security, Customer area; Sign out as a `POST /logout` form). Admin top bar: the search button for staff without `customers.view`, status page and customer area links (hidden below 600 px).
+
+Menus are the `ui.menu` macro of `macros/ui.twig` with `public/assets/js/ui/menu.js`: `aria-haspopup="menu"` / `aria-expanded`, `role="menu"` panels, ArrowDown/ArrowUp open and focus the first/last entry, arrow keys, Home and End move, Escape closes and returns the focus, Tab, a click outside or the focus leaving close. `ui.breadcrumbs(items)` (`<nav aria-label="Breadcrumb"><ol>` with `aria-current`, rendered by the layouts when a template sets `breadcrumbs`) and `ui.page_header({title, subtitle, badge}, actions)` are ready for the pages of phase 5.
 
 ## Command palette (Ctrl+K / Cmd+K)
 
@@ -10,7 +32,7 @@ Opens with **Ctrl+K** (Windows/Linux) or **Cmd+K** (macOS), with **/** when no i
 
 | Area | Source | Groups |
 |---|---|---|
-| Both | side menu (rendered by the server, so only permitted entries) | Pages |
+| Both | side menu and the "Order" menu of the top bar (rendered by the server, so only permitted entries) | Pages |
 | Customer | commands in `layouts/customer.twig` | New ticket (when tickets are enabled), Top up credit, Restart server, Pay open invoices, Order a new service, Change password, Toggle dark mode |
 | Admin | commands in `layouts/admin.twig` | Create customer (`customers.manage`), Create product (`products.manage`), Open the customer area, Open the status page, Toggle dark mode |
 | Customer | `GET /search?q=…` | Services, Domains, Invoices, Support tickets, Orders |
@@ -107,7 +129,7 @@ Customer routes need a signed-in, verified user; admin routes `admin.access`. Ev
 
 On screens up to 768 px the customer area shows a bar at the bottom with **Dashboard**, **Services**, **Invoices**, **Support** (tickets; the help center when tickets are switched off, else the status page) and **Menu** (`partials/shell/bottom_nav.twig`). Each target is at least 64 px high and a fifth of the width; the bar sits above the safe area of devices with a home indicator (`env(safe-area-inset-bottom)`, the viewport meta tag has `viewport-fit=cover`). The current area is marked with `aria-current="page"`.
 
-**Menu** opens the existing side menu as a sheet from the bottom (`public/assets/js/shell/mobile.js`): the sheet is a modal dialog while open (the page behind is `inert`, the focus moves to the current menu entry and stays inside), Escape, the backdrop or **Menu** close it and return the focus. Without JavaScript **Menu** is an anchor to the side menu, which CSS shows with `:target` (the browser's back button closes it again). On these screens the top bar drops the menu button and the dark-mode toggle (dark mode stays in the command palette); the page content gets extra space at the bottom and toasts appear above the bar. The administration keeps its top bar and side menu; there, the status page and customer area icons are hidden below 600 px.
+**Menu** opens the side menu as a drawer from the left (`public/assets/js/shell/mobile.js`, see *Application shell*): the drawer is a modal dialog while open (the page behind is `inert`, the focus moves to the current menu entry and stays inside), Escape, the backdrop or **Menu** close it and return the focus. Without JavaScript **Menu** is an anchor to the side menu, which CSS shows with `:target` (the browser's back button closes it again). On these screens the top bar drops its menu button, below 640 px also the theme menu (the theme stays reachable through the command palette); the page content gets extra space at the bottom and toasts appear above the bar. The administration keeps its top bar and the drawer; there, the status page and customer area icons are hidden below 600 px.
 
 ## Micro-animations and reduced motion
 
@@ -120,7 +142,7 @@ All motion uses `transform`, `opacity`, colours or shadows – never properties 
 | KPI values with `data-count-to` | count up from 0 when they come into view (750 ms, ease-out). The server renders the final value; the script only animates the number inside it (prefix/suffix such as "€" stay, `data-count-decimals` for decimals), keeps the width (`tabular-nums`, fixed minimum width) and gives screen readers the final value only. Values with child elements, unknown formats or 0 are left as they are. Used on the admin dashboard; other pages (e.g. the customer dashboard) can add `data-count-to="{{ value }}"` to their KPI elements. |
 | Status badges | the `status_class` filter adds `badge-live` for `active`, `running` and `online`: a dot in front of the text that pulses softly (static with reduced motion) |
 | `<details>` | opens and closes smoothly in browsers that support `::details-content` (others open instantly) |
-| Focus | buttons, icon buttons, chips, tabs and menu entries have a visible 2 px focus outline for keyboard users |
+| Focus | every focusable element has a visible 2 px focus outline (`:focus-visible` with `--ui-focus` in `ui.css`) for keyboard users |
 
 ## Empty states and skeletons
 
