@@ -1,8 +1,8 @@
 {% extends 'layouts/customer.twig' %}
 {% import 'macros/forms.twig' as f %}
 {% block title %}{{ ticket.subject }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ asset('css/support.css') }}">{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{{ asset('css/support.css') }}">
 <div class="page-header"><div><h1>{{ ticket.subject }} <span class="badge {{ ticket.status|status_class }}">{{ ticket.status|humanize|t }}</span></h1><p class="muted">#{{ ticket.id }}{% if ticket.service_name %} · {{ ticket.service_name }}{% endif %} · <a href="/tickets">&larr; {{ 'Support tickets'|t }}</a></p></div>
     {% if ticket.status != 'closed' %}<form method="post" action="/tickets/{{ ticket.id }}/close" data-confirm="{{ 'Close this ticket?'|t }}">{{ csrf_field() }}<button class="btn btn-outline" type="submit">{{ 'Close ticket'|t }}</button></form>{% endif %}
 </div>

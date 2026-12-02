@@ -54,7 +54,7 @@
   function collectPages() {
     var seen = {};
     var list = [];
-    document.querySelectorAll('.p-nav a[href]').forEach(function (link) {
+    document.querySelectorAll('.p-nav a[href], [data-palette-pages] a[href]').forEach(function (link) {
       var title = link.textContent.replace(/\s+/g, ' ').trim();
       var href = link.getAttribute('href');
       if (!title || !href || seen[href + '|' + title]) { return; }
@@ -128,7 +128,8 @@
     if (item.svg) {
       holder.appendChild(item.svg.cloneNode(true));
     } else {
-      var template = dialog.querySelector('template[data-cp-icon="' + (item.icon || 'arrow-right') + '"]') || dialog.querySelector('template[data-cp-icon="arrow-right"]');
+      var name = item.icon || 'arrow-right';
+      var template = document.querySelector('template[data-icon="' + name + '"]') || dialog.querySelector('template[data-cp-icon="' + name + '"]') || document.querySelector('template[data-icon="arrow-right"]');
       if (template) { holder.appendChild(template.content.cloneNode(true)); }
     }
     return holder;
@@ -346,7 +347,7 @@
     if (item.run === 'theme') {
       var toggle = document.querySelector('[data-theme-toggle]');
       close();
-      if (toggle) { toggle.click(); }
+      if (window.NebrixShell) { window.NebrixShell.toggleTheme(); } else if (toggle) { toggle.click(); }
       return;
     }
     if (item.pick) {

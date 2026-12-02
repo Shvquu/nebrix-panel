@@ -1,8 +1,8 @@
 {% extends 'layouts/customer.twig' %}
 {% import 'macros/icons.twig' as i %}
 {% block title %}{{ 'My services'|t }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ asset('css/dashboard.css') }}">{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{{ asset('css/dashboard.css') }}">
 <div class="page-header"><div><h1>{{ 'My services'|t }}</h1></div>
     <div class="dash-header-actions">
         {% if total > 0 %}

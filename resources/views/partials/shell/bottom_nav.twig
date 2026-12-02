@@ -1,7 +1,8 @@
 {#
   Bottom navigation of the customer area on small screens (≤ 768 px). "Menu" opens the
-  side menu as a sheet (public/assets/js/shell/mobile.js); without JavaScript it is an
-  anchor to the menu, which CSS shows with :target.
+  side menu as a drawer (public/assets/js/shell/mobile.js; the backdrop is rendered by
+  partials/ui/sidebar.twig); without JavaScript it is an anchor to the menu, which CSS
+  shows with :target.
 #}
 {% import 'macros/icons.twig' as i %}
 {% set support_href = setting('system.tickets_enabled') ? '/tickets' : (setting('support.help_center_enabled') ? '/help' : '/status') %}
@@ -21,4 +22,3 @@
         {{ i.icon('menu') }}<span>{{ 'Menu'|t }}</span>
     </a>
 </nav>
-<div class="nx-sheet-backdrop" data-sheet-backdrop hidden></div>

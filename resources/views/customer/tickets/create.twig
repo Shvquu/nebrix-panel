@@ -1,8 +1,8 @@
 {% extends 'layouts/customer.twig' %}
 {% import 'macros/forms.twig' as f %}
 {% block title %}{{ 'New ticket'|t }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ asset('css/support.css') }}">{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{{ asset('css/support.css') }}">
 <div class="page-header"><div><h1>{{ 'New support ticket'|t }}</h1><p class="muted"><a href="/tickets">&larr; {{ 'Support tickets'|t }}</a>{% if setting('support.help_center_enabled') %} · <a href="/help">{{ 'Help center'|t }}</a>{% endif %}</p></div></div>
 <form method="post" action="/tickets" novalidate{% if uploads.enabled %} enctype="multipart/form-data"{% endif %}>
     {{ csrf_field() }}

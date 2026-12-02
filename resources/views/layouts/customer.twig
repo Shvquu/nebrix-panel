@@ -1,9 +1,13 @@
 {% extends 'layouts/base.twig' %}
 {% import 'macros/icons.twig' as i %}
+{% import 'macros/ui.twig' as ui %}
 
 {% block body_class %}portal{% endblock %}
 
 {% block head_extra %}
+    <script src="{{ asset('js/ui/shell.js') }}" defer></script>
+    <script src="{{ asset('js/ui/menu.js') }}" defer></script>
+    <script src="{{ asset('js/ui/tooltip.js') }}" defer></script>
     <script src="{{ asset('js/shell/palette.js') }}" defer></script>
     <script src="{{ asset('js/shell/navigation.js') }}" defer></script>
     <script src="{{ asset('js/shell/notifications.js') }}" defer></script>
@@ -12,73 +16,16 @@
 {% endblock %}
 
 {% block body %}
-<div class="app" data-shell data-prefetch="{{ setting('shell.prefetch') ? 'on' : 'off' }}">
-    <aside class="sidebar p-sidebar" id="portal-sidebar">
-        <a class="sidebar-brand p-brand" href="/dashboard">
-            {% if brand.logo %}<img src="{{ brand.logo }}" alt="{{ brand.name }}">{% else %}<span class="brand-mark">{{ brand.name|first|upper }}</span> <span>{{ brand.name }}</span>{% endif %}
-        </a>
-        <nav class="p-nav" aria-label="{{ 'Menu'|t }}">
-            <div class="p-nav-section">{{ 'Start'|t }}</div>
-            <a href="/dashboard" class="{{ active('/dashboard') }}"><span class="p-nav-icon">{{ i.icon('dashboard') }}</span>{{ 'Dashboard'|t }}</a>
-            <a href="/services" class="{{ active('/services') }}"><span class="p-nav-icon">{{ i.icon('services') }}</span>{{ 'My services'|t }}</a>
-            {% if setting('system.tickets_enabled') %}<a href="/tickets" class="{{ active('/tickets') }}"><span class="p-nav-icon">{{ i.icon('support') }}</span>{{ 'Support tickets'|t }}</a>{% endif %}
-            {% if setting('support.help_center_enabled') %}<a href="/help"><span class="p-nav-icon">{{ i.icon('info') }}</span>{{ 'Help center'|t }}</a>{% endif %}
-            <a href="/status"><span class="p-nav-icon">{{ i.icon('pulse') }}</span>{{ 'System status'|t }}</a>
-
-            <div class="p-nav-section">{{ 'Profile'|t }}</div>
-            <a href="/account/profile" class="{{ active('/account/profile') }}"><span class="p-nav-icon">{{ i.icon('user') }}</span>{{ 'Settings'|t }}</a>
-            <a href="/account/security" class="{{ active('/account/security') }}"><span class="p-nav-icon">{{ i.icon('shield') }}</span>{{ 'Security'|t }}</a>
-            <a href="/account/team" class="{{ active('/account/team') }}"><span class="p-nav-icon">{{ i.icon('user') }}</span>{{ 'Team'|t }}</a>
-            <a href="/notifications" class="{{ active('/notifications') ?: active('/account/notifications') }}"><span class="p-nav-icon">{{ i.icon('bell') }}</span>{{ 'Notifications'|t }}</a>
-            <a href="/account/ssh-keys" class="{{ active('/account/ssh-keys') }}"><span class="p-nav-icon">{{ i.icon('key') }}</span>{{ 'SSH keys'|t }}</a>
-            {% if setting('newsletter.enabled') or setting('reviews.enabled') %}<a href="/account/communication" class="{{ active('/account/communication') }}"><span class="p-nav-icon">{{ i.icon('mail') }}</span>{{ 'E-mail preferences'|t }}</a>{% endif %}
-            <a href="/invoices#top-up" class=""><span class="p-nav-icon">{{ i.icon('wallet') }}</span>{{ 'Top up credit'|t }}</a>
-            <a href="/invoices" class="{{ active('/invoices') }}"><span class="p-nav-icon">{{ i.icon('invoice') }}</span>{{ 'Invoices'|t }}</a>
-            {% if setting('payments.stripe.saved_methods') and setting('payments.stripe.enabled') %}<a href="/account/payment-methods" class="{{ active('/account/payment-methods') }}"><span class="p-nav-icon">{{ i.icon('wallet') }}</span>{{ 'Payment methods'|t }}</a>{% endif %}
-            <a href="/orders" class="{{ active('/orders') }}"><span class="p-nav-icon">{{ i.icon('cart') }}</span>{{ 'Orders'|t }}</a>
-            <a href="/transactions" class="{{ active('/transactions') }}"><span class="p-nav-icon">{{ i.icon('transactions') }}</span>{{ 'Transactions'|t }}</a>
-            {% if setting('referral.enabled') %}<a href="/account/referrals" class="{{ active('/account/referrals') }}"><span class="p-nav-icon">{{ i.icon('gift') }}</span>{{ 'Refer a friend'|t }}</a>{% endif %}
-            {% if setting('giftcard.enabled') %}<a href="/account/gift-cards" class="{{ active('/account/gift-cards') }}"><span class="p-nav-icon">{{ i.icon('tag') }}</span>{{ 'Gift cards'|t }}</a>{% endif %}
-            {% if setting('partner.enabled') and setting('referral.enabled') %}<a href="/account/partner" class="{{ active('/account/partner') }}"><span class="p-nav-icon">{{ i.icon('coins') }}</span>{{ 'Partner program'|t }}</a>{% endif %}
-            {% if setting('api.enabled') and (setting('api.customer_tokens') or can('admin.access')) %}<a href="/account/api-tokens" class="{{ active('/account/api-tokens') }}"><span class="p-nav-icon">{{ i.icon('code') }}</span>{{ 'API interface'|t }}</a>{% endif %}
-
-            <div class="p-nav-section">{{ 'Order now'|t }}</div>
-            {% for key, group in portal_groups() %}
-                <a href="/store?group={{ key }}" class="{{ current_path == '/store' and app_query('group') == key ? 'is-active' : '' }}"><span class="p-nav-icon">{{ i.icon(group.icon) }}</span>{{ group.label|t }}</a>
-            {% endfor %}
-
-            {% if can('admin.access') %}
-            <div class="p-nav-section">{{ 'Staff'|t }}</div>
-            <a href="/admin"><span class="p-nav-icon">{{ i.icon('admin') }}</span>{{ 'Administration'|t }}</a>
-            {% endif %}
-        </nav>
-        <div class="sidebar-footer">
-            <a href="/cancel-contract">{{ 'Cancel contracts here'|t }}</a><br>
-            <a href="/withdraw-contract">{{ 'Withdraw from contract here'|t }}</a><br>
-            &copy; {{ 'now'|date('Y') }} {{ brand.name }}
-        </div>
-    </aside>
-    <div class="main">
-        <header class="topbar p-topbar">
-            <button class="p-icon-btn sidebar-toggle" type="button" data-sidebar-toggle aria-label="{{ 'Menu'|t }}" aria-controls="portal-sidebar">{{ i.icon('menu') }}</button>
-            <form class="p-search" method="get" action="/store" role="search" data-palette-trigger>
-                <label class="sr-only" for="portal-search">{{ 'Search products'|t }}</label>
-                <input id="portal-search" type="search" name="search" placeholder="{{ 'Search products …'|t }}" data-palette-placeholder="{{ 'Search services, invoices, tickets …'|t }}" maxlength="100" value="{{ current_path == '/store' ? app_query('search') : '' }}">
-                <kbd class="p-search-kbd" data-palette-kbd hidden>Ctrl K</kbd>
-                <button type="submit" aria-label="{{ 'Search'|t }}">{{ i.icon('search') }}</button>
-            </form>
-            <div class="topbar-actions">
-                {% if auth_user %}<a class="p-icon-btn" href="/cart" aria-label="{{ 'Cart'|t }}" title="{{ 'Cart'|t }}">{{ i.icon('cart') }}</a>{% endif %}
-                {% if auth_user %}{% include 'partials/shell/bell.twig' with {base: '/notifications', audience: 'customer'} only %}{% endif %}
-                <button class="p-icon-btn" type="button" data-theme-toggle aria-label="{{ 'Toggle dark mode'|t }}">{{ i.icon('theme') }}</button>
-                {% if auth_user %}
-                <a class="p-avatar-link" href="/account/profile" title="{{ auth_user.displayName }}"><span class="p-avatar">{{ auth_user.displayName|first|upper }}</span><span class="p-avatar-name">{{ auth_user.displayName }}</span></a>
-                <form method="post" action="/logout" class="inline">{{ csrf_field() }}<button class="p-icon-btn" type="submit" aria-label="{{ 'Sign out'|t }}" title="{{ 'Sign out'|t }}">{{ i.icon('logout') }}</button></form>
-                {% endif %}
-            </div>
-        </header>
-        <main class="content p-content">
+{% set nav = customer_nav() %}
+<a class="ui-skip" href="#main">{{ 'Skip to content'|t }}</a>
+<div class="ui-app" data-shell data-prefetch="{{ setting('shell.prefetch') ? 'on' : 'off' }}">
+    {% include 'partials/ui/sidebar.twig' with {nav: nav, home: '/dashboard', footer: 'customer'} %}
+    <div class="ui-main" data-shell-main>
+        {% include 'partials/ui/topbar.twig' with {area: 'customer', nav: nav} %}
+        <main class="ui-content p-content" id="main" tabindex="-1">
             {% include 'partials/shell/toasts.twig' %}
+            {% if breadcrumbs is defined and breadcrumbs %}{{ ui.breadcrumbs(breadcrumbs) }}{% endif %}
+            {% block page_header %}{% endblock %}
             {% block content %}{% endblock %}
         </main>
     </div>
@@ -102,5 +49,6 @@
     fallback: {label: 'Search products for “:query”'|t, href: '/store?search=:query'},
     placeholder: 'Search services, invoices, tickets …'|t
 } %}
+{% include 'partials/ui/icon_templates.twig' %}
 {% endif %}
 {% endblock %}

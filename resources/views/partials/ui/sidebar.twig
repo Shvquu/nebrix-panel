@@ -1,0 +1,40 @@
+{#
+  Side navigation of the panels (customer area and administration). Parameters:
+  nav (groups from customer_nav() / admin_nav()), home (brand link target),
+  badge (optional text next to the brand, e.g. "Admin"), footer ('customer' | 'admin').
+  Collapsed to an icon rail with html[data-sidebar="collapsed"] (public/assets/js/ui/shell.js,
+  rendered by the server from the nx_sidebar cookie); a left drawer below 1024 px
+  (public/assets/js/shell/mobile.js, :target fallback without JavaScript).
+  The classes p-nav / is-active are a contract of palette.js and mobile.js.
+#}
+{% import 'macros/icons.twig' as i %}
+<aside class="ui-sidebar" id="portal-sidebar" data-sidebar aria-label="{{ 'Main navigation'|t }}">
+    <a class="ui-sidebar__brand" href="{{ home }}">
+        {% if brand.logo %}<img src="{{ brand.logo }}" alt="{{ brand.name }}">{% else %}<span class="ui-sidebar__mark" aria-hidden="true">{{ brand.name|first|upper }}</span><span class="ui-sidebar__name">{{ brand.name }}</span>{% endif %}
+        {% if badge|default('') %}<span class="ui-sidebar__badge">{{ badge }}</span>{% endif %}
+    </a>
+    <nav class="ui-nav p-nav" aria-label="{{ 'Menu'|t }}">
+        {% for group in nav|filter(g => g.placement == 'sidebar') %}
+        <div class="ui-nav__group" role="group" aria-labelledby="nav-{{ group.key }}">
+            <div class="ui-nav__label" id="nav-{{ group.key }}">{{ group.label|t }}</div>
+            {% for item in group.items %}
+            <a class="ui-nav__link{{ item.active ? ' is-active' : '' }}" href="{{ item.href }}"{% if item.active %} aria-current="page"{% endif %} data-tooltip="{{ item.label|t }}">{{ i.icon(item.icon) }}<span class="ui-nav__text" data-tooltip-label>{{ item.label|t }}</span></a>
+            {% endfor %}
+        </div>
+        {% endfor %}
+    </nav>
+    <div class="ui-sidebar__footer">
+        <button type="button" class="ui-sidebar__collapse" data-sidebar-collapse aria-controls="portal-sidebar" aria-expanded="{{ sidebar == 'collapsed' ? 'false' : 'true' }}" data-tooltip="{{ 'Expand menu'|t }}">{{ i.icon('panel-left') }}<span data-tooltip-label>{{ 'Collapse menu'|t }}</span></button>
+        <div class="ui-sidebar__legal">
+            {% if footer == 'admin' %}
+            <a href="/dashboard">{{ 'Customer area'|t }}</a>
+            <a href="/account/security">{{ 'My security'|t }}</a>
+            {% else %}
+            <a href="/cancel-contract">{{ 'Cancel contracts here'|t }}</a>
+            <a href="/withdraw-contract">{{ 'Withdraw from contract here'|t }}</a>
+            {% endif %}
+            <span>&copy; {{ 'now'|date('Y') }} {{ brand.name }}</span>
+        </div>
+    </div>
+</aside>
+<div class="ui-backdrop" data-sheet-backdrop hidden></div>

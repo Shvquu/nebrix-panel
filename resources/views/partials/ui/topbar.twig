@@ -1,0 +1,81 @@
+{#
+  Top bar of the panels. Parameters: area ('customer' | 'admin'), nav (groups of
+  customer_nav() – the "Order" menu takes the group with placement "topbar").
+  Contracts kept for the scripts and tests: [data-sidebar-toggle], the search form
+  with [data-palette-trigger] / #portal-search / [data-palette-kbd], [data-palette-open],
+  [data-topbar-optional], the bell partial, [data-theme-set] (ui/shell.js) and the
+  menus of macros/ui.twig (ui/menu.js).
+#}
+{% import 'macros/icons.twig' as i %}
+{% import 'macros/ui.twig' as ui %}
+{% set admin = area == 'admin' %}
+<header class="ui-topbar">
+    <button class="ui-iconbtn ui-topbar__toggle" type="button" data-sidebar-toggle aria-label="{{ 'Menu'|t }}" aria-controls="portal-sidebar">{{ i.icon('menu') }}</button>
+    {% if not admin %}
+    <form class="ui-search" method="get" action="/store" role="search" data-palette-trigger>
+        <label class="sr-only" for="portal-search">{{ 'Search products'|t }}</label>
+        <input id="portal-search" type="search" name="search" placeholder="{{ 'Search products …'|t }}" data-palette-placeholder="{{ 'Search services, invoices, tickets …'|t }}" maxlength="100" value="{{ current_path == '/store' ? app_query('search') : '' }}">
+        <kbd class="p-search-kbd" data-palette-kbd hidden>Ctrl K</kbd>
+        <button type="submit" aria-label="{{ 'Search'|t }}">{{ i.icon('search') }}</button>
+    </form>
+    {% elseif can('customers.view') %}
+    <form class="ui-search" method="get" action="/admin/customers" role="search" data-palette-trigger>
+        <label class="sr-only" for="admin-search">{{ 'Search customers'|t }}</label>
+        <input id="admin-search" type="search" name="search" placeholder="{{ 'Search customers (name, e-mail, number) …'|t }}" data-palette-placeholder="{{ 'Search customers, services, invoices …'|t }}" maxlength="100" value="{{ current_path == '/admin/customers' ? app_query('search') : '' }}">
+        <kbd class="p-search-kbd" data-palette-kbd hidden>Ctrl K</kbd>
+        <button type="submit" aria-label="{{ 'Search'|t }}">{{ i.icon('search') }}</button>
+    </form>
+    {% else %}
+    <div class="ui-topbar__crumb muted small">{{ 'Administration'|t }}</div>
+    {% endif %}
+    <div class="ui-topbar__actions">
+        {% if admin %}
+            {% if not can('customers.view') %}<button class="ui-iconbtn" type="button" data-palette-open aria-label="{{ 'Search (Ctrl+K)'|t }}" data-tooltip="{{ 'Search (Ctrl+K)'|t }}" data-tooltip-side="bottom">{{ i.icon('search') }}</button>{% endif %}
+            <a class="ui-iconbtn" data-topbar-optional href="/status" target="_blank" rel="noopener" aria-label="{{ 'Status page'|t }}" data-tooltip="{{ 'Status page'|t }}" data-tooltip-side="bottom">{{ i.icon('activity') }}</a>
+            <a class="ui-iconbtn" data-topbar-optional href="/dashboard" aria-label="{{ 'Customer area'|t }}" data-tooltip="{{ 'Customer area'|t }}" data-tooltip-side="bottom">{{ i.icon('home') }}</a>
+        {% elseif auth_user %}
+            {% set order = nav|filter(g => g.placement == 'topbar')|first %}
+            {% if order %}
+            {% set order_button %}{{ i.icon('plus') }}<span class="ui-topbar__order-text">{{ 'Order'|t }}</span>{% endset %}
+            {{ ui.menu({
+                id: 'ui-order-menu', label: 'Order now'|t, button: order_button, button_class: 'ui-btn ui-btn--primary ui-topbar__order', class: 'ui-menu--topbar',
+                panel_attrs: {'data-palette-pages': ''},
+                items: order.items|map(item => {label: item.label|t, icon: item.icon, href: item.href, active: item.active})|merge([{sep: true}, {label: 'All products'|t, icon: 'layout-grid', href: '/store'}])
+            }) }}
+            {% endif %}
+            {% set cart_items = cart_count() %}
+            <a class="ui-iconbtn" href="/cart" aria-label="{{ 'Cart'|t }}{% if cart_items > 0 %} ({{ ':n items'|t({n: cart_items}) }}){% endif %}" data-tooltip="{{ 'Cart'|t }}" data-tooltip-side="bottom">{{ i.icon('shopping-cart') }}{% if cart_items > 0 %}<span class="ui-iconbtn__count" aria-hidden="true">{{ cart_items > 99 ? '99+' : cart_items }}</span>{% endif %}</a>
+        {% endif %}
+        {% if auth_user %}{% include 'partials/shell/bell.twig' with {base: admin ? '/admin/notifications' : '/notifications', audience: admin ? 'staff' : 'customer'} only %}{% endif %}
+        {% set theme_button %}{{ i.icon(theme == 'light' ? 'sun' : (theme == 'dark' ? 'moon' : 'monitor')) }}{% endset %}
+        {{ ui.menu({
+            id: 'ui-theme-menu', label: 'Theme'|t, button: theme_button, button_class: 'ui-iconbtn', class: 'ui-menu--topbar ui-menu--theme', tooltip: 'Theme'|t,
+            items: [
+                {label: 'Light'|t, icon: 'sun', role: 'menuitemradio', checked: theme == 'light', attrs: {'data-theme-set': 'light'}},
+                {label: 'Dark'|t, icon: 'moon', role: 'menuitemradio', checked: theme == 'dark', attrs: {'data-theme-set': 'dark'}},
+                {label: 'Follow the device setting'|t, icon: 'monitor', role: 'menuitemradio', checked: theme == 'system', attrs: {'data-theme-set': 'system'}}
+            ]
+        }) }}
+        {% if auth_user %}
+        {% set profile_button %}<span class="ui-avatar ui-avatar--sm" aria-hidden="true">{{ auth_user.displayName|first|upper }}</span><span class="ui-profile__name"><span>{{ auth_user.displayName }}</span>{% if admin %}<small>{{ auth_user.roleName }}</small>{% endif %}</span>{{ i.icon('chevron-down', 'ui-caret') }}{% endset %}
+        {% set profile_items = [{head: auth_user.displayName, sub: auth_user.email}] %}
+        {% if admin %}
+            {% set profile_items = profile_items|merge([
+                {label: 'My security'|t, icon: 'shield-check', href: '/account/security'},
+                {label: 'Customer area'|t, icon: 'home', href: '/dashboard'}
+            ]) %}
+        {% else %}
+            {% set profile_items = profile_items|merge([
+                {label: 'Profile'|t, icon: 'user', href: '/account/profile'},
+                {label: 'Security'|t, icon: 'shield-check', href: '/account/security'},
+                {label: 'Team'|t, icon: 'users', href: '/account/team'}
+            ]) %}
+            {% for staff in nav|filter(g => g.placement == 'menu') %}
+                {% for item in staff.items %}{% set profile_items = profile_items|merge([{label: item.label|t, icon: item.icon, href: item.href}]) %}{% endfor %}
+            {% endfor %}
+        {% endif %}
+        {% set profile_items = profile_items|merge([{sep: true}, {label: 'Sign out'|t, icon: 'log-out', form: '/logout', class: 'ui-menu__item--danger'}]) %}
+        {{ ui.menu({id: 'ui-profile-menu', label: 'Account menu'|t, button: profile_button, button_class: 'ui-profile', class: 'ui-menu--topbar', items: profile_items}) }}
+        {% endif %}
+    </div>
+</header>

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{ locale }}" data-theme="{{ theme }}">
+<html lang="{{ locale }}" data-theme="{{ theme }}"{% if sidebar == 'collapsed' %} data-sidebar="collapsed"{% endif %}>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -13,7 +13,10 @@
     <link rel="stylesheet" href="{{ asset('css/shell.css') }}">
     <link rel="stylesheet" href="{{ asset('css/empty-states.css') }}">
     <link rel="stylesheet" href="/branding.css">
+    {% block styles %}{% endblock %}
     {% if brand.favicon %}<link rel="icon" href="{{ brand.favicon }}">{% endif %}
+    {# Before first paint (no defer): restores the collapsed menu rail from localStorage when the server did not render it from the cookie. #}
+    <script src="{{ asset('js/ui/boot.js') }}"></script>
     <script src="{{ asset('js/app.js') }}" defer></script>
     {% block head_extra %}{% endblock %}
     {% include 'live/_head.twig' %}

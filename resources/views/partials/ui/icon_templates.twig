@@ -1,0 +1,11 @@
+{#
+  Icon templates for lists rendered by JavaScript (command palette, notification bell):
+  one <template data-icon="name"> per icon, rendered once per page. palette.js and
+  notifications.js look up data-icon first and fall back to their own templates.
+#}
+{% import 'macros/icons.twig' as i %}
+<div hidden data-icon-templates>
+{% for name in ['search', 'services', 'globe', 'invoice', 'support', 'cart', 'users', 'refresh', 'clock', 'file', 'wallet', 'key', 'theme', 'home', 'pulse', 'arrow-right', 'box', 'user', 'mail', 'bell', 'alert', 'shield', 'plug', 'server', 'receipt', 'life-buoy'] %}
+<template data-icon="{{ name }}">{{ i.icon(name) }}</template>
+{% endfor %}
+</div>

@@ -76,7 +76,7 @@
   }
 
   function icon(name) {
-    var template = root.querySelector('template[data-bell-icon="' + name + '"]') || root.querySelector('template[data-bell-icon="bell"]');
+    var template = document.querySelector('template[data-icon="' + name + '"]') || root.querySelector('template[data-bell-icon="' + name + '"]') || document.querySelector('template[data-icon="bell"]');
     var holder = document.createElement('span');
     holder.className = 'nx-bell-item-icon';
     if (template) { holder.appendChild(template.content.cloneNode(true)); }

@@ -1,0 +1,57 @@
+{#
+  Shared interface macros (DOCUMENTATION/COMPONENT_ARCHITECTURE.md). Import with
+  {% import 'macros/ui.twig' as ui %}. Texts are passed already translated (the t filter)
+  so the translation coverage test finds them; icons come from macros/icons.twig.
+
+  ui.menu({id, label, button, button_class, class, items})
+      Dropdown menu (public/assets/js/ui/menu.js). "button" is the trigger content
+      (a {% set %} block), items are {label, icon?, href} | {label, icon?, form: '/path'}
+      (POST with CSRF token) | {label, icon?, role: 'menuitemradio', checked, attrs: {…}}
+      | {sep: true} | {head: 'line 1', sub: 'line 2'}. Without JavaScript the menu is
+      rendered open-less: links keep working through the fallback href of the trigger.
+  ui.breadcrumbs(items)        items = [{label, href}, …, {label}] (last one without href)
+  ui.page_header({title, subtitle, badge, badge_tone}, actions)   actions = a {% set %} block
+#}
+{% macro menu(o) %}
+{% import 'macros/icons.twig' as i %}
+<div class="ui-menu{{ o.class|default('') ? ' ' ~ o.class : '' }}" data-menu>
+    <button type="button" class="{{ o.button_class|default('ui-iconbtn') }}" aria-haspopup="menu" aria-expanded="false" aria-controls="{{ o.id }}" data-menu-toggle{% if o.label|default('') %} aria-label="{{ o.label }}"{% endif %}{% if o.tooltip|default('') %} data-tooltip="{{ o.tooltip }}" data-tooltip-side="bottom"{% endif %}>{{ o.button }}</button>
+    <div class="ui-menu__panel" id="{{ o.id }}" role="menu"{% if o.label|default('') %} aria-label="{{ o.label }}"{% endif %}{% for k, v in o.panel_attrs|default({}) %} {{ k }}="{{ v }}"{% endfor %} hidden>
+        {% for item in o.items %}
+            {% if item.sep|default(false) %}
+                <hr class="ui-menu__sep" role="separator">
+            {% elseif item.head|default('') %}
+                <div class="ui-menu__head" role="presentation"><strong>{{ item.head }}</strong>{% if item.sub|default('') %}{{ item.sub }}{% endif %}</div>
+            {% elseif item.form|default('') %}
+                <form method="post" action="{{ item.form }}">{{ csrf_field() }}<button type="submit" class="ui-menu__item{{ item.class|default('') ? ' ' ~ item.class : '' }}" role="menuitem" tabindex="-1">{% if item.icon|default('') %}{{ i.icon(item.icon) }}{% endif %}<span>{{ item.label }}</span></button></form>
+            {% elseif item.href|default('') %}
+                <a class="ui-menu__item{{ item.class|default('') ? ' ' ~ item.class : '' }}" role="menuitem" tabindex="-1" href="{{ item.href }}"{% if item.active|default(false) %} aria-current="page"{% endif %}>{% if item.icon|default('') %}{{ i.icon(item.icon) }}{% endif %}<span>{{ item.label }}</span></a>
+            {% else %}
+                <button type="button" class="ui-menu__item{{ item.class|default('') ? ' ' ~ item.class : '' }}" role="{{ item.role|default('menuitem') }}" tabindex="-1"{% if item.checked is defined %} aria-checked="{{ item.checked ? 'true' : 'false' }}"{% endif %}{% for k, v in item.attrs|default({}) %} {{ k }}="{{ v }}"{% endfor %}>{% if item.icon|default('') %}{{ i.icon(item.icon) }}{% endif %}<span>{{ item.label }}</span></button>
+            {% endif %}
+        {% endfor %}
+    </div>
+</div>
+{% endmacro %}
+
+{% macro breadcrumbs(items) %}
+{% if items|length > 0 %}
+<nav class="ui-crumbs" aria-label="{{ 'Breadcrumb'|t }}">
+    <ol>
+        {% for item in items %}
+        <li{% if loop.last %} aria-current="page"{% endif %}>{% if item.href|default('') and not loop.last %}<a href="{{ item.href }}">{{ item.label }}</a>{% else %}<span>{{ item.label }}</span>{% endif %}</li>
+        {% endfor %}
+    </ol>
+</nav>
+{% endif %}
+{% endmacro %}
+
+{% macro page_header(o, actions = null) %}
+<div class="ui-page-header">
+    <div class="ui-page-header__text">
+        <h1 class="ui-page-title">{{ o.title }}{% if o.badge|default('') %} <span class="ui-badge" data-tone="{{ o.badge_tone|default('neutral') }}">{{ o.badge }}</span>{% endif %}</h1>
+        {% if o.subtitle|default('') %}<p class="ui-page-subtitle">{{ o.subtitle }}</p>{% endif %}
+    </div>
+    {% if actions %}<div class="ui-page-header__actions">{{ actions }}</div>{% endif %}
+</div>
+{% endmacro %}

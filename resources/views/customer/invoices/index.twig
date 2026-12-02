@@ -1,8 +1,8 @@
 {% extends 'layouts/customer.twig' %}
 {% import 'macros/forms.twig' as f %}
 {% block title %}{{ 'Invoices'|t }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ asset('css/dashboard.css') }}">{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{{ asset('css/dashboard.css') }}">
 {% import 'macros/icons.twig' as icons %}
 {# Own unpaid invoices that account credit may pay (bulk payment); the server checks every invoice again. #}
 {% set payable = setting('payments.credit.enabled') ? invoices|filter(x => x.status == 'unpaid' and x.total > 0 and x.type not in ['credit', 'gift_card']) : [] %}

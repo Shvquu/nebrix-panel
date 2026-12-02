@@ -130,7 +130,9 @@ final class HttpCachingTest extends FeatureTestCase
         foreach ($assets[1] as $asset) {
             self::assertSame(1, preg_match($rule[1], (string) parse_url('/' . $asset, PHP_URL_QUERY)), $asset . ' carries a version the Apache rule caches as immutable.');
         }
-        self::assertDoesNotMatchRegularExpression('#<script(?![^>]*\b(defer|async|type="module"|type="application/ld\+json")\b)[^>]*src=#', $guest . $panel, 'No render-blocking scripts.');
+        // The only synchronous script is the tiny shell boot script (sets the collapsed menu before the first paint, redesign 3.3).
+        self::assertDoesNotMatchRegularExpression('#<script(?![^>]*\b(defer|async|type="module"|type="application/ld\+json")\b)(?![^>]*js/ui/boot\.js)[^>]*src=#', $guest . $panel, 'No render-blocking scripts.');
+        self::assertLessThan(600, filesize(dirname(__DIR__, 3) . '/public/assets/js/ui/boot.js'), 'The boot script stays tiny.');
     }
 
     public function testCsrfTokensAreMaskedPerResponseAndAccepted(): void

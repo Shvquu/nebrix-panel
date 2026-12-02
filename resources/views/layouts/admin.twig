@@ -1,115 +1,31 @@
 {% extends 'layouts/base.twig' %}
 {% import 'macros/icons.twig' as i %}
+{% import 'macros/ui.twig' as ui %}
 
 {% block body_class %}portal admin-portal{% endblock %}
 
-{% macro link(href, label, icon, exact = false) %}
-    {% import 'macros/icons.twig' as i %}
-    <a href="{{ href }}" class="{{ active(href, exact) }}"><span class="p-nav-icon">{{ i.icon(icon) }}</span><span>{{ label|t }}</span></a>
-{% endmacro %}
-
 {% block head_extra %}
+    <script src="{{ asset('js/ui/shell.js') }}" defer></script>
+    <script src="{{ asset('js/ui/menu.js') }}" defer></script>
+    <script src="{{ asset('js/ui/tooltip.js') }}" defer></script>
     <script src="{{ asset('js/shell/palette.js') }}" defer></script>
     <script src="{{ asset('js/shell/navigation.js') }}" defer></script>
     <script src="{{ asset('js/shell/notifications.js') }}" defer></script>
     <script src="{{ asset('js/shell/motion.js') }}" defer></script>
+    <script src="{{ asset('js/shell/mobile.js') }}" defer></script>
 {% endblock %}
 
 {% block body %}
-{% import _self as m %}
-<div class="app" data-shell data-prefetch="{{ setting('shell.prefetch') ? 'on' : 'off' }}">
-    <aside class="sidebar p-sidebar" id="admin-sidebar">
-        <a class="sidebar-brand p-brand" href="/admin">
-            {% if brand.logo %}<img src="{{ brand.logo }}" alt="{{ brand.name }}">{% else %}<span class="brand-mark">{{ brand.name|first|upper }}</span> <span>{{ brand.name }}</span>{% endif %}
-            <span class="p-brand-badge">{{ 'Admin'|t }}</span>
-        </a>
-        <nav class="p-nav p-nav-compact" aria-label="{{ 'Administration'|t }}">
-            <div class="p-nav-section">{{ 'Overview'|t }}</div>
-            {{ m.link('/admin', 'Dashboard', 'dashboard', true) }}
-            {% if can('customers.view') %}{{ m.link('/admin/customers', 'Customers', 'users') }}{% endif %}
-            {% if can('customers.view') and setting('referral.enabled') %}{{ m.link('/admin/referrals', 'Referrals', 'gift') }}{% endif %}
-            {% if can('customer_groups.manage') %}{{ m.link('/admin/customer-groups', 'Customer groups', 'grid') }}{% endif %}
-            {% if can('services.view') %}{{ m.link('/admin/services', 'Services', 'services') }}{{ m.link('/admin/cancellations', 'Cancellations', 'x-circle') }}{{ m.link('/admin/addon-queue', 'Add-ons to set up', 'list') }}{% endif %}
-
-            {% if can('tickets.view') or can('status.manage') or can('help_center.manage') or can('canned_responses.manage') %}<div class="p-nav-section">{{ 'Support'|t }}</div>{% endif %}
-            {% if can('tickets.view') %}{{ m.link('/admin/tickets', 'Support tickets', 'support') }}{% endif %}
-            {% if can('canned_responses.manage') %}{{ m.link('/admin/canned-responses', 'Canned responses', 'chat') }}{% endif %}
-            {% if can('help_center.manage') %}{{ m.link('/admin/help', 'Help center', 'info') }}{% endif %}
-            {% if can('status.manage') %}{{ m.link('/admin/status', 'Status page', 'pulse') }}{% endif %}
-
-            {% if can('products.view') or can('orders.view') or can('invoices.view') or can('transactions.view') %}<div class="p-nav-section">{{ 'Sales'|t }}</div>{% endif %}
-            {% if can('products.view') %}{{ m.link('/admin/products', 'Products', 'box') }}{{ m.link('/admin/games', 'Games', 'gamepad') }}{{ m.link('/admin/coupons', 'Coupons', 'tag') }}{{ m.link('/admin/sales', 'Sales campaigns', 'percent') }}{{ m.link('/admin/bundles', 'Bundles', 'layers') }}{{ m.link('/admin/addons', 'Add-ons', 'plug') }}{% endif %}
-            {% if can('orders.view') %}{{ m.link('/admin/orders', 'Orders', 'cart') }}{% endif %}
-            {% if can('orders.view') and setting('fraud.enabled') %}{{ m.link('/admin/orders/review', 'Order review', 'shield') }}{% endif %}
-            {% if can('invoices.view') %}{{ m.link('/admin/invoices', 'Invoices', 'invoice') }}{% endif %}
-            {% if can('transactions.view') %}{{ m.link('/admin/transactions', 'Transactions', 'transactions') }}{{ m.link('/admin/payments/webhooks', 'Payment events', 'bell') }}{% endif %}
-
-            {% if can('content.view') or can('newsletter.view') %}<div class="p-nav-section">{{ 'Marketing'|t }}</div>{% endif %}
-            {% if can('content.view') %}{{ m.link('/admin/landing-pages', 'Landing pages', 'layers') }}{{ m.link('/admin/blog', 'Blog', 'file') }}{% endif %}
-            {% if can('newsletter.view') %}{{ m.link('/admin/newsletter', 'Newsletter', 'mail') }}{% endif %}
-            {% if can('ai.use') and setting('ai.enabled') %}{{ m.link('/admin/ai', 'AI text studio', 'star') }}{% endif %}
-            {% if can('accounting.export') or can('bank.import') or can('gift_cards.manage') or can('partners.manage') or can('finance.settings') or can('customer_groups.manage') %}<div class="p-nav-section">{{ 'Finance'|t }}</div>{% endif %}
-            {% if can('bank.import') %}{{ m.link('/admin/bank', 'Bank transfers', 'wallet') }}{% endif %}
-            {% if can('accounting.export') %}{{ m.link('/admin/accounting', 'Accounting export', 'database') }}{% endif %}
-            {% if can('gift_cards.manage') %}{{ m.link('/admin/gift-cards', 'Gift cards', 'gift') }}{% endif %}
-            {% if can('partners.manage') %}{{ m.link('/admin/partners', 'Partners', 'coins') }}{% endif %}
-            {% if can('customer_groups.manage') %}{{ m.link('/admin/tiers', 'Reseller tiers', 'trend') }}{% endif %}
-            {% if can('finance.settings') %}{{ m.link('/admin/settings/finance', 'Finance settings', 'gear') }}{% endif %}
-
-            {% if can('integrations.view') or can('jobs.view') %}<div class="p-nav-section">{{ 'Infrastructure'|t }}</div>{% endif %}
-            {% if can('integrations.view') %}{{ m.link('/admin/integrations', 'Integrations', 'plug') }}{{ m.link('/admin/ip-pools', 'IP pools', 'network') }}{% endif %}
-            {% if can('products.view') %}{{ m.link('/admin/server-templates', 'Server templates', 'layers') }}{% endif %}
-            {% if can('jobs.view') %}{{ m.link('/admin/jobs', 'Background jobs', 'cpu') }}{% endif %}
-
-            {% if can('settings.general') or can('settings.branding') or can('settings.email') or can('mail_templates.manage') or can('payments.settings') or can('settings.system') %}<div class="p-nav-section">{{ 'Configuration'|t }}</div>{% endif %}
-            {% if can('settings.general') %}{{ m.link('/admin/settings/general', 'General', 'gear') }}{% endif %}
-            {% if can('settings.branding') %}{{ m.link('/admin/settings/branding', 'Branding', 'palette') }}{% endif %}
-            {% if can('settings.branding') %}{{ m.link('/admin/settings/marketing', 'Marketing', 'trend') }}{% endif %}
-            {% if can('settings.email') %}{{ m.link('/admin/settings/email', 'E-mail', 'mail') }}{% endif %}
-            {% if can('mail_templates.manage') %}{{ m.link('/admin/mail-templates', 'E-mail templates', 'file') }}{% endif %}
-            {% if can('payments.settings') %}{{ m.link('/admin/settings/payments', 'Payments', 'card') }}{% endif %}
-            {% if can('settings.system') %}{{ m.link('/admin/settings/system', 'System', 'sliders') }}{% endif %}
-            {% if can('settings.system') %}{{ m.link('/admin/performance', 'Performance', 'pulse') }}{% endif %}
-
-            {% if can('staff.view') or can('roles.manage') or can('audit.view') or can('api_tokens.manage') %}<div class="p-nav-section">{{ 'Staff & security'|t }}</div>{% endif %}
-            {% if can('staff.view') %}{{ m.link('/admin/staff', 'Staff', 'user') }}{% endif %}
-            {% if can('roles.manage') %}{{ m.link('/admin/roles', 'Roles & permissions', 'shield') }}{% endif %}
-            {% if can('staff.view') %}{{ m.link('/admin/login-history', 'Login history', 'clock') }}{% endif %}
-            {% if can('audit.view') %}{{ m.link('/admin/audit-log', 'Audit log', 'list') }}{% endif %}
-            {% if can('api_tokens.manage') %}{{ m.link('/admin/api-tokens', 'API tokens', 'code') }}{% endif %}
-        </nav>
-        <div class="sidebar-footer">
-            <a href="/dashboard">{{ 'Customer area'|t }}</a> · <a href="/account/security">{{ 'My security'|t }}</a><br>
-            &copy; {{ 'now'|date('Y') }} {{ brand.name }}
-        </div>
-    </aside>
-    <div class="main">
-        <header class="topbar p-topbar">
-            <button class="p-icon-btn sidebar-toggle" type="button" data-sidebar-toggle aria-label="{{ 'Menu'|t }}" aria-controls="admin-sidebar">{{ i.icon('menu') }}</button>
-            {% if can('customers.view') %}
-            <form class="p-search" method="get" action="/admin/customers" role="search" data-palette-trigger>
-                <label class="sr-only" for="admin-search">{{ 'Search customers'|t }}</label>
-                <input id="admin-search" type="search" name="search" placeholder="{{ 'Search customers (name, e-mail, number) …'|t }}" data-palette-placeholder="{{ 'Search customers, services, invoices …'|t }}" maxlength="100" value="{{ current_path == '/admin/customers' ? app_query('search') : '' }}">
-                <kbd class="p-search-kbd" data-palette-kbd hidden>Ctrl K</kbd>
-                <button type="submit" aria-label="{{ 'Search'|t }}">{{ i.icon('search') }}</button>
-            </form>
-            {% else %}
-            <div class="muted small">{% block breadcrumb %}{{ 'Administration'|t }}{% endblock %}</div>
-            {% endif %}
-            <div class="topbar-actions">
-                {% if not can('customers.view') %}<button class="p-icon-btn" type="button" data-palette-open aria-label="{{ 'Search (Ctrl+K)'|t }}" title="{{ 'Search (Ctrl+K)'|t }}">{{ i.icon('search') }}</button>{% endif %}
-                <a class="p-icon-btn" data-topbar-optional href="/status" target="_blank" rel="noopener" aria-label="{{ 'Status page'|t }}" title="{{ 'Status page'|t }}">{{ i.icon('pulse') }}</a>
-                <a class="p-icon-btn" data-topbar-optional href="/dashboard" aria-label="{{ 'Customer area'|t }}" title="{{ 'Customer area'|t }}">{{ i.icon('home') }}</a>
-                {% if auth_user %}{% include 'partials/shell/bell.twig' with {base: '/admin/notifications', audience: 'staff'} only %}{% endif %}
-                <button class="p-icon-btn" type="button" data-theme-toggle aria-label="{{ 'Toggle dark mode'|t }}">{{ i.icon('theme') }}</button>
-                {% if auth_user %}
-                <a class="p-avatar-link" href="/account/security" title="{{ auth_user.displayName }}"><span class="p-avatar">{{ auth_user.displayName|first|upper }}</span><span class="p-avatar-name">{{ auth_user.displayName }}<span class="p-avatar-role">{{ auth_user.roleName }}</span></span></a>
-                <form method="post" action="/logout" class="inline">{{ csrf_field() }}<button class="p-icon-btn" type="submit" aria-label="{{ 'Sign out'|t }}" title="{{ 'Sign out'|t }}">{{ i.icon('logout') }}</button></form>
-                {% endif %}
-            </div>
-        </header>
-        <main class="content p-content">
+{% set nav = admin_nav() %}
+<a class="ui-skip" href="#main">{{ 'Skip to content'|t }}</a>
+<div class="ui-app" data-shell data-prefetch="{{ setting('shell.prefetch') ? 'on' : 'off' }}">
+    {% include 'partials/ui/sidebar.twig' with {nav: nav, home: '/admin', badge: 'Admin'|t, footer: 'admin'} %}
+    <div class="ui-main" data-shell-main>
+        {% include 'partials/ui/topbar.twig' with {area: 'admin', nav: nav} %}
+        <main class="ui-content p-content" id="main" tabindex="-1">
             {% include 'partials/shell/toasts.twig' %}
+            {% if breadcrumbs is defined and breadcrumbs %}{{ ui.breadcrumbs(breadcrumbs) }}{% endif %}
+            {% block page_header %}{% endblock %}
             {% block content %}{% endblock %}
         </main>
     </div>
@@ -128,4 +44,5 @@
     fallback: can('customers.view') ? {label: 'Search all customers for “:query”'|t, href: '/admin/customers?search=:query'} : null,
     placeholder: 'Search customers, services, invoices …'|t
 } %}
+{% include 'partials/ui/icon_templates.twig' %}
 {% endblock %}

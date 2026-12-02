@@ -24,32 +24,7 @@
     window.setTimeout(function () { form.dataset.submitted = ''; }, 4000);
   });
 
-  // Theme toggle: remembers the choice in a cookie read by the server.
-  document.querySelectorAll('[data-theme-toggle]').forEach(function (button) {
-    button.addEventListener('click', function () {
-      var root = document.documentElement;
-      var current = root.getAttribute('data-theme');
-      if (!current || current === 'system') {
-        current = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      }
-      var next = current === 'dark' ? 'light' : 'dark';
-      root.setAttribute('data-theme', next);
-      document.cookie = 'nx_theme=' + next + '; path=/; max-age=31536000; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '');
-    });
-  });
-
-  // Sidebar: slides in on small screens, collapses on large ones (portal).
-  document.querySelectorAll('[data-sidebar-toggle]').forEach(function (button) {
-    button.addEventListener('click', function () {
-      var sidebar = document.querySelector('.sidebar');
-      if (!sidebar) { return; }
-      if (window.innerWidth > 900 && sidebar.classList.contains('p-sidebar')) {
-        sidebar.classList.toggle('is-collapsed');
-      } else {
-        sidebar.classList.toggle('is-open');
-      }
-    });
-  });
+  // Theme and side menu: public/assets/js/ui/shell.js and shell/mobile.js.
 
   // Tabs: <div data-tabs><button data-tab="panel-id">…</button></div>
   document.querySelectorAll('[data-tabs]').forEach(function (list) {
