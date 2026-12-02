@@ -72,6 +72,41 @@ class CreditService
     }
 
     /**
+     * One page of the ledger (wallet page), newest first.
+     *
+     * @return array{items: list<array<string, mixed>>, total: int}
+     */
+    public function historyPaginated(int $userId, int $page, int $perPage = 25): array
+    {
+        $page = max(1, $page);
+        $perPage = max(1, min(100, $perPage));
+        $total = (int) $this->db->fetchValue('SELECT COUNT(*) FROM `nx_credit_ledger` WHERE `user_id` = ?', [$userId]);
+        $items = $total === 0 ? [] : $this->db->fetchAll(
+            'SELECT l.*, a.`email` AS actor_email FROM `nx_credit_ledger` l LEFT JOIN `nx_users` a ON a.`id` = l.`actor_id`
+             WHERE l.`user_id` = ? ORDER BY l.`id` DESC LIMIT ? OFFSET ?',
+            [$userId, $perPage, ($page - 1) * $perPage],
+        );
+
+        return ['items' => $items, 'total' => $total];
+    }
+
+    /**
+     * Credit added and spent since a point in time (wallet figures).
+     *
+     * @return array{added: int, spent: int}
+     */
+    public function summary(int $userId, string $since): array
+    {
+        $row = $this->db->fetchOne(
+            'SELECT COALESCE(SUM(CASE WHEN `amount` > 0 THEN `amount` ELSE 0 END), 0) AS added, COALESCE(SUM(CASE WHEN `amount` < 0 THEN -`amount` ELSE 0 END), 0) AS spent
+               FROM `nx_credit_ledger` WHERE `user_id` = ? AND `created_at` >= ?',
+            [$userId, $since],
+        );
+
+        return ['added' => (int) ($row['added'] ?? 0), 'spent' => (int) ($row['spent'] ?? 0)];
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
     public function history(int $userId, int $limit = 50): array

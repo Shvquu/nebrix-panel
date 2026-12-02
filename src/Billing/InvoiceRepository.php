@@ -127,6 +127,19 @@ class InvoiceRepository
     }
 
     /**
+     * Unpaid credit top-up invoices of the customer (wallet page).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function openTopUpsFor(int $userId, int $limit = 5): array
+    {
+        return $this->db->fetchAll(
+            "SELECT `id`, `number`, `total`, `currency`, `due_at`, `created_at` FROM `nx_invoices` WHERE `user_id` = ? AND `type` = 'credit' AND `status` = 'unpaid' ORDER BY `id` DESC LIMIT ?",
+            [$userId, max(1, min(50, $limit))],
+        );
+    }
+
+    /**
      * @param array{status?: string, search?: string, type?: string, user_id?: int} $filters
      * @return array{items: list<array<string, mixed>>, total: int}
      */

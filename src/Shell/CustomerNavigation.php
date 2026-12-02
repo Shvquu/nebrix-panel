@@ -13,9 +13,9 @@ use Nebrix\Catalog\ProductCategory;
  * ones the previous hand-written sidebar used; every href of that sidebar
  * is still present (tests/Unit/Shell/CustomerNavigationTest.php).
  *
- * Until phase 5 of the redesign adds the wallet and settings pages, "Wallet"
- * points to the credit top-up on the invoice page and "Settings" to the
- * profile page (no dead links).
+ * "Wallet" leads to the wallet page (/wallet, phase 5.4); the credit top-up
+ * on the invoice page (/invoices#top-up) keeps working for old links. Until
+ * phase 5 adds the settings page, "Settings" points to the profile page.
  */
 final class CustomerNavigation extends Navigation
 {
@@ -30,7 +30,7 @@ final class CustomerNavigation extends Navigation
                 ['label' => 'Orders', 'href' => '/orders', 'icon' => 'package'],
             ]],
             ['key' => 'finances', 'label' => 'Finances', 'items' => [
-                ['label' => 'Wallet', 'href' => '/invoices#top-up', 'icon' => 'wallet', 'match' => 'none'],
+                ['label' => 'Wallet', 'href' => '/wallet', 'icon' => 'wallet'],
                 ['label' => 'Invoices', 'href' => '/invoices', 'icon' => 'receipt'],
                 ['label' => 'Transactions', 'href' => '/transactions', 'icon' => 'arrow-left-right'],
                 ['label' => 'Payment methods', 'href' => '/account/payment-methods', 'icon' => 'credit-card', 'when' => $this->setting('payments.stripe.saved_methods') && $this->setting('payments.stripe.enabled')],

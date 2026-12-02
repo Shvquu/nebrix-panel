@@ -61,6 +61,18 @@ The country of the payment method is stored with the paid invoice (`payment_coun
 * Staff adjust balances in Admin → Customers → Credit (permission `customers.credit`, reason required, audit-logged).
 * Every movement is written to `nx_credit_ledger` with the resulting balance.
 
+### Wallet page
+
+Customers see their credit on **Wallet** (`/wallet`, sidebar group FINANCES; `Customer\WalletController`, template `customer/wallet.twig`). The page only re-arranges existing functionality:
+
+* balance plus the credit added and spent in the last 30 days (`CreditService::summary()`), the complete ledger paginated (`CreditService::historyPaginated()`, 25 per page) with links to the invoices that were paid, and the unpaid top-up invoices of the account;
+* the top-up form (unchanged `POST /invoices/top-up`; the old anchor `/invoices#top-up` keeps working because the invoice page keeps a compact top-up form, and the command palette's "Top up credit" leads to `/wallet#top-up`);
+* the gift card redemption form when gift cards are enabled (unchanged `POST /account/gift-cards/redeem`);
+* the switch *Pay renewals automatically from my credit balance* (`POST /wallet/auto-pay`, CSRF-protected, only offered while the operator setting "Pay renewal invoices automatically from account credit" and account credit are enabled). It writes the same `nx_users.auto_pay_credit` flag as the profile form and is audit-logged as `wallet.auto_pay_credit_on` / `wallet.auto_pay_credit_off`;
+* a summary of the saved-method automatic payment with a link to Account → Payment methods.
+
+No money moves on the wallet page itself: balances change only through `CreditService` (transaction with a row lock), and payment states still come from the verified gateway code paths and webhooks. Tests: `tests/Feature/WalletTest.php`.
+
 ## Saved payment methods and automatic payments
 
 Enable *Allow customers to save a payment method for automatic renewal payments* (Admin → Settings → Payment providers → Stripe) and, optionally, *Offer SEPA direct debit as a saved payment method* (SEPA Direct Debit must be activated in the Stripe account; EUR invoices only). Add the webhook events `payment_intent.succeeded`, `payment_intent.payment_failed`, `payment_method.detached` and `mandate.updated` to the existing Stripe endpoint.
