@@ -1,24 +1,42 @@
-{# Provisioner actions of a service. Parameters: actions (key => ServiceAction), url (POST target). #}
+{# Provisioner actions of a service. Parameters: actions (key => ServiceAction), url (POST target),
+   bar (optional, true = standalone action bar card with a label; false = plain groups inside a card).
+   Actions without fields are buttons in one toolbar; actions with fields open as disclosures.
+   Confirmations keep the data-confirm attribute (ui/confirm.js shows the dialog; window.confirm or a
+   direct submit without JavaScript). #}
 {% import 'macros/forms.twig' as f %}
-<div class="gap">
-{% for key, a in actions %}{% if a.fields|length == 0 %}
-    <form method="post" action="{{ url }}" class="inline"{% if a.confirm %} data-confirm="{{ a.confirm|t }}"{% endif %}>{{ csrf_field() }}<input type="hidden" name="action" value="{{ key }}"><button class="btn {{ a.danger ? 'btn-danger' : 'btn-outline' }}" type="submit">{{ a.label|t }}</button></form>
-{% endif %}{% endfor %}
+{% import 'macros/icons.twig' as i %}
+{% set icons = {start: 'play', stop: 'power', shutdown: 'power', restart: 'refresh-cw', reboot: 'refresh-cw', kill: 'zap', hard_reset: 'zap', power: 'power', reinstall: 'hard-drive', backup_create: 'database', backup_restore: 'database', backup_delete: 'trash', backup_download: 'download', reset_password: 'key-round', rescue: 'shield', login: 'external-link', privilege_key: 'key-round', rdns: 'globe', nameservers: 'globe', auth_code: 'key-round', sync: 'refresh-cw'} %}
+{% set simple = actions|filter(a => a.fields|length == 0) %}
+{% set complex = actions|filter(a => a.fields|length > 0) %}
+{% if simple|length > 0 %}
+{% if bar|default(false) %}<div class="card ui-actionbar" id="service-actions" role="group" aria-label="{{ 'Available actions'|t }}"><span class="ui-actionbar__label">{{ i.icon('power') }} {{ 'Management'|t }}</span>{% endif %}
+<div class="ui-actionbar__group gap">
+{% for key, a in simple %}
+    <form method="post" action="{{ url }}" class="inline"{% if a.confirm %} data-confirm="{{ a.confirm|t }}"{% endif %}>{{ csrf_field() }}<input type="hidden" name="action" value="{{ key }}"><button class="btn {{ a.danger ? 'btn-danger' : 'btn-outline' }}" type="submit">{% if icons[key] is defined %}{{ i.icon(icons[key]) }} {% endif %}{{ a.label|t }}</button></form>
+{% endfor %}
 </div>
-{% for key, a in actions %}{% if a.fields|length > 0 %}
-    <form method="post" action="{{ url }}" class="mt-2" novalidate{% if a.confirm %} data-confirm="{{ a.confirm|t }}"{% endif %}>
-        {{ csrf_field() }}<input type="hidden" name="action" value="{{ key }}">
-        <h3>{{ a.label|t }}</h3>
-        {% for name, field in a.fields %}
-            {% if field.type|default('') == 'checkboxes' %}
-                {{ f.multiselect(name, field.label, field.options, field.default|default([])) }}
-            {% elseif field.options is defined %}
-                {{ f.select(name, field.label, field.options, field.default|default('')) }}
-            {% else %}
-                {{ f.input(name, field.label, field.default|default(''), field.type|default('text')) }}
-            {% endif %}
-            {% if field.help is defined %}<p class="small muted">{{ field.help|t }}</p>{% endif %}
-        {% endfor %}
-        <button class="btn {{ a.danger ? 'btn-danger' : 'btn-outline' }}" type="submit">{{ a.label|t }}</button>
-    </form>
-{% endif %}{% endfor %}
+{% if bar|default(false) %}</div>{% endif %}
+{% endif %}
+{% if complex|length > 0 %}
+<div class="ui-actionbar__forms">
+{% for key, a in complex %}
+    <details class="ui-disclosure{{ a.danger ? ' ui-disclosure--danger' : '' }}">
+        <summary>{% if icons[key] is defined %}{{ i.icon(icons[key]) }} {% endif %}{{ a.label|t }}</summary>
+        <form method="post" action="{{ url }}" class="ui-disclosure__body" novalidate{% if a.confirm %} data-confirm="{{ a.confirm|t }}"{% endif %}>
+            {{ csrf_field() }}<input type="hidden" name="action" value="{{ key }}">
+            {% for name, field in a.fields %}
+                {% if field.type|default('') == 'checkboxes' %}
+                    {{ f.multiselect(name, field.label, field.options, field.default|default([])) }}
+                {% elseif field.options is defined %}
+                    {{ f.select(name, field.label, field.options, field.default|default('')) }}
+                {% else %}
+                    {{ f.input(name, field.label, field.default|default(''), field.type|default('text')) }}
+                {% endif %}
+                {% if field.help is defined %}<p class="small muted">{{ field.help|t }}</p>{% endif %}
+            {% endfor %}
+            <button class="btn {{ a.danger ? 'btn-danger' : 'btn-outline' }}" type="submit">{{ a.label|t }}</button>
+        </form>
+    </details>
+{% endfor %}
+</div>
+{% endif %}

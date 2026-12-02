@@ -1,17 +1,22 @@
 {% extends 'layouts/customer.twig' %}
+{% import 'macros/ui.twig' as ui %}
+{% import 'macros/icons.twig' as i %}
+{% import 'macros/empty.twig' as nxe %}
 {% block title %}{{ 'Mods & plugins'|t }}{% endblock %}
+{% set breadcrumbs = [{label: 'My services'|t, href: '/services'}, {label: service.name, href: '/services/' ~ service.id}, {label: 'Mods & plugins'|t}] %}
+{% block page_header %}{{ ui.page_header({title: 'Mods & plugins'|t, subtitle: service.name}) }}{% endblock %}
 {% block content %}
-<div class="page-header"><div><h1>{{ 'Mods & plugins'|t }} – {{ service.name }}</h1><p class="muted"><a href="/services/{{ service.id }}">&larr; {{ 'Back to the service'|t }}</a></p></div></div>
-
 <div class="card">
     <div class="card-header">
         <h2>{{ 'Search on Modrinth'|t }}</h2>
         <span class="small muted">{{ loader_label|t }}{% if settings.game_version %} · Minecraft {{ settings.game_version }}{% endif %} · {{ settings.directory }}/</span>
     </div>
     <div class="card-body">
-        <form method="get" action="/services/{{ service.id }}/mods" class="mods-search" role="search">
-            <label class="sr-only" for="mods-query">{{ 'Search term'|t }}</label>
-            <input id="mods-query" type="search" name="q" value="{{ query }}" maxlength="100" placeholder="{{ 'e.g. EssentialsX, LuckPerms, WorldEdit'|t }}">
+        <form method="get" action="/services/{{ service.id }}/mods" class="mods-search ui-filters" role="search">
+            <div class="ui-filters__search ui-grow">
+                <label class="sr-only" for="mods-query">{{ 'Search term'|t }}</label>
+                {{ i.icon('search') }}<input id="mods-query" type="search" name="q" value="{{ query }}" maxlength="100" placeholder="{{ 'e.g. EssentialsX, LuckPerms, WorldEdit'|t }}">
+            </div>
             <button class="btn btn-primary" type="submit">{{ 'Search'|t }}</button>
             <a class="btn btn-outline" href="/services/{{ service.id }}/mods?browse=1">{{ 'Most popular'|t }}</a>
         </form>
@@ -20,7 +25,7 @@
 
         {% if results is not null %}
             {% if results.hits is empty %}
-                <p class="muted mt-2">{{ 'No matching projects for this server.'|t }}</p>
+                {{ nxe.state({icon: 'search', title: 'No matching projects for this server.'|t, compact: true}) }}
             {% else %}
                 <ul class="mods-results">
                 {% for hit in results.hits %}
@@ -47,19 +52,19 @@
 
 <div class="card">
     <div class="card-header"><h2>{{ 'Installed through the panel'|t }}</h2></div>
-    <div class="table-wrap"><table class="table">
-        <thead><tr><th>{{ 'Name'|t }}</th><th>{{ 'Version'|t }}</th><th>{{ 'File'|t }}</th><th>{{ 'Checksum'|t }}</th><th></th></tr></thead>
+    <div class="table-wrap"><table class="table ui-table ui-table--stack">
+        <thead><tr><th scope="col">{{ 'Name'|t }}</th><th scope="col" data-priority="2">{{ 'Version'|t }}</th><th scope="col" data-priority="3">{{ 'File'|t }}</th><th scope="col">{{ 'Checksum'|t }}</th><th scope="col"><span class="sr-only">{{ 'Actions'|t }}</span></th></tr></thead>
         <tbody>
         {% for mod in installed %}
             <tr>
-                <td>{{ mod.title }}</td>
-                <td class="mono small">{{ mod.version_number }}</td>
-                <td class="mono small">{{ mod.directory }}/{{ mod.filename }}</td>
-                <td>{% if mod.verified %}<span class="badge badge-success badge-sentence">{{ 'SHA-512 verified'|t }}</span>{% else %}<span class="badge badge-neutral badge-sentence">{{ 'Downloaded by the node'|t }}</span>{% endif %}</td>
-                <td class="text-right"><form method="post" action="/services/{{ service.id }}/mods/{{ mod.id }}/remove" data-confirm="{{ 'Remove :file from the server?'|t({file: mod.filename}) }}">{{ csrf_field() }}<button class="btn btn-sm btn-outline text-danger" type="submit">{{ 'Remove'|t }}</button></form></td>
+                <td data-label="{{ 'Name'|t }}">{{ mod.title }}</td>
+                <td class="mono small" data-label="{{ 'Version'|t }}" data-priority="2">{{ mod.version_number }}</td>
+                <td class="mono small" data-label="{{ 'File'|t }}" data-priority="3">{{ mod.directory }}/{{ mod.filename }}</td>
+                <td data-label="{{ 'Checksum'|t }}">{% if mod.verified %}<span class="badge badge-success badge-sentence">{{ 'SHA-512 verified'|t }}</span>{% else %}<span class="badge badge-neutral badge-sentence">{{ 'Downloaded by the node'|t }}</span>{% endif %}</td>
+                <td class="actions"><form method="post" action="/services/{{ service.id }}/mods/{{ mod.id }}/remove" data-confirm="{{ 'Remove :file from the server?'|t({file: mod.filename}) }}">{{ csrf_field() }}<button class="btn btn-sm btn-outline text-danger" type="submit">{{ 'Remove'|t }}</button></form></td>
             </tr>
         {% else %}
-            <tr><td colspan="5" class="empty">{{ 'Nothing installed through the panel yet.'|t }}</td></tr>
+            {{ nxe.row(5, {icon: 'package', title: 'Nothing installed yet'|t, text: 'Nothing installed through the panel yet.'|t}) }}
         {% endfor %}
         </tbody>
     </table></div>

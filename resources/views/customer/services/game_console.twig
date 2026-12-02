@@ -1,5 +1,6 @@
 {% extends 'layouts/customer.twig' %}
 {% block title %}{{ 'Server console'|t }}{% endblock %}
+{% set breadcrumbs = [{label: 'My services'|t, href: '/services'}, {label: service.name, href: '/services/' ~ service.id}, {label: 'Server console'|t}] %}
 {% block content %}
-{% include 'live/_game_console.twig' with {service: service, session_url: '/services/' ~ service.id ~ '/game-console/session', back_url: '/services/' ~ service.id, can_command: can_command} only %}
+{% include 'live/_game_console.twig' with {service: service, session_url: '/services/' ~ service.id ~ '/game-console/session', back_url: null, can_command: can_command} only %}
 {% endblock %}

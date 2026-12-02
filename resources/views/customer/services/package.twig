@@ -1,9 +1,11 @@
 {% extends 'layouts/customer.twig' %}
 {% import 'macros/icons.twig' as i %}
+{% import 'macros/ui.twig' as ui %}
 {% block title %}{{ 'Change package'|t }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ asset('css/store.css') }}">{% endblock %}
+{% set breadcrumbs = [{label: 'My services'|t, href: '/services'}, {label: service.name, href: '/services/' ~ service.id}, {label: 'Change package'|t}] %}
+{% block page_header %}{{ ui.page_header({title: 'Change package'|t, subtitle: service.name}) }}{% endblock %}
 {% block content %}
-<div class="page-header"><div><h1>{{ 'Change package'|t }}</h1><p class="muted">{{ service.name }} · <a href="/services/{{ service.id }}">&larr; {{ 'Back to the service'|t }}</a></p></div></div>
-
 {% set open = options.open %}
 {% if open %}
 <div class="alert alert-info">
@@ -25,16 +27,16 @@
 
 <div class="card">
     <div class="card-header"><h2>{{ 'Current package'|t }}</h2></div>
-    <div class="card-body"><dl class="details">
-        <dt>{{ 'Price'|t }}</dt><dd>{{ service.recurringAmount|money(service.currency) }} {{ 'net'|t }} / {{ service.billingCycle|humanize|t }}</dd>
-        <dt>{{ 'Paid until'|t }}</dt><dd>{{ service.nextDueAt|d }}</dd>
+    <div class="card-body"><dl class="ui-facts">
+        <div><dt>{{ 'Price'|t }}</dt><dd>{{ service.recurringAmount|money(service.currency) }} {{ 'net'|t }} / {{ service.billingCycle|humanize|t }}</dd></div>
+        <div><dt>{{ 'Paid until'|t }}</dt><dd>{{ service.nextDueAt|d }}</dd></div>
     </dl></div>
 </div>
 
 {% if configuration %}
 {% set labels = {'cores': 'CPU cores', 'memory_gb': 'Memory (GB)', 'disk_gb': 'Disk size (GB)', 'slots': 'Slots', 'cpu_cores': 'CPU cores', 'backups': 'Backups', 'databases': 'Databases', 'ports': 'Additional ports'} %}
 {% set units = {'cores': '', 'memory_gb': ' GB', 'disk_gb': ' GB', 'slots': '', 'cpu_cores': '', 'backups': '', 'databases': '', 'ports': ''} %}
-<form method="get" action="/services/{{ service.id }}/package" class="card mt-2 p-configurator" novalidate>
+<form method="get" action="/services/{{ service.id }}/package" class="card p-configurator" novalidate>
     <input type="hidden" name="configure" value="1">
     <div class="card-header"><h2>{{ 'Change resources'|t }}</h2></div>
     <div class="card-body">
@@ -118,11 +120,11 @@
 {% if history|length > 0 %}
 <div class="card mt-2">
     <div class="card-header"><h2>{{ 'Package changes'|t }}</h2></div>
-    <div class="table-wrap"><table class="table">
-        <thead><tr><th>{{ 'Date'|t }}</th><th>{{ 'Change'|t }}</th><th>{{ 'Status'|t }}</th><th>{{ 'Invoice'|t }}</th></tr></thead>
+    <div class="table-wrap"><table class="table ui-table ui-table--stack">
+        <thead><tr><th scope="col">{{ 'Date'|t }}</th><th scope="col">{{ 'Change'|t }}</th><th scope="col">{{ 'Status'|t }}</th><th scope="col" data-priority="2">{{ 'Invoice'|t }}</th></tr></thead>
         <tbody>
         {% for h in history %}
-            <tr><td>{{ h.created_at|dt }}</td><td>{{ h.from_name ?? '–' }} → {{ h.to_name }}</td><td><span class="badge badge-sentence {{ h.status|status_class }}">{{ h.status|humanize|t }}</span></td><td>{% if h.invoice_id %}<a class="mono" href="/invoices/{{ h.invoice_id }}">{{ h.invoice_number }}</a>{% else %}–{% endif %}</td></tr>
+            <tr><td data-label="{{ 'Date'|t }}">{{ h.created_at|dt }}</td><td data-label="{{ 'Change'|t }}">{{ h.from_name ?? '–' }} → {{ h.to_name }}</td><td data-label="{{ 'Status'|t }}"><span class="badge badge-sentence {{ h.status|status_class }}">{{ h.status|humanize|t }}</span></td><td data-label="{{ 'Invoice'|t }}" data-priority="2">{% if h.invoice_id %}<a class="mono" href="/invoices/{{ h.invoice_id }}">{{ h.invoice_number }}</a>{% else %}–{% endif %}</td></tr>
         {% endfor %}
         </tbody>
     </table></div>

@@ -1,5 +1,6 @@
 {% extends 'layouts/customer.twig' %}
 {% block title %}{{ 'Console'|t }}{% endblock %}
+{% set breadcrumbs = [{label: 'My services'|t, href: '/services'}, {label: service.name, href: '/services/' ~ service.id}, {label: 'Console'|t}] %}
 {% block content %}
-{% include 'partials/console.twig' with {service: service, session_url: '/services/' ~ service.id ~ '/console/session', back_url: '/services/' ~ service.id} only %}
+{% include 'partials/console.twig' with {service: service, session_url: '/services/' ~ service.id ~ '/console/session', back_url: null} only %}
 {% endblock %}

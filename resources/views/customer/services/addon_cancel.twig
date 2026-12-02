@@ -1,16 +1,18 @@
 {% extends 'layouts/customer.twig' %}
+{% import 'macros/ui.twig' as ui %}
 {% block title %}{{ 'Cancel add-on'|t }}{% endblock %}
+{% set breadcrumbs = [{label: 'My services'|t, href: '/services'}, {label: service.name, href: '/services/' ~ service.id}, {label: 'Cancel add-on'|t}] %}
+{% block page_header %}{{ ui.page_header({title: 'Cancel add-on'|t, subtitle: service.name}) }}{% endblock %}
 {% block content %}
-<div class="page-header"><div><h1>{{ 'Cancel add-on'|t }}</h1><p class="muted"><a href="/services/{{ service.id }}">&larr; {{ service.name }}</a></p></div></div>
-<div class="card">
+<div class="card narrow">
     <div class="card-body">
-        <dl class="details">
-            <dt>{{ 'Add-on'|t }}</dt><dd>{{ addon.name }} × {{ addon.quantity }}</dd>
-            <dt>{{ 'Service'|t }}</dt><dd>{{ service.name }}</dd>
+        <dl class="ui-facts">
+            <div><dt>{{ 'Add-on'|t }}</dt><dd>{{ addon.name }} × {{ addon.quantity }}</dd></div>
+            <div><dt>{{ 'Service'|t }}</dt><dd>{{ service.name }}</dd></div>
             {% if addon.status == 'pending_payment' %}
-                <dt>{{ 'Effect'|t }}</dt><dd>{{ 'The booking is withdrawn and its unpaid invoice cancelled.'|t }}</dd>
+                <div><dt>{{ 'Effect'|t }}</dt><dd>{{ 'The booking is withdrawn and its unpaid invoice cancelled.'|t }}</dd></div>
             {% else %}
-                <dt>{{ 'Ends on'|t }}</dt><dd>{{ service.nextDueAt|d }} <span class="small muted">({{ 'end of the paid term'|t }})</span></dd>
+                <div><dt>{{ 'Ends on'|t }}</dt><dd>{{ service.nextDueAt|d }} <span class="small muted">({{ 'end of the paid term'|t }})</span></dd></div>
             {% endif %}
         </dl>
         <form method="post" action="/services/{{ service.id }}/addons/{{ addon.id }}/cancel" class="mt-2" novalidate>
@@ -19,7 +21,10 @@
                 <label class="checkbox"><input type="checkbox" name="confirm" value="1"> <span>{{ 'I want to cancel this add-on.'|t }}</span></label>
                 {% if error('confirm') %}<div class="field-error">{{ error('confirm')|t }}</div>{% endif %}
             </div>
-            <button class="btn btn-danger" type="submit">{{ addon.status == 'pending_payment' ? 'Withdraw booking now'|t : 'Cancel now'|t }}</button>
+            <div class="ui-actions">
+                <button class="btn btn-danger" type="submit">{{ addon.status == 'pending_payment' ? 'Withdraw booking now'|t : 'Cancel now'|t }}</button>
+                <a class="btn btn-outline" href="/services/{{ service.id }}#tab-addons">{{ 'Back'|t }}</a>
+            </div>
         </form>
         <p class="small muted mt-1">{{ 'You receive a confirmation by e-mail immediately. Until the end date you can take the cancellation back on the service page.'|t }}</p>
     </div>
