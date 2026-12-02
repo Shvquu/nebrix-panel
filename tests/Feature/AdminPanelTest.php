@@ -127,7 +127,7 @@ final class AdminPanelTest extends FeatureTestCase
         $this->actingAs($this->createUser(Role::ADMIN));
         $this->post('/admin/settings/branding', ['group' => 'branding', 'branding__primary_color' => 'javascript:alert(1)', 'branding__secondary_color' => '#000000', 'branding__accent_color' => '#000000', 'branding__email_header_color' => '#000000', 'branding__default_theme' => 'dark']);
 
-        self::assertSame('#6d28d9', $this->app->container()->get(SettingsRepository::class)->string('branding.primary_color'));
+        self::assertSame('#7545f5', $this->app->container()->get(SettingsRepository::class)->string('branding.primary_color'));
     }
 
     public function testCorrectionDocumentsNeedTheirOwnNumberPrefix(): void

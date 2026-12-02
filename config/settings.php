@@ -84,14 +84,14 @@ $settings = [
     // --------------------------------------------------------------- branding
     'branding.logo_path' => ['group' => 'branding_files', 'type' => 'string', 'default' => '', 'label' => 'Logo'],
     'branding.favicon_path' => ['group' => 'branding_files', 'type' => 'string', 'default' => '', 'label' => 'Favicon'],
-    'branding.primary_color' => ['group' => 'branding', 'type' => 'color', 'default' => '#6d28d9', 'label' => 'Primary color'],
-    'branding.secondary_color' => ['group' => 'branding', 'type' => 'color', 'default' => '#0f172a', 'label' => 'Secondary color'],
-    'branding.accent_color' => ['group' => 'branding', 'type' => 'color', 'default' => '#22d3ee', 'label' => 'Accent color'],
+    'branding.primary_color' => ['group' => 'branding', 'type' => 'color', 'default' => '#7545f5', 'label' => 'Primary color'],
+    'branding.secondary_color' => ['group' => 'branding', 'type' => 'color', 'default' => '#0d1221', 'label' => 'Secondary color'],
+    'branding.accent_color' => ['group' => 'branding', 'type' => 'color', 'default' => '#20c8e8', 'label' => 'Accent color'],
     'branding.default_theme' => ['group' => 'branding', 'type' => 'select', 'default' => 'system', 'label' => 'Default theme', 'options' => ['system' => 'Follow the device setting', 'light' => 'Light', 'dark' => 'Dark']],
     'branding.login_headline' => ['group' => 'branding', 'type' => 'string', 'default' => 'Welcome to Nebrix', 'label' => 'Login page headline', 'rules' => 'nullable|string|max:120'],
     'branding.login_subtitle' => ['group' => 'branding', 'type' => 'string', 'default' => 'Manage your servers, storage and services in one place.', 'label' => 'Login page subtitle', 'rules' => 'nullable|string|max:255'],
     'branding.dashboard_welcome' => ['group' => 'branding', 'type' => 'text', 'default' => '', 'label' => 'Customer dashboard notice', 'help' => 'Optional plain-text notice shown on every customer dashboard.'],
-    'branding.email_header_color' => ['group' => 'branding', 'type' => 'color', 'default' => '#6d28d9', 'label' => 'E-mail header color'],
+    'branding.email_header_color' => ['group' => 'branding', 'type' => 'color', 'default' => '#7545f5', 'label' => 'E-mail header color'],
     'branding.email_footer' => ['group' => 'branding', 'type' => 'text', 'default' => '', 'label' => 'E-mail footer text'],
 
     // ------------------------------------------------------------ public website

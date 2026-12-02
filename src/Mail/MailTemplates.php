@@ -153,7 +153,7 @@ class MailTemplates
         $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $color = $this->settings->string('branding.email_header_color');
         if (preg_match('/^#[0-9a-fA-F]{6}$/', $color) !== 1) {
-            $color = '#6d28d9';
+            $color = '#7545f5';
         }
         $company = $escape($this->settings->string('general.company_name'));
         $footer = nl2br($escape($this->settings->string('branding.email_footer') ?: $this->settings->string('general.company_address')));

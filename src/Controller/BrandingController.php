@@ -28,9 +28,9 @@ final class BrandingController extends Controller
 
         $css = sprintf(
             ":root{--brand-primary:%s;--brand-secondary:%s;--brand-accent:%s;}\n",
-            $color('branding.primary_color', '#6d28d9'),
-            $color('branding.secondary_color', '#0f172a'),
-            $color('branding.accent_color', '#22d3ee'),
+            $color('branding.primary_color', '#7545f5'),
+            $color('branding.secondary_color', '#0d1221'),
+            $color('branding.accent_color', '#20c8e8'),
         );
 
         $response = Response::text($css, 200, 'text/css; charset=UTF-8');
