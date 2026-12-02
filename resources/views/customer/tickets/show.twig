@@ -1,46 +1,85 @@
 {% extends 'layouts/customer.twig' %}
 {% import 'macros/forms.twig' as f %}
+{% import 'macros/ui.twig' as ui %}
+{% import 'macros/icons.twig' as i %}
+{% import 'customer/tickets/_macros.twig' as tk %}
+{% set breadcrumbs = [{label: 'Dashboard'|t, href: '/dashboard'}, {label: 'Support tickets'|t, href: '/tickets'}, {label: '#' ~ ticket.id}] %}
 {% block title %}{{ ticket.subject }}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="{{ asset('css/support.css') }}">{% endblock %}
-{% block content %}
-<div class="page-header"><div><h1>{{ ticket.subject }} <span class="badge {{ ticket.status|status_class }}">{{ ticket.status|humanize|t }}</span></h1><p class="muted">#{{ ticket.id }}{% if ticket.service_name %} · {{ ticket.service_name }}{% endif %} · <a href="/tickets">&larr; {{ 'Support tickets'|t }}</a></p></div>
-    {% if ticket.status != 'closed' %}<form method="post" action="/tickets/{{ ticket.id }}/close" data-confirm="{{ 'Close this ticket?'|t }}">{{ csrf_field() }}<button class="btn btn-outline" type="submit">{{ 'Close ticket'|t }}</button></form>{% endif %}
+{% block page_header %}
+{% set actions %}
+    {% if ticket.status != 'closed' %}<form method="post" action="/tickets/{{ ticket.id }}/close" data-confirm="{{ 'Close this ticket?'|t }}" data-confirm-title="{{ 'Close ticket'|t }}" data-confirm-ok="{{ 'Close ticket'|t }}">{{ csrf_field() }}<button class="ui-btn ui-btn--ghost" type="submit">{{ i.icon('circle-check') }} {{ 'Close ticket'|t }}</button></form>{% endif %}
+    <a class="ui-btn ui-btn--primary" href="#reply">{{ i.icon('message-circle') }} {{ 'Reply'|t }}</a>
+{% endset %}
+<div class="ui-page-header">
+    <div class="ui-page-header__text">
+        <h1 class="ui-page-title">{{ ticket.subject }} {{ tk.status_badge(ticket.status) }}</h1>
+        <dl class="ui-meta ticket-meta">
+            <div><dt>{{ 'Ticket'|t }}</dt><dd class="mono">#{{ ticket.id }}</dd></div>
+            <div><dt>{{ 'Priority'|t }}</dt><dd>{{ tk.priority_badge(ticket.priority) }}</dd></div>
+            {% if ticket.service_name %}<div><dt>{{ 'Service'|t }}</dt><dd>{% if ticket.service_id %}<a href="/services/{{ ticket.service_id }}">{{ ticket.service_name }}</a>{% else %}{{ ticket.service_name }}{% endif %}</dd></div>{% endif %}
+            <div><dt>{{ 'Opened'|t }}</dt><dd><time datetime="{{ ticket.created_at }}">{{ ticket.created_at|dt }}</time></dd></div>
+            <div><dt>{{ 'Last update'|t }}</dt><dd><time datetime="{{ ticket.updated_at }}">{{ ticket.updated_at|dt }}</time></dd></div>
+        </dl>
+    </div>
+    <div class="ui-page-header__actions">{{ actions }}</div>
 </div>
+{% endblock %}
+{% block content %}
 {% if ticket.status == 'closed' and ratings_enabled %}
-<div class="card ticket-rating" id="rating">
-    <div class="card-header"><h2>{{ 'How satisfied were you with our support?'|t }}</h2></div>
-    <div class="card-body">
+<section class="ui-card ticket-rating" id="rating" aria-labelledby="rating-title">
+    <div class="ui-card__header"><h2 id="rating-title" class="acct-card-title">{{ i.icon('star') }} {{ 'How satisfied were you with our support?'|t }}</h2></div>
+    <div class="ui-card__body">
     {% if rating %}
-        <p>{{ 'Your rating'|t }}: <strong>{{ rating.rating }} / 5</strong>{% if rating.comment %} – {{ rating.comment }}{% endif %}</p>
-        <p class="small muted">{{ 'Thank you for your feedback.'|t }}</p>
+        <div class="rating-result"><span class="rating-stars" aria-hidden="true">{% for n in 1..5 %}{{ i.icon('star', n <= rating.rating ? 'is-on' : '') }}{% endfor %}</span><p>{{ 'Your rating'|t }}: <strong>{{ rating.rating }} / 5</strong>{% if rating.comment %} – {{ rating.comment }}{% endif %}</p></div>
+        <p class="ui-text-xs ui-text-2">{{ 'Thank you for your feedback.'|t }}</p>
     {% else %}
         <form method="post" action="/tickets/{{ ticket.id }}/rating" novalidate>
             {{ csrf_field() }}
             <fieldset class="rating-scale">
-                <legend class="sr-only">{{ 'Rating'|t }}</legend>
+                <legend>{{ 'Rating'|t }}</legend>
+                <div class="rating-scale__options">
                 {% for n in 1..5 %}
-                <label class="checkbox"><input type="radio" name="rating" value="{{ n }}" required> {{ n }}{% if n == 1 %} ({{ 'poor'|t }}){% elseif n == 5 %} ({{ 'excellent'|t }}){% endif %}</label>
+                <label class="rating-scale__option"><input type="radio" name="rating" value="{{ n }}" required><span>{{ i.icon('star') }} {{ n }}</span></label>
                 {% endfor %}
+                </div>
+                <div class="rating-scale__hint ui-text-xs ui-text-2"><span>1 = {{ 'poor'|t }}</span><span>5 = {{ 'excellent'|t }}</span></div>
             </fieldset>
             {% if error('rating') %}<div class="field-error">{{ error('rating')|t }}</div>{% endif %}
             {{ f.textarea('comment', 'Comment (optional)', '', {rows: 3, maxlength: 2000}) }}
-            <button class="btn btn-primary" type="submit">{{ 'Send rating'|t }}</button>
+            <button class="ui-btn ui-btn--primary" type="submit">{{ 'Send rating'|t }}</button>
         </form>
     {% endif %}
     </div>
-</div>
+</section>
 {% endif %}
+<ol class="ticket-thread" aria-label="{{ 'Conversation'|t }}">
 {% for m in messages %}
-    <div class="message{{ m.is_staff ? ' is-staff' : '' }}">
-        <div class="message-meta">{{ m.is_staff ? brand.name ~ ' ' ~ ('Support'|t) : (m.first_name ~ ' ' ~ m.last_name)|trim|default('You'|t) }} · {{ m.created_at|dt }}{% if m.source|default('web') == 'email' %} · <span class="small muted">{{ 'via e-mail'|t }}</span>{% endif %}</div>
-        <div class="message-body">{{ m.message }}</div>
-        {% include 'customer/tickets/_attachments.twig' with {files: attachments[m.id]|default([]), base: '/tickets/' ~ ticket.id ~ '/attachments'} %}
-    </div>
+    {% set author = m.is_staff ? brand.name ~ ' ' ~ ('Support'|t) : (m.first_name ~ ' ' ~ m.last_name)|trim|default('You'|t) %}
+    <li class="ticket-msg{{ m.is_staff ? ' is-staff' : '' }}">
+        <span class="ticket-msg__avatar" aria-hidden="true">{% if m.is_staff %}{{ i.icon('headphones') }}{% else %}{{ author|first|upper }}{% endif %}</span>
+        <article class="ticket-msg__bubble" aria-label="{{ 'Message from :author'|t({author: author}) }}">
+            <header class="ticket-msg__head">
+                <strong>{{ author }}</strong>
+                {% if m.is_staff %}<span class="ui-badge" data-tone="accent">{{ 'Support'|t }}</span>{% endif %}
+                <time datetime="{{ m.created_at }}">{{ m.created_at|dt }}</time>
+                {% if m.source|default('web') == 'email' %}<span class="ticket-msg__source">{{ i.icon('mail') }} {{ 'via e-mail'|t }}</span>{% elseif m.source|default('web') == 'api' %}<span class="ticket-msg__source">{{ i.icon('code') }} {{ 'via API'|t }}</span>{% endif %}
+            </header>
+            <div class="ticket-msg__body">{{ m.message }}</div>
+            {% include 'customer/tickets/_attachments.twig' with {files: attachments[m.id]|default([]), base: '/tickets/' ~ ticket.id ~ '/attachments'} %}
+        </article>
+    </li>
 {% endfor %}
-<form method="post" action="/tickets/{{ ticket.id }}/reply" novalidate{% if uploads.enabled %} enctype="multipart/form-data"{% endif %}>
+</ol>
+<form method="post" action="/tickets/{{ ticket.id }}/reply" novalidate id="reply" class="ticket-reply"{% if uploads.enabled %} enctype="multipart/form-data"{% endif %}>
     {{ csrf_field() }}
-    <div class="card"><div class="card-body">{{ f.textarea('message', ticket.status == 'closed' ? 'Reply (reopens the ticket)' : 'Reply', '', {rows: 5}) }}
-        {% include 'customer/tickets/_upload.twig' %}</div>
-    <div class="card-footer"><button class="btn btn-primary" type="submit">{{ 'Send reply'|t }}</button></div></div>
+    <div class="ui-card">
+        <div class="ui-card__header"><h2 class="acct-card-title">{{ i.icon('message-circle') }} {{ ticket.status == 'closed' ? 'Reply (reopens the ticket)'|t : 'Reply'|t }}</h2></div>
+        <div class="ui-card__body">
+            {{ f.textarea('message', 'Your message', '', {rows: 5, required: true}) }}
+            {% include 'customer/tickets/_upload.twig' %}
+        </div>
+        <div class="ui-card__footer ui-actions"><button class="ui-btn ui-btn--primary" type="submit">{{ i.icon('arrow-right') }} {{ 'Send reply'|t }}</button><span class="ui-text-xs ui-text-2">{{ 'Never send passwords in tickets. Our staff will never ask for them.'|t }}</span></div>
+    </div>
 </form>
 {% endblock %}

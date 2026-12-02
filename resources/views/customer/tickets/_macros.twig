@@ -1,0 +1,14 @@
+{#
+  Helpers of the customer ticket pages. Import with {% import 'customer/tickets/_macros.twig' as tk %}.
+  tk.status_badge(status)  – status badge with the customer-facing wording
+  tk.priority_badge(priority)
+#}
+{% macro status_badge(status) %}
+{% set labels = {open: 'Waiting for support'|t, answered: 'Answered'|t, customer_reply: 'Awaiting our reply'|t, closed: 'Closed'|t} %}
+<span class="ui-badge badge {{ status|status_class }}">{{ labels[status]|default(status|humanize|t) }}</span>
+{%- endmacro %}
+
+{% macro priority_badge(priority) %}
+{% set labels = {low: 'Low'|t, normal: 'Normal'|t, high: 'High'|t} %}
+<span class="ui-badge" data-tone="{{ priority == 'high' ? 'danger' : 'neutral' }}">{{ labels[priority]|default(priority|humanize|t) }}</span>
+{%- endmacro %}

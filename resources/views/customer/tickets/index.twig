@@ -1,13 +1,60 @@
 {% extends 'layouts/customer.twig' %}
+{% import 'macros/ui.twig' as ui %}
+{% import 'macros/icons.twig' as i %}
+{% import 'customer/tickets/_macros.twig' as tk %}
+{% set breadcrumbs = [{label: 'Dashboard'|t, href: '/dashboard'}, {label: 'Support tickets'|t}] %}
 {% block title %}{{ 'Support tickets'|t }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ asset('css/support.css') }}">{% endblock %}
+{% block page_header %}
+{% set actions %}<a class="ui-btn ui-btn--primary" href="/tickets/create">{{ i.icon('plus') }} {{ 'New ticket'|t }}</a>{% endset %}
+{{ ui.page_header({title: 'Support tickets'|t, subtitle: 'Questions about your services and invoices – our team answers here.'|t}, actions) }}
+{% endblock %}
 {% block content %}{% import 'macros/empty.twig' as nxe %}
-<div class="page-header"><div><h1>{{ 'Support tickets'|t }}</h1>{% if setting('support.help_center_enabled') %}<p class="muted">{{ 'Many questions are already answered in our help center.'|t }} <a href="/help">{{ 'Open the help center'|t }}</a></p>{% endif %}</div><a class="btn btn-primary" href="/tickets/create">{{ 'New ticket'|t }}</a></div>
-<div class="card"><div class="table-wrap"><table class="table">
-    <thead><tr><th>#</th><th>{{ 'Subject'|t }}</th><th>{{ 'Status'|t }}</th><th>{{ 'Last update'|t }}</th></tr></thead>
-    <tbody>
-    {% for t in tickets %}
-        <tr><td class="mono">{{ t.id }}</td><td><a href="/tickets/{{ t.id }}">{{ t.subject }}</a></td><td><span class="badge {{ t.status|status_class }}">{{ t.status|humanize|t }}</span></td><td>{{ t.updated_at|dt }}</td></tr>
-    {% else %}{{ nxe.row(4, {icon: 'support', title: 'You have not opened any tickets yet.'|t, text: 'Our support team is happy to help with questions about your services and invoices.'|t, action: {label: 'New ticket'|t, href: '/tickets/create'}}) }}{% endfor %}
-    </tbody>
-</table></div></div>
+{% set total = counts.open + counts.answered + counts.customer_reply + counts.closed %}
+{% set chips = [
+    {key: '', label: 'All'|t, count: total},
+    {key: 'open', label: 'Waiting for support'|t, count: counts.open},
+    {key: 'answered', label: 'Answered'|t, count: counts.answered},
+    {key: 'customer_reply', label: 'Awaiting our reply'|t, count: counts.customer_reply},
+    {key: 'closed', label: 'Closed'|t, count: counts.closed}
+] %}
+{% if setting('support.help_center_enabled') %}
+<div class="ui-alert" data-tone="info" role="status">{{ i.icon('book-open') }}<div class="ui-alert__body">{{ 'Many questions are already answered in our help center.'|t }} <a href="/help">{{ 'Open the help center'|t }}</a></div></div>
+{% endif %}
+<div class="ui-card tickets-card">
+    <div class="tickets-toolbar">
+        <nav class="ui-tabs ui-tabs--scroll tickets-chips" aria-label="{{ 'Filter by status'|t }}">
+            {% for chip in chips %}<a href="/tickets{{ query({status: chip.key, page: null}) }}"{% if chip.key == (status ?? '') %} class="is-active" aria-current="page"{% endif %}>{{ chip.label }} <span class="ui-tabs__count">{{ chip.count }}</span></a>{% endfor %}
+        </nav>
+        <form class="ui-filters tickets-search" method="get" action="/tickets" role="search" aria-label="{{ 'Search tickets'|t }}">
+            {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+            <div class="form-row ui-filters__search"><label class="sr-only" for="f-q">{{ 'Search tickets'|t }}</label>{{ i.icon('search') }}<input id="f-q" type="search" name="q" value="{{ q }}" placeholder="{{ 'Search by subject …'|t }}" maxlength="100" autocomplete="off"></div>
+            <button class="ui-btn" type="submit">{{ 'Search'|t }}</button>
+            {% if q != '' %}<a class="ui-btn ui-btn--ghost" href="/tickets{{ query({q: null, page: null}) }}">{{ 'Reset'|t }}</a>{% endif %}
+        </form>
+    </div>
+    <div class="ui-table-wrap">
+        <table class="ui-table ui-table--stack table">
+            <caption class="sr-only">{{ 'Your support tickets'|t }}</caption>
+            <thead><tr><th scope="col" data-priority="2">#</th><th scope="col">{{ 'Subject'|t }}</th><th scope="col">{{ 'Status'|t }}</th><th scope="col" data-priority="3">{{ 'Priority'|t }}</th><th scope="col" data-priority="2">{{ 'Last update'|t }}</th></tr></thead>
+            <tbody>
+            {% for t in tickets %}
+                <tr>
+                    <td data-label="#" data-priority="2" class="mono ui-text-2">{{ t.id }}</td>
+                    <td data-label="{{ 'Subject'|t }}"><a class="tickets-subject" href="/tickets/{{ t.id }}">{{ t.subject }}</a>{% if t.service_name %}<div class="ui-text-xs ui-text-2">{{ i.icon('server') }} {{ t.service_name }}</div>{% endif %}</td>
+                    <td data-label="{{ 'Status'|t }}">{{ tk.status_badge(t.status) }}</td>
+                    <td data-label="{{ 'Priority'|t }}" data-priority="3">{{ tk.priority_badge(t.priority) }}</td>
+                    <td data-label="{{ 'Last update'|t }}" data-priority="2"><time datetime="{{ t.updated_at }}">{{ t.updated_at|dt }}</time></td>
+                </tr>
+            {% else %}
+                {% if total == 0 %}
+                    {{ nxe.row(5, {icon: 'support', title: 'You have not opened any tickets yet.'|t, text: 'Our support team is happy to help with questions about your services and invoices.'|t, action: {label: 'New ticket'|t, href: '/tickets/create'}}) }}
+                {% else %}
+                    {{ nxe.row(5, {icon: 'search', title: 'No tickets match your filter.'|t, text: 'Try another search term or show all tickets.'|t, action: {label: 'Show all tickets'|t, href: '/tickets'}}) }}
+                {% endif %}
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
 {% endblock %}
