@@ -1,26 +1,32 @@
 {% extends 'layouts/customer.twig' %}
 {% import 'macros/forms.twig' as f %}
+{% import 'macros/ui.twig' as ui %}
+{% import 'macros/icons.twig' as i %}
+{% set breadcrumbs = [{label: 'Dashboard'|t, href: '/dashboard'}, {label: 'Account'|t, href: '/account/profile'}, {label: 'Security'|t, href: '/account/security'}, {label: 'Two-factor authentication'|t}] %}
 {% block title %}{{ 'Enable two-factor authentication'|t }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ asset('css/account.css') }}">{% endblock %}
+{% block page_header %}
+{{ ui.page_header({title: 'Enable two-factor authentication'|t, subtitle: 'Protect your account with a second factor from an authenticator app (TOTP), e.g. Aegis, 2FAS, Google Authenticator or 1Password.'|t}) }}
+{% endblock %}
 {% block content %}
-<div class="page-header"><h1>{{ 'Enable two-factor authentication'|t }}</h1></div>
-<div class="card">
-    <div class="card-body grid grid-2">
+<div class="ui-card acct-2fa">
+    <div class="ui-card__body acct-grid">
         <div>
-            <ol>
+            <ol class="ui-steps">
                 <li>{{ 'Scan the QR code with your authenticator app, or enter the key manually.'|t }}</li>
                 <li>{{ 'Enter the 6-digit code shown in the app to confirm.'|t }}</li>
             </ol>
-            <p class="qr"><img src="{{ qr_data_uri }}" alt="{{ 'QR code for your authenticator app'|t }}" width="220" height="220"></p>
-            <p class="small muted">{{ 'Setup key'|t }}: <code>{{ secret }}</code></p>
+            <p class="acct-qr"><img src="{{ qr_data_uri }}" alt="{{ 'QR code for your authenticator app'|t }}" width="220" height="220"></p>
+            <p class="ui-text-xs ui-text-2">{{ 'Setup key'|t }}: <code>{{ secret }}</code></p>
         </div>
         <div>
             <form method="post" action="/account/two-factor/enable" novalidate>
                 {{ csrf_field() }}
                 {{ f.input('code', 'Code from the app', '', 'text', {required: true, autocomplete: 'one-time-code', inputmode: 'numeric', autofocus: true}) }}
                 {{ f.input('password', 'Current password', '', 'password', {required: true, autocomplete: 'current-password'}) }}
-                <div class="form-actions">
-                    <button class="btn btn-primary" type="submit">{{ 'Confirm and enable'|t }}</button>
-                    <a href="/account/security" class="btn btn-outline">{{ 'Cancel'|t }}</a>
+                <div class="ui-actions">
+                    <button class="ui-btn ui-btn--primary" type="submit">{{ i.icon('shield-check') }} {{ 'Confirm and enable'|t }}</button>
+                    <a href="/account/security" class="ui-btn ui-btn--ghost">{{ 'Cancel'|t }}</a>
                 </div>
             </form>
         </div>

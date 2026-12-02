@@ -21,6 +21,10 @@
 .acct-stack .ui-card__footer { border-radius: 0 0 var(--ui-radius-lg) var(--ui-radius-lg); }
 .ui-fieldset + .ui-fieldset { margin-top: 1.25rem; }
 .ui-fieldset .ui-form-grid > :last-child, .ui-fieldset .form-row:last-child { margin-bottom: .75rem; }
-.acct-device { display: inline-flex; align-items: center; gap: .5rem; min-width: 0; }
-.acct-device .icon { width: 16px; height: 16px; color: var(--ui-text-muted); flex-shrink: 0; }
-.acct-device abbr { text-decoration: none; cursor: help; border-bottom: 1px dotted var(--ui-text-muted); }
+.acct-device { font-weight: 500; cursor: help; }
+.acct-codes { margin: 0 0 .75rem; padding: .85rem 1rem; border-radius: var(--ui-radius-md); background: var(--ui-bg-2); border: 1px solid var(--ui-border); font-family: var(--ui-mono); font-size: var(--ui-text-sm); line-height: 1.7; }
+.acct-divider { border: 0; border-top: 1px solid var(--ui-border); margin: 1.25rem 0; }
+.acct-qr { margin: .5rem 0; }
+.acct-qr img { border-radius: var(--ui-radius-md); background: #fff; padding: 8px; border: 1px solid var(--ui-border); max-width: 100%; height: auto; }
+.acct-2fa code { font-family: var(--ui-mono); font-size: var(--ui-text-sm); overflow-wrap: anywhere; }
+.ui-card__body.acct-grid { padding: 1.25rem; }

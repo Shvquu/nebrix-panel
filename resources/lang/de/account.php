@@ -45,4 +45,15 @@ return [
     'Customer since' => 'Kunde seit',
     'Looking for a setting?' => 'Suchen Sie eine Einstellung?',
     'Language, appearance and automatic payment from credit.' => 'Sprache, Darstellung und automatische Zahlung aus dem Guthaben.',
+
+    // Security
+    'Automated client' => 'Automatisierter Client',
+    ':browser on :os' => ':browser unter :os',
+    'Unknown device' => 'Unbekanntes Gerät',
+    'Changing the password signs out every other session.' => 'Mit dem Passwortwechsel werden alle anderen Sitzungen abgemeldet.',
+    'Disable' => 'Deaktivieren',
+    'Install an authenticator app on your phone.' => 'Installieren Sie eine Authenticator-App auf Ihrem Telefon.',
+    'Scan the QR code we show you and confirm with the 6-digit code.' => 'Scannen Sie den angezeigten QR-Code und bestätigen Sie mit dem 6-stelligen Code.',
+    'Store the recovery codes in a safe place.' => 'Bewahren Sie die Wiederherstellungscodes an einem sicheren Ort auf.',
+    ':n sessions' => ':n Sitzungen',
 ];
