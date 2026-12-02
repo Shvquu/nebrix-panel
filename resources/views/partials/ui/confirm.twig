@@ -1,0 +1,16 @@
+{# Shared confirmation dialog (DOCUMENTATION/COMPONENT_ARCHITECTURE.md "Confirmation Dialog").
+   public/assets/js/ui/confirm.js opens it for every <form data-confirm="Question"> instead of
+   window.confirm() and for window.NebrixConfirm.ask(); the texts are filled from the form.
+   Without JavaScript the forms submit directly. #}
+{% import 'macros/icons.twig' as i %}
+<dialog class="ui-dialog ui-dialog--sm ui-dialog--confirm" data-confirm-dialog aria-labelledby="ui-confirm-title" aria-describedby="ui-confirm-text">
+    <div class="ui-dialog__head">
+        <span class="ui-dialog__tone" aria-hidden="true">{{ i.icon('circle-alert') }}</span>
+        <h2 id="ui-confirm-title" data-confirm-title>{{ 'Please confirm'|t }}</h2>
+    </div>
+    <div class="ui-dialog__body"><p id="ui-confirm-text" data-confirm-text></p></div>
+    <div class="ui-dialog__foot">
+        <button type="button" class="btn btn-outline" data-confirm-cancel>{{ 'Cancel'|t }}</button>
+        <button type="button" class="btn btn-primary" data-confirm-ok>{{ 'Confirm'|t }}</button>
+    </div>
+</dialog>

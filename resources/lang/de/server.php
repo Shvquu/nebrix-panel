@@ -262,4 +262,29 @@ return [
     'Interfaces that carry pool addresses not assigned to this server are removed. Fix a wrong main interface in Proxmox first. Start the server afterwards.' => 'Schnittstellen mit Pool-Adressen, die diesem Server nicht zugewiesen sind, werden entfernt. Korrigieren Sie eine falsche Hauptschnittstelle zuerst in Proxmox. Starten Sie den Server danach.',
     'The configuration could not be corrected. The reason is shown under Server tools; fix it in Proxmox and check again.' => 'Die Konfiguration konnte nicht korrigiert werden. Der Grund wird unter Server-Werkzeuge angezeigt; beheben Sie ihn in Proxmox und prüfen Sie erneut.',
     'The configuration of the server matches its package and IP addresses again. The server can be started.' => 'Die Konfiguration des Servers entspricht wieder seinem Paket und seinen IP-Adressen. Der Server kann gestartet werden.',
+
+    // ------------------------------------------ redesign: confirmation dialog (partials/ui/confirm.twig)
+    'Please confirm' => 'Bitte bestätigen',
+    'Confirm' => 'Bestätigen',
+
+    // ------------------------------------------ redesign: service detail page and sub-pages
+    'Server features' => 'Server-Funktionen',
+    'Service sections' => 'Bereiche des Dienstes',
+    'Primary actions' => 'Hauptaktionen',
+    'Live data' => 'Live-Daten',
+    'Contract' => 'Vertrag',
+    'More actions' => 'Weitere Aktionen',
+    'Available actions' => 'Verfügbare Aktionen',
+    'Status and next steps' => 'Status und nächste Schritte',
+    'Sub-pages' => 'Unterseiten',
+    'Tools' => 'Werkzeuge',
+    'Snapshot' => 'Snapshot',
+    'Task' => 'Aufgabe',
+    'Record' => 'Eintrag',
+    'No snapshots yet' => 'Noch keine Snapshots',
+    'The first snapshot saves the current state of the disks.' => 'Der erste Snapshot sichert den aktuellen Zustand der Datenträger.',
+    'No records yet' => 'Noch keine Einträge',
+    'No add-ons booked yet' => 'Noch keine Zusatzoptionen gebucht',
+    'Nothing installed yet' => 'Noch nichts installiert',
+    'No reverse DNS entries' => 'Keine Reverse-DNS-Einträge',
 ];
