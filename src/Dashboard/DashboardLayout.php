@@ -20,6 +20,7 @@ class DashboardLayout
     /** Widget ID => label and width ("wide" spans both columns), in the default order. */
     public const WIDGETS = [
         'onboarding' => ['label' => 'Getting started', 'size' => 'wide'],
+        'kpis' => ['label' => 'At a glance', 'size' => 'wide'],
         'services' => ['label' => 'Services overview', 'size' => 'wide'],
         'invoices' => ['label' => 'Open invoices', 'size' => 'half'],
         'payments' => ['label' => 'Upcoming payments', 'size' => 'half'],

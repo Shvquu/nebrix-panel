@@ -75,6 +75,25 @@ return [
     'Account status' => 'Kontostatus',
     'Wallet balance' => 'Guthaben',
 
+    // ------------------------------------------------------------ KPI row
+    'At a glance' => 'Auf einen Blick',
+    ':n suspended|:n suspended' => ':n gesperrt|:n gesperrt',
+    ':n being set up|:n being set up' => ':n wird eingerichtet|:n werden eingerichtet',
+    'All services are running.' => 'Alle Dienste laufen.',
+    'No active services yet.' => 'Noch keine aktiven Dienste.',
+    'Your balance is negative.' => 'Ihr Guthaben ist negativ.',
+    'Credit from refunds and gift cards.' => 'Guthaben aus Erstattungen und Gutscheinen.',
+    'Renewals are paid from your credit.' => 'Verlängerungen werden aus Ihrem Guthaben bezahlt.',
+    'Automatic payment from credit is off.' => 'Die automatische Zahlung aus Guthaben ist aus.',
+    ':total open · :n overdue|:total open · :n overdue' => ':total offen · :n überfällig|:total offen · :n überfällig',
+    ':total open' => ':total offen',
+    ':n answered – your reply is pending|:n answered – your reply is pending' => ':n beantwortet – Ihre Antwort steht aus|:n beantwortet – Ihre Antwort steht aus',
+    'No open tickets.' => 'Keine offenen Tickets.',
+    'Spent in the last 30 days' => 'Ausgaben der letzten 30 Tage',
+    'More than in the 30 days before:' => 'Mehr als in den 30 Tagen davor:',
+    'Less than in the 30 days before:' => 'Weniger als in den 30 Tagen davor:',
+    'Same as in the 30 days before:' => 'Wie in den 30 Tagen davor:',
+
     // ------------------------------------------------- dashboard widgets
     'Customize' => 'Anpassen',
     'Customize dashboard' => 'Dashboard anpassen',

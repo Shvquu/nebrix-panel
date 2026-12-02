@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Nebrix\Dashboard;
 
+use Nebrix\Account\TeamService;
 use Nebrix\Auth\User;
 use Nebrix\Billing\CreditService;
 use Nebrix\Billing\Money;
@@ -40,8 +41,10 @@ class DashboardWidgets
         private readonly BlogPosts $blog,
         private readonly SettingsRepository $settings,
         private readonly Connection $db,
+        private readonly \Nebrix\Core\Clock $clock,
         private readonly Onboarding $onboarding,
         private readonly UpcomingPayments $upcoming,
+        private readonly TeamService $team,
     ) {
     }
 
@@ -92,6 +95,33 @@ class DashboardWidgets
                 static fn (Service $s): bool => !in_array($s->status, [Service::STATUS_TERMINATED, Service::STATUS_CANCELLED], true),
             ));
         };
+        // Services other accounts share with the user (team access), loaded once for the KPI row and the services widget.
+        $sharedMemo = null;
+        $shared = function () use ($user, &$sharedMemo): array {
+            return $sharedMemo ??= $this->team->sharedServices($user);
+        };
+        $ticketMemo = null;
+        $ticketCounts = function () use ($user, &$ticketMemo): array {
+            if ($ticketMemo === null) {
+                $ticketMemo = ['open' => 0, 'answered' => 0, 'customer_reply' => 0];
+                foreach ($this->db->fetchAll("SELECT `status`, COUNT(*) AS n FROM `nx_tickets` WHERE `user_id` = ? AND `status` <> 'closed' GROUP BY `status`", [$user->id]) as $row) {
+                    $ticketMemo[(string) $row['status']] = (int) $row['n'];
+                }
+            }
+
+            return $ticketMemo;
+        };
+
+        // Open invoices: the overdue notice on top, the KPI row and the finance widget.
+        $unpaid = $this->db->fetchAll("SELECT `id`, `number`, `type`, `total`, `currency`, `due_at` FROM `nx_invoices` WHERE `user_id` = ? AND `status` = 'unpaid' ORDER BY `due_at`", [$user->id]);
+        $now = $this->clock->nowString();
+        $data['unpaid'] = $unpaid;
+        $data['unpaid_total'] = array_sum(array_map(static fn (array $i): int => (int) $i['total'], $unpaid));
+        $data['unpaid_overdue'] = count(array_filter($unpaid, static fn (array $i): bool => (string) $i['due_at'] < $now));
+
+        if (in_array('kpis', $visible, true)) {
+            $data['kpis'] = $this->kpis($user, $active(), $shared(), $unpaid, $data['unpaid_overdue'], $this->settings->bool('system.tickets_enabled') ? $ticketCounts() : null);
+        }
 
         if (in_array('onboarding', $visible, true)) {
             $data['onboarding'] = array_key_exists($user->id, $this->onboardingMemo) ? $this->onboardingMemo[$user->id] : $this->onboarding->forUser($user);
@@ -137,7 +167,7 @@ class DashboardWidgets
                 "SELECT `id`, `subject`, `status`, `updated_at` FROM `nx_tickets` WHERE `user_id` = ? AND `status` <> 'closed' ORDER BY `updated_at` DESC LIMIT 4",
                 [$user->id],
             );
-            $data['open_tickets'] = (int) $this->db->fetchValue("SELECT COUNT(*) FROM `nx_tickets` WHERE `user_id` = ? AND `status` <> 'closed'", [$user->id]);
+            $data['open_tickets'] = array_sum($ticketCounts());
         }
 
         if (in_array('news', $visible, true)) {
@@ -158,6 +188,133 @@ class DashboardWidgets
         }
 
         return $data;
+    }
+
+    /**
+     * The four KPI cards: active services (own and shared), wallet balance,
+     * open invoices and open tickets. Every value is computed from the data
+     * already loaded for the page; the only trend is the wallet card's
+     * spending of the last 30 days against the 30 days before, shown only when
+     * at least two months of paid invoices exist (no fake history).
+     *
+     * @param list<Service> $own
+     * @param list<array{service: Service, owner: string, permissions: list<string>}> $shared
+     * @param list<array<string, mixed>> $unpaid
+     * @param array<string, int>|null $tickets open tickets by status, null when tickets are switched off
+     * @return list<array{id: string, label: string, icon: string, href: string, tone: string, count: int|float, decimals: int, value: int, currency: string|null, hint: array{text: string, params: array<string, int>, money?: int}, trend: array{direction: string, amount: int, currency: string}|null}>
+     */
+    private function kpis(User $user, array $own, array $shared, array $unpaid, int $overdue, ?array $tickets): array
+    {
+        $currency = $this->settings->string('general.default_currency') ?: 'EUR';
+        $states = ['active' => 0, 'suspended' => 0, 'pending' => 0];
+        $seen = [];
+        foreach ([...$own, ...array_map(static fn (array $entry): Service => $entry['service'], $shared)] as $service) {
+            if (isset($seen[$service->id])) {
+                continue;
+            }
+            $seen[$service->id] = true;
+            if ($service->status === Service::STATUS_ACTIVE) {
+                $states['active']++;
+            } elseif ($service->status === Service::STATUS_SUSPENDED) {
+                $states['suspended']++;
+            } elseif (in_array($service->status, [Service::STATUS_PENDING, Service::STATUS_PROVISIONING], true)) {
+                $states['pending']++;
+            }
+        }
+        $kpis = [[
+            'id' => 'services', 'label' => 'Active services', 'icon' => 'server', 'href' => '/services?status=active',
+            'tone' => $states['suspended'] > 0 ? 'warning' : ($states['active'] > 0 ? 'success' : 'neutral'),
+            'count' => $states['active'], 'decimals' => 0, 'value' => $states['active'], 'currency' => null,
+            'hint' => match (true) {
+                $states['suspended'] > 0 => ['text' => ':n suspended|:n suspended', 'params' => ['n' => $states['suspended']]],
+                $states['pending'] > 0 => ['text' => ':n being set up|:n being set up', 'params' => ['n' => $states['pending']]],
+                $states['active'] > 0 => ['text' => 'All services are running.', 'params' => []],
+                default => ['text' => 'No active services yet.', 'params' => []],
+            },
+            'trend' => null,
+        ]];
+
+        $creditEnabled = $this->settings->bool('payments.credit.enabled');
+        $autoPay = $creditEnabled && $this->settings->bool('billing.auto_pay_credit') && (int) ($user->attribute('auto_pay_credit') ?? 1) === 1;
+        $kpis[] = [
+            'id' => 'wallet', 'label' => 'Wallet balance', 'icon' => 'wallet', 'href' => \Nebrix\Shell\WalletLink::URL,
+            'tone' => $user->creditBalance < 0 ? 'danger' : 'accent',
+            'count' => $user->creditBalance / 100, 'decimals' => 2, 'value' => $user->creditBalance, 'currency' => $currency,
+            'hint' => match (true) {
+                $user->creditBalance < 0 => ['text' => 'Your balance is negative.', 'params' => []],
+                !$creditEnabled => ['text' => 'Credit from refunds and gift cards.', 'params' => []],
+                $autoPay => ['text' => 'Renewals are paid from your credit.', 'params' => []],
+                default => ['text' => 'Automatic payment from credit is off.', 'params' => []],
+            },
+            'trend' => $this->spendingTrend($user->id),
+        ];
+
+        $total = array_sum(array_map(static fn (array $i): int => (int) $i['total'], array_filter($unpaid, static fn (array $i): bool => strtoupper((string) $i['currency']) === $currency)));
+        $kpis[] = [
+            'id' => 'invoices', 'label' => 'Open invoices', 'icon' => 'receipt', 'href' => '/invoices',
+            'tone' => $overdue > 0 ? 'danger' : ($unpaid !== [] ? 'warning' : 'success'),
+            'count' => count($unpaid), 'decimals' => 0, 'value' => count($unpaid), 'currency' => null,
+            'hint' => match (true) {
+                $overdue > 0 => ['text' => ':total open · :n overdue|:total open · :n overdue', 'params' => ['n' => $overdue], 'money' => $total],
+                $unpaid !== [] => ['text' => ':total open', 'params' => [], 'money' => $total],
+                default => ['text' => 'All invoices are paid.', 'params' => []],
+            },
+            'trend' => null,
+        ];
+
+        if ($tickets !== null) {
+            $open = array_sum($tickets);
+            $kpis[] = [
+                'id' => 'tickets', 'label' => 'Open tickets', 'icon' => 'life-buoy', 'href' => '/tickets',
+                'tone' => $tickets['answered'] > 0 ? 'accent' : ($open > 0 ? 'warning' : 'neutral'),
+                'count' => $open, 'decimals' => 0, 'value' => $open, 'currency' => null,
+                'hint' => match (true) {
+                    $tickets['answered'] > 0 => ['text' => ':n answered – your reply is pending|:n answered – your reply is pending', 'params' => ['n' => $tickets['answered']]],
+                    $open > 0 => ['text' => 'Waiting for support', 'params' => []],
+                    default => ['text' => 'No open tickets.', 'params' => []],
+                },
+                'trend' => null,
+            ];
+        }
+
+        return $kpis;
+    }
+
+    /**
+     * Spending of the last 30 days against the 30 days before, only when the
+     * customer has paid invoices in at least two of the last twelve months
+     * (paid invoices in the shop currency, credit top-ups excluded – the
+     * same rule as the spending chart of the invoice overview).
+     *
+     * @return array{direction: string, amount: int, currency: string}|null
+     */
+    private function spendingTrend(int $userId): ?array
+    {
+        $currency = $this->settings->string('general.default_currency') ?: 'EUR';
+        $now = $this->clock->now();
+        $rows = $this->db->fetchAll(
+            "SELECT `total`, `paid_at` FROM `nx_invoices` WHERE `user_id` = ? AND `status` = 'paid' AND `type` <> 'credit' AND `currency` = ? AND `paid_at` >= ?",
+            [$userId, $currency, $now->modify('-12 months')->format('Y-m-d H:i:s')],
+        );
+        $months = [];
+        $current = 0;
+        $previous = 0;
+        $since = $now->modify('-30 days')->format('Y-m-d H:i:s');
+        $before = $now->modify('-60 days')->format('Y-m-d H:i:s');
+        foreach ($rows as $row) {
+            $paidAt = (string) $row['paid_at'];
+            $months[substr($paidAt, 0, 7)] = true;
+            if ($paidAt >= $since) {
+                $current += (int) $row['total'];
+            } elseif ($paidAt >= $before) {
+                $previous += (int) $row['total'];
+            }
+        }
+        if (count($months) < 2) {
+            return null;
+        }
+
+        return ['direction' => $current > $previous ? 'up' : ($current < $previous ? 'down' : 'flat'), 'amount' => $current, 'currency' => $currency];
     }
 
     /**

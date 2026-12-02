@@ -8,7 +8,6 @@ use Nebrix\Customer\SupportPin;
 use Nebrix\Dashboard\DashboardLayout;
 use Nebrix\Dashboard\DashboardWidgets;
 use Nebrix\Dashboard\ServiceLabels;
-use Nebrix\Database\Connection;
 use Nebrix\Http\Controller;
 use Nebrix\Http\Request;
 use Nebrix\Http\Response;
@@ -28,7 +27,6 @@ final class DashboardController extends Controller
 
     public function __construct(
         private readonly SettingsRepository $settings,
-        private readonly Connection $db,
         private readonly SupportPin $supportPin,
         private readonly RateLimiter $limiter,
         private readonly \Nebrix\Status\StatusService $status,
@@ -42,14 +40,11 @@ final class DashboardController extends Controller
     public function show(Request $request): Response
     {
         $user = $this->user($request);
-        $unpaid = $this->db->fetchAll("SELECT `id`, `number`, `type`, `total`, `currency`, `due_at` FROM `nx_invoices` WHERE `user_id` = ? AND `status` = 'unpaid' ORDER BY `due_at`", [$user->id]);
         $widgets = $this->widgets->layout($user);
         $visible = array_values(array_map(static fn (array $w): string => $w['id'], array_filter($widgets, static fn (array $w): bool => $w['visible'])));
 
         return $this->render($request, 'customer/dashboard.twig', [
             'status_notices' => $this->status->banner(),
-            'unpaid' => $unpaid,
-            'unpaid_total' => array_sum(array_map(static fn (array $i): int => (int) $i['total'], $unpaid)),
             'notice' => $this->settings->string('branding.dashboard_welcome'),
             'currency' => $this->settings->string('general.default_currency') ?: 'EUR',
             'widgets' => $widgets,
