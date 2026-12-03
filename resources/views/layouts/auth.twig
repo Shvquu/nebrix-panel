@@ -1,5 +1,7 @@
 {% extends 'layouts/base.twig' %}
 
+{% block styles %}<link rel="stylesheet" href="{{ asset('css/auth.css') }}">{% endblock %}
+
 {% block body %}
 <div class="auth">
     <aside class="auth-aside">
@@ -21,6 +23,10 @@
     </aside>
     <main class="auth-main">
         <div class="auth-card">
+            {# Brand line for narrow screens, where the aside is hidden. #}
+            <div class="auth-card__brand">
+                {% if brand.logo %}<img src="{{ brand.logo }}" alt="{{ brand.name }}">{% else %}<span class="brand-mark">{{ brand.name|first|upper }}</span> {{ brand.name }}{% endif %}
+            </div>
             {% include 'partials/flash.twig' %}
             {% block content %}{% endblock %}
         </div>
