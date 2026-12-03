@@ -1,0 +1,95 @@
+{# Dashboard widget "Finances": wallet balance and automatic payments, monthly costs, open invoices, next payments and latest transactions in one card. Params: finance (DashboardWidgets::finance), unpaid, currency. #}
+{% import 'macros/icons.twig' as i %}
+{% import 'macros/empty.twig' as nxe %}
+<div class="ui-card dash-panel dash-finance">
+    <header class="dash-widget-head">
+        <h2 id="widget-finance-title">{{ i.icon('wallet') }} {{ 'Finances'|t }}</h2>
+        <a class="dash-widget-link" href="/invoices">{{ 'All invoices'|t }} {{ i.icon('arrow-right') }}</a>
+    </header>
+
+    <div class="dash-finance__summary">
+        <div class="dash-finance__balance">
+            <span class="dash-finance__label">{{ 'Wallet balance'|t }}</span>
+            <strong class="dash-finance__amount{{ finance.balance < 0 ? ' text-danger' : '' }}">{{ finance.balance|money(currency) }}</strong>
+            {% if finance.credit_enabled %}<a class="btn btn-sm btn-outline" href="{{ wallet_url(true) }}">{{ i.icon('coins') }} {{ 'Top up credit'|t }}</a>{% endif %}
+        </div>
+        <dl class="dash-finance__facts">
+            <div><dt>{{ 'Monthly costs'|t }}</dt><dd>{{ finance.monthly_costs|money(currency) }} <span class="muted">{{ 'incl. VAT'|t }}</span></dd></div>
+            <div><dt>{{ 'Products'|t }}</dt><dd>{{ finance.product_count }}</dd></div>
+        </dl>
+        <p class="dash-finance__autopay {{ finance.auto_pay or finance.saved_method ? 'dash-ok' : 'muted' }}">
+            {{ i.icon(finance.auto_pay or finance.saved_method ? 'check' : 'info') }}
+            {% if finance.auto_pay %}{{ 'Renewals are paid automatically from your credit as long as it covers them.'|t }}
+            {% elseif finance.saved_method %}{{ 'Renewals are charged to :method.'|t({method: finance.saved_method}) }}
+            {% elseif finance.credit_enabled %}{{ 'Renewals are not paid automatically from your credit.'|t }}
+            {% else %}{{ 'Renewals are paid with your invoices.'|t }}{% endif %}
+            {% if finance.credit_enabled or finance.saved_method %}<a href="/account/profile">{{ 'Change setting'|t }}</a>{% endif %}
+        </p>
+    </div>
+
+    <div class="ui-tabs ui-tabs--segmented dash-finance__tabs" role="tablist" aria-label="{{ 'Finances'|t }}" data-ui-tabs>
+        <button type="button" role="tab" id="finance-tab-invoices" aria-controls="finance-panel-invoices" aria-selected="{{ finance.tab == 'invoices' ? 'true' : 'false' }}">{{ 'Open invoices'|t }}{% if unpaid|length > 0 %} <span class="ui-tabs__count">{{ unpaid|length }}</span>{% endif %}</button>
+        <button type="button" role="tab" id="finance-tab-upcoming" aria-controls="finance-panel-upcoming" aria-selected="{{ finance.tab == 'upcoming' ? 'true' : 'false' }}">{{ 'Upcoming'|t }}{% if finance.payments|length > 0 %} <span class="ui-tabs__count">{{ finance.payments|length }}</span>{% endif %}</button>
+        <button type="button" role="tab" id="finance-tab-transactions" aria-controls="finance-panel-transactions" aria-selected="false">{{ 'Transactions'|t }}</button>
+    </div>
+
+    <div id="finance-panel-invoices" class="dash-finance__panel" role="tabpanel" aria-labelledby="finance-tab-invoices" tabindex="0"{{ finance.tab == 'invoices' ? '' : ' hidden' }}>
+        {% if finance.invoices is not empty %}
+        <ul class="dash-list">
+            {% for invoice in finance.invoices %}
+            <li>
+                <div><a href="/invoices/{{ invoice.id }}" class="mono">{{ invoice.number }}</a><div class="small muted">{{ invoice.type|humanize|t }} · {{ 'Due'|t }} {{ invoice.due_at|d }}{% if invoice.due_at < now %} · <span class="text-danger">{{ 'Overdue'|t }}</span>{% endif %}</div></div>
+                <div class="dash-list-end"><strong>{{ invoice.total|money(invoice.currency) }}</strong><a class="btn btn-sm btn-primary" href="/invoices/{{ invoice.id }}">{{ 'Pay now'|t }}</a></div>
+            </li>
+            {% endfor %}
+        </ul>
+        {% if finance.invoices_more > 0 %}<p class="small muted dash-panel-foot"><a href="/invoices">{{ 'and :count more'|t({count: finance.invoices_more}) }}</a></p>{% endif %}
+        {% else %}
+        {{ nxe.state({icon: 'check', title: 'All invoices are paid.'|t, compact: true}) }}
+        {% endif %}
+    </div>
+
+    <div id="finance-panel-upcoming" class="dash-finance__panel" role="tabpanel" aria-labelledby="finance-tab-upcoming" tabindex="0"{{ finance.tab == 'upcoming' ? '' : ' hidden' }}>
+        {% if finance.payments is not empty %}
+        <ol class="dash-timeline">
+            {% for p in finance.payments %}
+            <li class="dash-tl-item{{ p.overdue ? ' is-overdue' : '' }}">
+                <span class="dash-tl-dot" aria-hidden="true"></span>
+                <div class="dash-tl-body">
+                    <div class="dash-tl-top">
+                        <time datetime="{{ p.date|slice(0, 10) }}" class="small">{{ p.date|d }}</time>
+                        <strong>{{ p.amount|money(p.currency) }}{% if p.estimated %}<span class="small muted" title="{{ 'Estimated amount; the renewal invoice is created before the due date.'|t }}"> *</span>{% endif %}</strong>
+                    </div>
+                    <div class="dash-tl-top">
+                        <span><a href="{{ p.url }}">{{ p.title }}</a> <span class="small muted">{{ p.kind == 'renewal' ? 'Renewal'|t : 'Invoice :number'|t({number: p.reference}) }}</span></span>
+                        {% if p.payer == 'credit' %}<span class="ui-badge badge badge-success">{{ 'Paid from credit'|t }}</span>
+                        {% elseif p.payer == 'saved' %}<span class="ui-badge badge badge-info">{{ 'Charged to :method'|t({method: p.method}) }}</span>
+                        {% elseif p.overdue %}<span class="ui-badge badge badge-danger">{{ 'Overdue'|t }}</span>
+                        {% else %}<span class="ui-badge badge badge-neutral">{{ 'Payment by you'|t }}</span>{% endif %}
+                    </div>
+                </div>
+            </li>
+            {% endfor %}
+        </ol>
+        {% if finance.payments|filter(p => p.estimated) is not empty %}<p class="small muted dash-panel-foot">* {{ 'Estimated amount; the renewal invoice is created before the due date.'|t }}</p>{% endif %}
+        {% else %}
+        {{ nxe.state({icon: 'calendar', title: 'No payments due in the next :days days.'|t({days: finance.payment_days}), compact: true}) }}
+        {% endif %}
+    </div>
+
+    <div id="finance-panel-transactions" class="dash-finance__panel" role="tabpanel" aria-labelledby="finance-tab-transactions" tabindex="0" hidden>
+        {% if finance.transactions is not empty %}
+        <ul class="dash-list dash-list-compact">
+            {% for t in finance.transactions %}
+            <li>
+                <div><span>{{ t.gateway|humanize|t }}{% if t.type == 'refund' %} <span class="ui-badge badge badge-info">{{ 'refund'|t }}</span>{% endif %}</span><div class="small muted">{{ t.created_at|dt }}{% if t.invoice_number %} · <a class="mono" href="/invoices/{{ t.invoice_id }}">{{ t.invoice_number }}</a>{% endif %}</div></div>
+                <div class="dash-list-end"><span class="ui-badge badge {{ t.status|status_class }}">{{ t.status|t }}</span><strong>{{ t.type == 'refund' ? '−' : '' }}{{ t.amount|money(t.currency) }}</strong></div>
+            </li>
+            {% endfor %}
+        </ul>
+        <p class="small muted dash-panel-foot"><a href="/transactions">{{ 'All transactions'|t }} {{ i.icon('arrow-right') }}</a></p>
+        {% else %}
+        {{ nxe.state({icon: 'transactions', title: 'No transactions yet.'|t, compact: true}) }}
+        {% endif %}
+    </div>
+</div>

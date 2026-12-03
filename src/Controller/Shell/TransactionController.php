@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Nebrix\Controller\Shell;
 
-use Nebrix\Database\Connection;
+use Nebrix\Billing\TransactionRepository;
 use Nebrix\Http\Controller;
 use Nebrix\Http\Request;
 use Nebrix\Http\Response;
@@ -18,7 +18,7 @@ final class TransactionController extends Controller
 {
     private const PER_PAGE = 25;
 
-    public function __construct(private readonly Connection $db)
+    public function __construct(private readonly TransactionRepository $transactions)
     {
     }
 
@@ -26,18 +26,12 @@ final class TransactionController extends Controller
     {
         $user = $this->user($request);
         $page = $this->page($request);
-        $items = $this->db->fetchAll(
-            'SELECT t.`id`, t.`invoice_id`, t.`gateway`, t.`type`, t.`status`, t.`amount`, t.`currency`, t.`created_at`, i.`number` AS invoice_number
-               FROM `nx_transactions` t LEFT JOIN `nx_invoices` i ON i.`id` = t.`invoice_id` AND i.`user_id` = t.`user_id`
-              WHERE t.`user_id` = ? ORDER BY t.`id` DESC LIMIT ? OFFSET ?',
-            [$user->id, self::PER_PAGE, ($page - 1) * self::PER_PAGE],
-        );
 
         return $this->render($request, 'customer/transactions.twig', [
-            'transactions' => $items,
+            'transactions' => $this->transactions->recentForUser($user->id, self::PER_PAGE, ($page - 1) * self::PER_PAGE),
             'page' => $page,
             'per_page' => self::PER_PAGE,
-            'total' => (int) $this->db->fetchValue('SELECT COUNT(*) FROM `nx_transactions` WHERE `user_id` = ?', [$user->id]),
+            'total' => $this->transactions->countForUser($user->id),
         ]);
     }
 }

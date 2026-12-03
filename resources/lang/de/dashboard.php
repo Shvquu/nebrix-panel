@@ -130,6 +130,13 @@ return [
     'No service categories are available for your account.' => 'Für Ihr Konto sind keine Dienstkategorien verfügbar.',
     'Services you order or that are shared with you appear here by category.' => 'Dienste, die Sie bestellen oder die mit Ihnen geteilt werden, erscheinen hier nach Kategorie.',
 
+    // ------------------------------------------------------ finance card
+    'Upcoming' => 'Anstehend',
+    'All transactions' => 'Alle Transaktionen',
+    'Renewals are charged to :method.' => 'Verlängerungen werden über :method abgebucht.',
+    'Renewals are paid with your invoices.' => 'Verlängerungen bezahlen Sie über die Rechnungen.',
+    ':n invoice totalling :total is overdue. Please pay it to keep your services running.|:n invoices totalling :total are overdue. Please pay them to keep your services running.' => ':n Rechnung über :total ist überfällig. Bitte bezahlen Sie sie, damit Ihre Dienste weiterlaufen.|:n Rechnungen über :total sind überfällig. Bitte bezahlen Sie sie, damit Ihre Dienste weiterlaufen.',
+
     // ------------------------------------------------- dashboard widgets
     'Customize' => 'Anpassen',
     'Customize dashboard' => 'Dashboard anpassen',
@@ -144,7 +151,6 @@ return [
     ':widget, position :position of :count' => ':widget, Position :position von :count',
     'All widgets are hidden.' => 'Alle Bereiche sind ausgeblendet.',
     'Services overview' => 'Dienste-Übersicht',
-    'Key figures' => 'Kennzahlen',
     'News and system status' => 'Neuigkeiten und Systemstatus',
     'Discord community' => 'Discord-Community',
     'and :count more' => 'und :count weitere',

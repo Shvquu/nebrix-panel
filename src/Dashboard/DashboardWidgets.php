@@ -6,7 +6,6 @@ namespace Nebrix\Dashboard;
 
 use Nebrix\Account\TeamService;
 use Nebrix\Auth\User;
-use Nebrix\Billing\CreditService;
 use Nebrix\Billing\Money;
 use Nebrix\Billing\Tax\TaxService;
 use Nebrix\Catalog\BillingCycle;
@@ -30,6 +29,9 @@ class DashboardWidgets
     /** Cards of the services overview; the rest is one click away on /services. */
     public const SERVICE_CARDS = 6;
 
+    /** Rows per tab of the finance card. */
+    public const FINANCE_ROWS = 4;
+
     /** @var array<int, array<string, mixed>|null> onboarding of the current page (set by available(), used once by data()) */
     private array $onboardingMemo = [];
 
@@ -41,7 +43,6 @@ class DashboardWidgets
         private readonly TaxService $taxes,
         private readonly DiscordService $discord,
         private readonly StatusService $status,
-        private readonly CreditService $credit,
         private readonly BlogPosts $blog,
         private readonly SettingsRepository $settings,
         private readonly Connection $db,
@@ -50,6 +51,9 @@ class DashboardWidgets
         private readonly UpcomingPayments $upcoming,
         private readonly TeamService $team,
         private readonly CustomerGroupRepository $groups,
+        private readonly \Nebrix\Billing\TransactionRepository $transactions,
+        private readonly \Nebrix\Payment\PaymentMethodRepository $methods,
+        private readonly \Nebrix\Payment\Stripe\StripeGateway $stripe,
     ) {
     }
 
@@ -136,8 +140,11 @@ class DashboardWidgets
         $unpaid = $this->db->fetchAll("SELECT `id`, `number`, `type`, `total`, `currency`, `due_at` FROM `nx_invoices` WHERE `user_id` = ? AND `status` = 'unpaid' ORDER BY `due_at`", [$user->id]);
         $now = $this->clock->nowString();
         $data['unpaid'] = $unpaid;
+        $data['now'] = $now;
         $data['unpaid_total'] = array_sum(array_map(static fn (array $i): int => (int) $i['total'], $unpaid));
-        $data['unpaid_overdue'] = count(array_filter($unpaid, static fn (array $i): bool => (string) $i['due_at'] < $now));
+        $overdue = array_values(array_filter($unpaid, static fn (array $i): bool => (string) $i['due_at'] < $now));
+        $data['unpaid_overdue'] = count($overdue);
+        $data['unpaid_overdue_total'] = array_sum(array_map(static fn (array $i): int => (int) $i['total'], $overdue));
 
         if (in_array('kpis', $visible, true)) {
             $data['kpis'] = $this->kpis($user, $active(), $shared(), $unpaid, $data['unpaid_overdue'], $this->settings->bool('system.tickets_enabled') ? $ticketCounts() : null);
@@ -171,24 +178,8 @@ class DashboardWidgets
             $data['service_cards_more'] = max(0, count($cards) - self::SERVICE_CARDS);
         }
 
-        if (in_array('payments', $visible, true)) {
-            $data['payments'] = $this->upcoming->forUser($user);
-            $data['payment_days'] = max(7, min(120, $this->settings->int('dashboard.upcoming_days') ?: UpcomingPayments::DEFAULT_DAYS));
-        }
-
-        if (in_array('figures', $visible, true)) {
-            $data += [
-                'product_count' => count($active()),
-                'monthly_costs' => $this->monthlyCosts($user, $active()),
-            ];
-        }
-
-        if (in_array('credit', $visible, true)) {
-            $data['credit'] = [
-                'enabled' => $this->settings->bool('payments.credit.enabled'),
-                'auto_pay' => $this->settings->bool('billing.auto_pay_credit') && $this->settings->bool('payments.credit.enabled') && (int) ($user->attribute('auto_pay_credit') ?? 1) === 1,
-                'history' => $this->credit->history($user->id, 3),
-            ];
+        if (in_array('finance', $visible, true)) {
+            $data['finance'] = $this->finance($user, $active(), $unpaid);
         }
 
         if (in_array('tickets', $visible, true)) {
@@ -247,6 +238,46 @@ class DashboardWidgets
         }
 
         return $actions;
+    }
+
+    /**
+     * The finance card: wallet balance and automatic payments, monthly
+     * costs, the first open invoices, the next payments and the latest
+     * transactions – one place for everything money-related.
+     *
+     * @param list<Service> $active
+     * @param list<array<string, mixed>> $unpaid
+     * @return array{balance: int, credit_enabled: bool, auto_pay: bool, saved_method: string|null, product_count: int, monthly_costs: int, invoices: list<array<string, mixed>>, invoices_more: int, payments: list<array<string, mixed>>, payment_days: int, transactions: list<array<string, mixed>>, tab: string}
+     */
+    private function finance(User $user, array $active, array $unpaid): array
+    {
+        $creditEnabled = $this->settings->bool('payments.credit.enabled');
+        $savedMethod = null;
+        if ($this->stripe->savedMethodsEnabled() && (int) ($user->attribute('auto_pay_saved') ?? 0) === 1) {
+            $method = $this->methods->defaultFor($user->id);
+            if ($method !== null) {
+                $savedMethod = $method['type'] === 'sepa_debit'
+                    ? trim('SEPA ' . ($method['last4'] !== null ? '•••• ' . $method['last4'] : ''))
+                    : trim(ucfirst((string) ($method['brand'] ?? 'Card')) . ($method['last4'] !== null ? ' •••• ' . $method['last4'] : ''));
+            }
+        }
+        $payments = $this->upcoming->forUser($user, self::FINANCE_ROWS + 1);
+
+        return [
+            'balance' => $user->creditBalance,
+            'credit_enabled' => $creditEnabled,
+            'auto_pay' => $creditEnabled && $this->settings->bool('billing.auto_pay_credit') && (int) ($user->attribute('auto_pay_credit') ?? 1) === 1,
+            'saved_method' => $savedMethod,
+            'product_count' => count($active),
+            'monthly_costs' => $this->monthlyCosts($user, $active),
+            'invoices' => array_slice($unpaid, 0, self::FINANCE_ROWS),
+            'invoices_more' => max(0, count($unpaid) - self::FINANCE_ROWS),
+            'payments' => $payments,
+            'payment_days' => max(7, min(120, $this->settings->int('dashboard.upcoming_days') ?: UpcomingPayments::DEFAULT_DAYS)),
+            'transactions' => $this->transactions->recentForUser($user->id, self::FINANCE_ROWS),
+            // The tab shown first: open invoices when there are any, otherwise the next payments.
+            'tab' => $unpaid !== [] || $payments === [] ? 'invoices' : 'upcoming',
+        ];
     }
 
     /**

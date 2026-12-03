@@ -226,11 +226,8 @@
 .dash-list-end { display: flex; align-items: center; gap: .6rem; flex-shrink: 0; }
 .dash-list-compact li { padding: .45rem 0; font-size: .9rem; }
 .dash-ok { color: var(--success); }
-.dash-credit { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; margin-bottom: .5rem; }
-.dash-credit-amount { font-size: 1.7rem; font-weight: 800; letter-spacing: .01em; }
 .dash-panel p.small { margin: 0 0 .5rem; }
 .dash-panel p.small .icon { width: 15px; height: 15px; vertical-align: -3px; }
-.dash-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
 .dash-status { display: flex; align-items: center; gap: .55rem; font-weight: 600; margin: 0 0 .5rem; }
 .dash-status-dot { width: .7rem; height: .7rem; border-radius: 50%; background: var(--success); box-shadow: 0 0 0 4px var(--success-bg); flex-shrink: 0; }
 .dash-status-maintenance .dash-status-dot { background: var(--info); box-shadow: 0 0 0 4px var(--info-bg); }
@@ -258,7 +255,6 @@
 
 @media (max-width: 900px) {
   .dash-widgets { grid-template-columns: minmax(0, 1fr); }
-  .dash-figures { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Onboarding checklist */
@@ -278,6 +274,26 @@
 .dash-step-body { min-width: 0; }
 .dash-step-body > a { font-weight: 600; }
 .dash-step-body > a:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; border-radius: 4px; }
+
+/* Finance card */
+.dash-finance__summary { display: grid; gap: .6rem; padding-bottom: .9rem; margin-bottom: .9rem; border-bottom: 1px solid var(--ui-border); }
+.dash-finance__balance { display: flex; align-items: center; gap: .5rem .9rem; flex-wrap: wrap; }
+.dash-finance__label { font-size: var(--ui-text-sm); font-weight: 600; color: var(--ui-text-muted); }
+.dash-finance__amount { font-size: var(--ui-text-2xl); font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.dash-finance__amount.text-danger { color: var(--ui-danger); }
+.dash-finance__balance .btn { margin-left: auto; }
+.dash-finance__facts { margin: 0; display: flex; flex-wrap: wrap; gap: .25rem 1.4rem; font-size: var(--ui-text-sm); }
+.dash-finance__facts > div { display: inline-flex; gap: .35rem; align-items: baseline; }
+.dash-finance__facts dt { color: var(--ui-text-muted); }
+.dash-finance__facts dt::after { content: ":"; }
+.dash-finance__facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dash-finance__autopay { margin: 0; font-size: var(--ui-text-xs); display: flex; gap: .35rem; align-items: flex-start; }
+.dash-finance__autopay .icon { width: 15px; height: 15px; flex-shrink: 0; margin-top: .05rem; }
+.dash-finance__tabs { margin-bottom: .75rem; }
+.dash-finance__tabs [role="tab"] { flex: 1; justify-content: center; }
+.dash-finance__panel[hidden] { display: none; }
+.dash-finance__panel:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; border-radius: var(--ui-radius-sm); }
+.dash-finance .nx-empty.is-compact { padding: 1rem .5rem; }
 
 /* Upcoming payments timeline */
 .dash-timeline { list-style: none; margin: 0; padding: 0 0 0 .3rem; position: relative; }

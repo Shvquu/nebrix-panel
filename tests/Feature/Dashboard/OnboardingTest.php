@@ -111,7 +111,7 @@ final class OnboardingTest extends FeatureTestCase
         $user = $this->createUser();
         $this->order($user);
         $this->actingAs($user);
-        $order = ['onboarding', 'services', 'invoices', 'credit', 'figures', 'tickets', 'news'];
+        $order = ['onboarding', 'services', 'finance', 'tickets', 'news'];
         $this->post('/dashboard/layout', ['order' => $order, 'visible' => array_slice($order, 1)]);
 
         $body = $this->get('/dashboard')->body();

@@ -24,14 +24,18 @@ class DashboardLayout
         'actions' => ['label' => 'Quick actions', 'size' => 'wide'],
         'categories' => ['label' => 'Service categories', 'size' => 'wide'],
         'services' => ['label' => 'Services overview', 'size' => 'wide'],
-        'invoices' => ['label' => 'Open invoices', 'size' => 'half'],
-        'payments' => ['label' => 'Upcoming payments', 'size' => 'half'],
-        'credit' => ['label' => 'Credit balance', 'size' => 'half'],
-        'figures' => ['label' => 'Key figures', 'size' => 'wide'],
+        'finance' => ['label' => 'Finances', 'size' => 'half'],
         'tickets' => ['label' => 'Support tickets', 'size' => 'half'],
         'news' => ['label' => 'News and system status', 'size' => 'half'],
         'community' => ['label' => 'Discord community', 'size' => 'wide'],
     ];
+
+    /**
+     * Widgets of earlier versions in stored layouts: the ID they map onto
+     * (null = dropped). A merged widget is hidden only when every one of its
+     * predecessors was hidden.
+     */
+    public const ALIASES = ['invoices' => 'finance', 'payments' => 'finance', 'credit' => 'finance', 'figures' => null];
 
     public function __construct(
         private readonly Connection $db,
@@ -121,7 +125,39 @@ class DashboardLayout
         }
         $strings = static fn (mixed $list): array => is_array($list) ? array_values(array_filter($list, 'is_string')) : [];
 
-        return ['order' => $strings($layout['order'] ?? null), 'hidden' => $strings($layout['hidden'] ?? null)];
+        return self::aliased(['order' => $strings($layout['order'] ?? null), 'hidden' => $strings($layout['hidden'] ?? null)]);
+    }
+
+    /**
+     * Replaces the IDs of earlier widget versions (ALIASES) in a stored layout.
+     *
+     * @param array{order: list<string>, hidden: list<string>} $layout
+     * @return array{order: list<string>, hidden: list<string>}
+     */
+    public static function aliased(array $layout): array
+    {
+        $order = [];
+        $hidden = $layout['hidden'];
+        foreach ($layout['order'] as $id) {
+            $target = array_key_exists($id, self::ALIASES) ? self::ALIASES[$id] : $id;
+            if ($target === null) {
+                continue;
+            }
+            if (!in_array($target, $order, true)) {
+                $order[] = $target;
+            }
+            if ($target !== $id) {
+                // Hidden only when every predecessor in the stored order was hidden.
+                $sources = array_keys(array_filter(self::ALIASES, static fn (?string $t): bool => $t === $target));
+                $stored = array_values(array_intersect($layout['order'], $sources));
+                if ($stored !== [] && array_diff($stored, $layout['hidden']) === []) {
+                    $hidden[] = $target;
+                }
+            }
+        }
+        $hidden = array_values(array_unique(array_filter($hidden, static fn (string $id): bool => !array_key_exists($id, self::ALIASES))));
+
+        return ['order' => $order, 'hidden' => $hidden];
     }
 
     /**

@@ -17,7 +17,8 @@
 </div>
 {% endfor %}
 {% if notice %}<div class="ui-alert alert alert-info" role="status">{{ i.icon('info') }}<div class="ui-alert__body">{{ notice }}</div></div>{% endif %}
-{% if unpaid|length > 0 %}<div class="ui-alert alert alert-warning" role="status">{{ i.icon('receipt') }}<div class="ui-alert__body">{{ 'You have :n unpaid invoice(s) totalling :total.'|t({n: unpaid|length, total: unpaid_total|money(currency)}) }} <a href="/invoices">{{ 'View invoices'|t }}</a></div></div>{% endif %}
+{# Open invoices live in the KPI row and the finance card; only overdue ones keep the alert. #}
+{% if unpaid_overdue > 0 %}<div class="ui-alert alert alert-warning" role="status">{{ i.icon('receipt') }}<div class="ui-alert__body">{{ ':n invoice totalling :total is overdue. Please pay it to keep your services running.|:n invoices totalling :total are overdue. Please pay them to keep your services running.'|plural(unpaid_overdue, {total: unpaid_overdue_total|money(currency)}) }} <a href="/invoices">{{ 'View invoices'|t }}</a></div></div>{% endif %}
 
 {# Order and visibility of the widgets (works without JavaScript; drag and drop and instant moves with it). #}
 <section class="p-card dash-customize{{ customize ? '' : ' hidden' }}" id="customize" aria-labelledby="customize-title" data-customize>
@@ -67,4 +68,5 @@
 <script src="{{ asset('js/dashboard/sparklines.js') }}" defer></script>
 <script src="{{ asset('js/dashboard/layout.js') }}" defer></script>
 <script src="{{ asset('js/dashboard/popover.js') }}" defer></script>
+<script src="{{ asset('js/ui/tabs.js') }}" defer></script>
 {% endblock %}
