@@ -62,4 +62,18 @@ final class ConfirmDialogTest extends FeatureTestCase
         self::assertStringContainsString("'alertdialog'", $confirm, 'Danger tone is announced as an alert dialog.');
         self::assertStringContainsString('window.NebrixConfirm = { ask: ask }', $confirm);
     }
+
+    public function testTheScriptImplementsTheGenericDataConfirmContract(): void
+    {
+        $confirm = (string) file_get_contents(dirname(__DIR__, 3) . '/public/assets/js/ui/confirm.js');
+        self::assertStringContainsString("document.addEventListener('submit'", $confirm, 'Forms are handled by delegation (forms added later are covered).');
+        self::assertStringContainsString("document.addEventListener('click'", $confirm, 'Links and plain buttons are handled by delegation.');
+        self::assertStringContainsString("submitter.hasAttribute('data-confirm') ? submitter : form", $confirm, 'A submit button may carry its own question.');
+        self::assertStringContainsString('form.requestSubmit(button)', $confirm, 'The chosen submitter (formaction, name/value) is kept.');
+        self::assertStringContainsString("'data-confirm-tone'", $confirm);
+        self::assertStringContainsString("'data-confirm-label'", $confirm);
+        self::assertStringContainsString("'data-confirm-title'", $confirm);
+        self::assertStringContainsString("closest('[data-confirm]')", $confirm);
+        self::assertSame(1, substr_count($confirm, 'window.NebrixConfirm ='), 'Only ask() is exposed.');
+    }
 }
