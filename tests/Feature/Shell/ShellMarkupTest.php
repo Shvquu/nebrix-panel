@@ -125,7 +125,7 @@ final class ShellMarkupTest extends FeatureTestCase
     public function testStylesheetsOfPagesAreLinkedInTheHead(): void
     {
         $this->actingAs($this->createUser());
-        foreach (['/dashboard' => 'dashboard.css', '/services' => 'dashboard.css', '/invoices' => 'dashboard.css', '/tickets/create' => 'support.css'] as $path => $sheet) {
+        foreach (['/dashboard' => 'dashboard.css', '/services' => 'dashboard.css', '/invoices' => 'finance.css', '/tickets/create' => 'support.css'] as $path => $sheet) {
             $page = $this->get($path)->body();
             $head = substr($page, 0, (int) strpos($page, '</head>'));
             self::assertStringContainsString('css/' . $sheet, $head, $path);

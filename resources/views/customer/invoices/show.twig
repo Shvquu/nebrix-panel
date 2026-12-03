@@ -1,60 +1,103 @@
 {% extends 'layouts/customer.twig' %}
+{% import 'macros/ui.twig' as ui %}
+{% import 'macros/icons.twig' as i %}
 {% block title %}{{ 'Invoice'|t }} {{ invoice.number }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ asset('css/finance.css') }}">{% endblock %}
+{% set kind = (invoice.type == 'credit_note' ? 'Correction document' : 'Invoice')|t %}
+{% set breadcrumbs = [{label: 'Dashboard'|t, href: '/dashboard'}, {label: 'Invoices'|t, href: '/invoices'}, {label: kind ~ ' ' ~ invoice.number}] %}
+{% set tones = {paid: 'success', unpaid: 'warning', cancelled: 'danger', refunded: 'danger'} %}
+{% block page_header %}
+{% set actions %}<a class="btn btn-outline" href="/invoices/{{ invoice.id }}/pdf">{{ i.icon('download') }} {{ 'Download PDF'|t }}</a> <a class="btn btn-outline" href="/invoices/{{ invoice.id }}/xml">{{ i.icon('file') }} {{ 'E-invoice (XRechnung)'|t }}</a>{% endset %}
+{{ ui.page_header({title: kind ~ ' ' ~ invoice.number, badge: invoice.status|t, badge_tone: tones[invoice.status]|default('neutral'), subtitle: invoice.paid_at ? 'Paid on :date'|t({date: invoice.paid_at|d}) : 'Due on :date'|t({date: invoice.due_at|d})}, actions) }}
+{% endblock %}
 {% block content %}
-<div class="page-header"><div><h1>{{ (invoice.type == 'credit_note' ? 'Correction document' : 'Invoice')|t }} {{ invoice.number }} <span class="badge {{ invoice.status|status_class }}">{{ invoice.status|t }}</span></h1><p class="muted"><a href="/invoices">&larr; {{ 'All invoices'|t }}</a></p></div></div>
-{% if cancelled and invoice.status == 'unpaid' %}<div class="alert alert-info">{{ 'The payment was cancelled. You can choose another payment method below.'|t }}</div>{% endif %}
-<p class="actions mb-2"><a class="btn btn-sm btn-outline" href="/invoices/{{ invoice.id }}/pdf">{{ 'Download PDF'|t }}</a> <a class="btn btn-sm btn-outline" href="/invoices/{{ invoice.id }}/xml">{{ 'E-invoice (XRechnung)'|t }}</a>{% if invoice.reference_invoice_id %} · {{ 'Refers to invoice'|t }} <a href="/invoices/{{ invoice.reference_invoice_id }}">#{{ invoice.reference_invoice_id }}</a>{% endif %}</p>
-<div class="grid grid-3">
-    <div class="card" >
-        <div class="card-body">
-            <div class="grid grid-2">
-                <div><strong>{{ company.name }}</strong><div class="small muted message-body">{{ company.address }}</div>{% if company.tax_id %}<div class="small muted">{{ 'VAT ID'|t }}: {{ company.tax_id }}</div>{% endif %}</div>
-                <div><strong>{{ billing.company|default(billing.name|default('')) }}</strong>{% if billing.company %}<div>{{ billing.name }}</div>{% endif %}<div class="small muted">{{ billing.address_line1 }} {{ billing.address_line2 }}<br>{{ billing.postcode }} {{ billing.city }} {{ billing.country }}</div>{% if billing.vat_id %}<div class="small muted">{{ 'VAT ID'|t }}: {{ billing.vat_id }}</div>{% endif %}</div>
+{% if cancelled and invoice.status == 'unpaid' %}<div class="ui-alert alert alert-info" role="status">{{ i.icon('info') }}<div class="ui-alert__body">{{ 'The payment was cancelled. You can choose another payment method below.'|t }}</div></div>{% endif %}
+<div class="fin-layout">
+    <div class="fin-main">
+        <section class="card" aria-labelledby="invoice-details-title">
+            <div class="ui-card__header card-header"><h2 id="invoice-details-title">{{ 'Details'|t }}</h2>{% if invoice.reference_invoice_id %}<span class="ui-card__meta">{{ 'Refers to invoice'|t }} <a href="/invoices/{{ invoice.reference_invoice_id }}">#{{ invoice.reference_invoice_id }}</a></span>{% endif %}</div>
+            <div class="ui-card__body card-body">
+                <div class="fin-parties">
+                    <div><strong>{{ company.name }}</strong><address>{{ company.address }}{% if company.tax_id %}<br>{{ 'VAT ID'|t }}: {{ company.tax_id }}{% endif %}</address></div>
+                    <div><strong>{{ billing.company|default(billing.name|default('')) }}</strong>{% if billing.company|default('') %}<div>{{ billing.name|default('') }}</div>{% endif %}<address>{{ billing.address_line1|default('') }} {{ billing.address_line2|default('') }}<br>{{ billing.postcode|default('') }} {{ billing.city|default('') }}{% if billing.country|default('') %}<br>{{ billing.country }}{% endif %}{% if billing.vat_id|default('') %}<br>{{ 'VAT ID'|t }}: {{ billing.vat_id }}{% endif %}</address></div>
+                </div>
+                <dl class="ui-dl mt-2">
+                    <dt>{{ 'Invoice date'|t }}</dt><dd>{{ invoice.created_at|d }}</dd>
+                    <dt>{{ 'Due date'|t }}</dt><dd>{{ invoice.due_at|d }}</dd>
+                    {% if invoice.paid_at %}<dt>{{ 'Paid on'|t }}</dt><dd>{{ invoice.paid_at|d }}</dd>{% endif %}
+                    <dt>{{ 'Type'|t }}</dt><dd>{{ invoice.type|humanize|t }}</dd>
+                </dl>
             </div>
-            <dl class="details mt-2">
-                <dt>{{ 'Invoice date'|t }}</dt><dd>{{ invoice.created_at|d }}</dd>
-                <dt>{{ 'Due date'|t }}</dt><dd>{{ invoice.due_at|d }}</dd>
-                {% if invoice.paid_at %}<dt>{{ 'Paid on'|t }}</dt><dd>{{ invoice.paid_at|d }}</dd>{% endif %}
-            </dl>
-        </div>
-        <div class="table-wrap"><table class="table">
-            <thead><tr><th>{{ 'Description'|t }}</th><th class="text-right">{{ 'Tax'|t }}</th><th class="text-right">{{ 'Net'|t }}</th></tr></thead>
-            <tbody>
-                {% for item in items %}<tr><td>{{ item.description }}</td><td class="text-right">{{ item.tax_rate_bp|percent }}</td><td class="text-right">{{ item.total|money(invoice.currency) }}</td></tr>{% endfor %}
-                <tr><td colspan="2" class="text-right">{{ 'Subtotal'|t }}</td><td class="text-right">{{ invoice.subtotal|money(invoice.currency) }}</td></tr>
-                <tr><td colspan="2" class="text-right">{{ 'Tax'|t }}</td><td class="text-right">{{ invoice.tax|money(invoice.currency) }}</td></tr>
-                <tr><td colspan="2" class="text-right"><strong>{{ 'Total'|t }}</strong></td><td class="text-right"><strong>{{ invoice.total|money(invoice.currency) }}</strong></td></tr>
-                {% if invoice.tax_note %}<tr><td colspan="3" class="small muted">{{ invoice.tax_note }}</td></tr>{% endif %}
-                {% if invoice.amount_refunded > 0 %}<tr><td colspan="2" class="text-right">{{ 'Refunded'|t }}</td><td class="text-right">−{{ invoice.amount_refunded|money(invoice.currency) }}</td></tr>{% endif %}
-            </tbody>
-        </table></div>
+            <div class="ui-table-wrap table-wrap" role="region" aria-label="{{ 'Line items'|t }}" tabindex="0">
+            <table class="ui-table table">
+                <caption class="sr-only">{{ 'Line items'|t }}</caption>
+                <thead><tr><th scope="col">{{ 'Description'|t }}</th><th scope="col" class="is-numeric">{{ 'Tax'|t }}</th><th scope="col" class="is-numeric">{{ 'Net'|t }}</th></tr></thead>
+                <tbody>
+                    {% for item in items %}<tr><td>{{ item.description }}</td><td class="is-numeric">{{ item.tax_rate_bp|percent }}</td><td class="is-numeric">{{ item.total|money(invoice.currency) }}</td></tr>{% endfor %}
+                </tbody>
+                <tfoot class="fin-totals">
+                    <tr><td colspan="2" class="is-numeric">{{ 'Subtotal'|t }}</td><td class="is-numeric">{{ invoice.subtotal|money(invoice.currency) }}</td></tr>
+                    <tr><td colspan="2" class="is-numeric">{{ 'Tax'|t }}</td><td class="is-numeric">{{ invoice.tax|money(invoice.currency) }}</td></tr>
+                    <tr class="is-total"><td colspan="2" class="is-numeric">{{ 'Total'|t }}</td><td class="is-numeric">{{ invoice.total|money(invoice.currency) }}</td></tr>
+                    {% if invoice.amount_refunded > 0 %}<tr><td colspan="2" class="is-numeric">{{ 'Refunded'|t }}</td><td class="is-numeric">−{{ invoice.amount_refunded|money(invoice.currency) }}</td></tr>{% endif %}
+                    {% if invoice.tax_note %}<tr><td colspan="3" class="small muted">{{ invoice.tax_note }}</td></tr>{% endif %}
+                </tfoot>
+            </table>
+            </div>
+        </section>
     </div>
-    <div>
+    <aside class="fin-aside" aria-label="{{ 'Payment'|t }}">
         {% if invoice.status == 'unpaid' %}
-        <div class="card">
-            <div class="card-header"><h2>{{ 'Pay invoice'|t }}</h2></div>
-            <div class="card-body">
-                {% for key, gateway in gateways %}
-                    <form method="post" action="/invoices/{{ invoice.id }}/pay" class="mt-1">
-                        {{ csrf_field() }}
-                        <input type="hidden" name="gateway" value="{{ key }}">
-                        <button class="btn btn-primary btn-block" type="submit">{{ 'Pay with :method'|t({method: gateway.label|t}) }}</button>
-                    </form>
-                {% else %}
-                    <p class="muted">{{ 'No online payment method is available for this invoice. Please contact support.'|t }}</p>
-                {% endfor %}
+        <section class="card ui-card--aside" aria-labelledby="pay-title">
+            <div class="ui-card__header card-header"><h2 id="pay-title">{{ 'Pay invoice'|t }}</h2><span class="ui-card__meta"><strong>{{ invoice.total|money(invoice.currency) }}</strong></span></div>
+            <div class="ui-card__body card-body">
+                {% if gateways is not empty %}
+                <form method="post" action="/invoices/{{ invoice.id }}/pay" class="fin-pay-methods">
+                    {{ csrf_field() }}
+                    <div class="ui-radio-cards" role="radiogroup" aria-labelledby="pay-title">
+                    {% for key, gateway in gateways %}
+                        <label class="ui-radio-card">
+                            <input type="radio" name="gateway" value="{{ key }}" required{% if loop.first %} checked{% endif %}>
+                            {{ i.icon(key == 'credit' ? 'wallet' : (key == 'paypal' ? 'globe' : 'card')) }}
+                            <span><strong>{{ gateway.label|t }}</strong><span class="small muted">{% if key == 'credit' %}{{ 'Settled immediately from your balance of :balance.'|t({balance: auth_user.creditBalance|money(invoice.currency)}) }}{% else %}{{ 'You are redirected to the payment provider.'|t }}{% endif %}</span></span>
+                        </label>
+                    {% endfor %}
+                    </div>
+                    <button class="btn btn-primary btn-block" type="submit">{{ i.icon('lock') }} {{ 'Pay now'|t }}</button>
+                </form>
                 <p class="help mt-2">{{ 'You will be redirected to the payment provider. Your invoice is updated as soon as the provider confirms the payment.'|t }}</p>
+                {% else %}
+                <p class="muted">{{ 'No online payment method is available for this invoice. Please contact support.'|t }}</p>
+                {% endif %}
             </div>
-        </div>
+        </section>
         {% endif %}
+        <section class="card ui-card--aside" aria-labelledby="documents-title">
+            <div class="ui-card__header card-header"><h2 id="documents-title">{{ 'Documents'|t }}</h2></div>
+            <div class="ui-card__body card-body">
+                <div class="fin-docs">
+                    <a class="btn btn-outline" href="/invoices/{{ invoice.id }}/pdf">{{ i.icon('download') }} PDF</a>
+                    <a class="btn btn-outline" href="/invoices/{{ invoice.id }}/xml">{{ i.icon('code-xml') }} XRechnung</a>
+                </div>
+                <p class="help mt-1">{{ 'The PDF is the invoice for your records; the XRechnung file is the electronic invoice for accounting software.'|t }}</p>
+            </div>
+        </section>
         {% if transactions|length > 0 %}
-        <div class="card">
-            <div class="card-header"><h2>{{ 'Payments'|t }}</h2></div>
-            <ul class="timeline card-body">
-                {% for t in transactions %}<li>{{ t.created_at|dt }} · {{ t.gateway|humanize|t }} · {{ t.type == 'refund' ? '−' : '' }}{{ t.amount|money(t.currency) }} <span class="badge {{ t.status|status_class }}">{{ t.status|t }}</span></li>{% endfor %}
-            </ul>
-        </div>
+        <section class="card ui-card--aside" aria-labelledby="payments-title">
+            <div class="ui-card__header card-header"><h2 id="payments-title">{{ 'Payments'|t }}</h2></div>
+            <div class="ui-card__body card-body">
+                <ul class="fin-payments">
+                    {% for t in transactions %}
+                    <li>
+                        <span>{{ t.gateway|humanize|t }}{% if t.type == 'refund' %} <span class="ui-badge badge badge-info">{{ 'refund'|t }}</span>{% endif %}</span>
+                        <span class="ui-amount{{ t.type == 'refund' ? ' ui-amount--negative' : '' }}">{{ t.type == 'refund' ? '−' : '' }}{{ t.amount|money(t.currency) }}</span>
+                        <span class="fin-payments__meta">{{ t.created_at|dt }} · <span class="ui-badge badge {{ t.status|status_class }}">{{ t.status|t }}</span></span>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </section>
         {% endif %}
-    </div>
+    </aside>
 </div>
 {% endblock %}

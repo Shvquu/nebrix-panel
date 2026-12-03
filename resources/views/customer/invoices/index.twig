@@ -1,58 +1,164 @@
 {% extends 'layouts/customer.twig' %}
 {% import 'macros/forms.twig' as f %}
+{% import 'macros/ui.twig' as ui %}
+{% import 'macros/icons.twig' as i %}
 {% block title %}{{ 'Invoices'|t }}{% endblock %}
-{% block styles %}<link rel="stylesheet" href="{{ asset('css/dashboard.css') }}">{% endblock %}
-{% block content %}
-{% import 'macros/icons.twig' as icons %}
+{% block styles %}<link rel="stylesheet" href="{{ asset('css/finance.css') }}">{% endblock %}
+{% set breadcrumbs = [{label: 'Dashboard'|t, href: '/dashboard'}, {label: 'Invoices'|t}] %}
 {# Own unpaid invoices that account credit may pay (bulk payment); the server checks every invoice again. #}
-{% set payable = setting('payments.credit.enabled') ? invoices|filter(x => x.status == 'unpaid' and x.total > 0 and x.type not in ['credit', 'gift_card']) : [] %}
-<div class="page-header"><div><h1>{{ 'Invoices'|t }}</h1><p class="muted">{{ 'Account credit'|t }}: <strong>{{ auth_user.creditBalance|money }}</strong></p></div>
-    {% if setting('payments.credit.enabled') %}
-    <form method="post" action="/invoices/top-up" class="filters" id="top-up" novalidate>
-        {{ csrf_field() }}
-        {{ f.input('amount', 'Top up credit', '20.00', 'text', {inputmode: 'decimal'}) }}
-        <button class="btn btn-outline" type="submit">{{ 'Create top-up invoice'|t }}</button>
+{% set credit_enabled = setting('payments.credit.enabled') %}
+{% set payable = credit_enabled ? invoices|filter(x => x.status == 'unpaid' and x.total > 0 and x.type not in ['credit', 'gift_card']) : [] %}
+{% set now = date('now')|date('Y-m-d H:i:s', 'UTC') %}
+{% set currency = setting('general.default_currency') ?: 'EUR' %}
+{% set open = invoices|filter(x => x.status == 'unpaid') %}
+{% set overdue = open|filter(x => x.due_at < now) %}
+{% set open_total = 0 %}{% for x in open %}{% set open_total = open_total + x.total %}{% endfor %}
+{% set status_filter = app_query('status') in ['unpaid', 'paid', 'refunded', 'cancelled'] ? app_query('status') : '' %}
+{% set year_filter = app_query('year') matches '/^\\d{4}$/' ? app_query('year') : '' %}
+{% set years = [] %}{% for x in invoices %}{% set y = x.created_at|date('Y') %}{% if y not in years %}{% set years = years|merge([y]) %}{% endif %}{% endfor %}
+{% set shown = invoices|filter(x => (status_filter == '' or x.status == status_filter) and (year_filter == '' or x.created_at|date('Y') == year_filter)) %}
+{% set counts = {'': invoices|length, unpaid: open|length, paid: invoices|filter(x => x.status == 'paid')|length, refunded: invoices|filter(x => x.status == 'refunded')|length, cancelled: invoices|filter(x => x.status == 'cancelled')|length} %}
+{% block page_header %}
+{% set actions %}{% if credit_enabled %}<a class="btn btn-outline" href="/wallet">{{ i.icon('wallet') }} {{ 'Wallet'|t }}</a> {% endif %}{% if open is not empty %}<a class="btn btn-primary" href="/invoices/{{ (overdue is not empty ? overdue : open)|first.id }}">{{ i.icon('card') }} {{ 'Pay now'|t }}</a>{% endif %}{% endset %}
+{{ ui.page_header({title: 'Invoices'|t, subtitle: 'Your invoices, their payment status and your spending.'|t}, actions) }}
+{% endblock %}
+{% block content %}
+{% import 'macros/empty.twig' as nxe %}
+<div class="ui-kpis">
+    <div class="ui-card ui-kpi" data-tone="{{ open is not empty ? 'warning' : 'success' }}">
+        <span class="ui-kpi__icon">{{ i.icon('invoice') }}</span>
+        <span class="ui-kpi__label">{{ 'Open invoices'|t }}</span>
+        <span class="ui-kpi__value">{{ open|length }}</span>
+        <span class="ui-kpi__hint">{{ open is not empty ? 'Open amount: :amount'|t({amount: open_total|money(currency)}) : 'Everything is paid.'|t }}</span>
+    </div>
+    <div class="ui-card ui-kpi" data-tone="{{ overdue is not empty ? 'danger' : 'success' }}">
+        <span class="ui-kpi__icon">{{ i.icon(overdue is not empty ? 'triangle-alert' : 'circle-check') }}</span>
+        <span class="ui-kpi__label">{{ 'Overdue'|t }}</span>
+        <span class="ui-kpi__value">{{ overdue|length }}</span>
+        <span class="ui-kpi__hint">{{ overdue is not empty ? 'Oldest due on :date'|t({date: (overdue|last).due_at|d}) : 'No invoice is overdue.'|t }}</span>
+    </div>
+    {% if credit_enabled %}
+    <a class="ui-card ui-kpi" data-tone="{{ auth_user.creditBalance < 0 ? 'danger' : 'accent' }}" href="/wallet">
+        <span class="ui-kpi__icon">{{ i.icon('wallet') }}</span>
+        <span class="ui-kpi__label">{{ 'Account credit'|t }}</span>
+        <span class="ui-kpi__value">{{ auth_user.creditBalance|money(currency) }}</span>
+        <span class="ui-kpi__hint">{{ 'Open the wallet'|t }}</span>
+    </a>
+    {% endif %}
+    <div class="ui-card ui-kpi">
+        <span class="ui-kpi__icon">{{ i.icon('trend') }}</span>
+        <span class="ui-kpi__label">{{ 'Spent in the last 12 months'|t }}</span>
+        <span class="ui-kpi__value">{{ spending.total|money(spending.currency) }}</span>
+        <span class="ui-kpi__hint">{{ 'Paid invoices incl. VAT.'|t }}</span>
+    </div>
+</div>
+
+{{ include('customer/services/_bulk_results.twig', {results: bulk_results, title: 'Results of the credit payment'|t}) }}
+
+<div class="fin-toolbar">
+    <nav class="ui-tabs ui-tabs--segmented" aria-label="{{ 'Invoice status'|t }}">
+        {% for key, label in {'': 'All', unpaid: 'Unpaid', paid: 'Paid', refunded: 'Refunded', cancelled: 'Cancelled'} %}
+        <a href="{{ query({status: key ?: null, page: null}) ?: '/invoices' }}"{% if status_filter == key %} aria-current="page"{% endif %}>{{ label|t }} <span class="ui-tabs__count">{{ counts[key] }}</span></a>
+        {% endfor %}
+    </nav>
+    {% if years|length > 1 or year_filter %}
+    <form method="get" action="/invoices" class="ui-filters" role="search" aria-label="{{ 'Filter invoices'|t }}">
+        {% if status_filter %}<input type="hidden" name="status" value="{{ status_filter }}">{% endif %}
+        {% set year_options = {'': 'All years'} %}{% for y in years %}{% set year_options = year_options|merge({(y): y}) %}{% endfor %}
+        {{ f.select('year', 'Year', year_options, year_filter, {'data-autosubmit': true}) }}
+        <button class="btn btn-outline" type="submit">{{ 'Filter'|t }}</button>
     </form>
     {% endif %}
 </div>
-{{ include('customer/services/_bulk_results.twig', {results: bulk_results, title: 'Results of the credit payment'|t}) }}
+
 {% if payable is not empty %}
-<form id="bulk-invoices" class="p-card dash-bulkbar" method="post" action="/invoices/bulk-pay" data-bulk-form data-balance="{{ auth_user.creditBalance }}" data-currency="{{ setting('general.default_currency') ?: 'EUR' }}">
+<form id="bulk-invoices" class="card fin-bulkbar" method="post" action="/invoices/bulk-pay" data-bulk-form data-balance="{{ auth_user.creditBalance }}" data-currency="{{ currency }}">
     {{ csrf_field() }}
-    <label class="dash-bulk-all" data-bulk-all-wrap hidden><input type="checkbox" data-bulk-all> {{ 'Select all open invoices'|t }}</label>
+    <label class="fin-bulk-all" data-bulk-all-wrap hidden><input type="checkbox" data-bulk-all> {{ 'Select all open invoices'|t }}</label>
     <span class="small muted" data-bulk-count data-none="{{ 'Select open invoices to pay them together with your account credit.'|t }}" data-some="{{ ':count selected'|t }}" aria-live="polite">{{ 'Select open invoices to pay them together with your account credit.'|t }}</span>
-    <span class="small">{{ 'Selected'|t }}: <strong data-bulk-total>–</strong> · {{ 'Account credit'|t }}: <strong>{{ auth_user.creditBalance|money }}</strong></span>
+    <span class="small fin-bulk-sum">{{ 'Selected'|t }}: <strong data-bulk-total>–</strong> · {{ 'Account credit'|t }}: <strong>{{ auth_user.creditBalance|money(currency) }}</strong></span>
     <span class="small text-danger hidden" data-bulk-warning>{{ 'Your credit does not cover all selected invoices; the oldest are paid first.'|t }}</span>
-    <div class="dash-bulk-actions">
-        <button type="submit" class="btn btn-sm btn-primary" data-bulk-action data-confirm-action="{{ 'Pay the selected invoices with your account credit?'|t }}">{{ icons.icon('wallet') }} {{ 'Pay selected with credit'|t }}</button>
+    <div class="fin-bulk-actions">
+        <button type="submit" class="btn btn-sm btn-primary" data-bulk-action data-confirm-action="{{ 'Pay the selected invoices with your account credit?'|t }}">{{ i.icon('wallet') }} {{ 'Pay selected with credit'|t }}</button>
     </div>
 </form>
 {% endif %}
-{{ include('customer/invoices/_spending.twig', {spending: spending}) }}
-<div class="card"><div class="table-wrap"><table class="table">
-    <thead><tr>{% if payable is not empty %}<th class="dash-select-col"><span class="sr-only">{{ 'Selection'|t }}</span></th>{% endif %}<th>{{ 'Number'|t }}</th><th>{{ 'Type'|t }}</th><th>{{ 'Date'|t }}</th><th>{{ 'Due'|t }}</th><th class="text-right">{{ 'Total'|t }}</th><th>{{ 'Status'|t }}</th><th></th></tr></thead>
-    <tbody>
-    {% for i in invoices %}
-        <tr>{% if payable is not empty %}<td class="dash-select-col">{% if i in payable %}<input type="checkbox" class="dash-select" name="invoices[]" value="{{ i.id }}" form="bulk-invoices" data-bulk-item data-amount="{{ i.total }}" aria-label="{{ 'Select :name'|t({name: i.number}) }}">{% endif %}</td>{% endif %}<td class="mono">{{ i.number }}</td><td>{{ i.type|humanize|t }}</td><td>{{ i.created_at|d }}</td><td>{{ i.due_at|d }}</td><td class="text-right">{{ i.total|money(i.currency) }}</td>
-            <td><span class="badge {{ i.status|status_class }}">{{ i.status|t }}</span></td>
-            <td class="actions"><a class="btn btn-sm {{ i.status == 'unpaid' ? 'btn-primary' : 'btn-outline' }}" href="/invoices/{{ i.id }}">{{ i.status == 'unpaid' ? 'Pay now'|t : 'View'|t }}</a></td></tr>
-    {% else %}<tr><td colspan="7" class="empty">{{ 'No invoices yet.'|t }}</td></tr>{% endfor %}
-    </tbody>
-</table></div></div>
-{% if shared_invoices is not empty %}
+
+{% set cols = payable is not empty ? 7 : 6 %}
 <div class="card">
-    <div class="card-header"><h2>{{ 'Invoices of shared accounts'|t }}</h2></div>
-    <div class="table-wrap"><table class="table">
-        <thead><tr><th>{{ 'Number'|t }}</th><th>{{ 'Account'|t }}</th><th>{{ 'Due'|t }}</th><th class="text-right">{{ 'Total'|t }}</th><th>{{ 'Status'|t }}</th><th></th></tr></thead>
+    <div class="ui-table-wrap table-wrap" role="region" aria-label="{{ 'Invoices'|t }}" tabindex="0">
+    <table class="ui-table ui-table--stack table">
+        <caption class="sr-only">{{ 'Invoices'|t }}</caption>
+        <thead><tr>
+            {% if payable is not empty %}<th scope="col" class="ui-table__select"><span class="sr-only">{{ 'Selection'|t }}</span></th>{% endif %}
+            <th scope="col">{{ 'Number'|t }}</th>
+            <th scope="col" data-priority="2">{{ 'Date'|t }}</th>
+            <th scope="col" data-priority="3">{{ 'Due'|t }}</th>
+            <th scope="col" class="is-numeric">{{ 'Total'|t }}</th>
+            <th scope="col">{{ 'Status'|t }}</th>
+            <th scope="col"><span class="sr-only">{{ 'Actions'|t }}</span></th>
+        </tr></thead>
         <tbody>
-        {% for i in shared_invoices %}
-            <tr><td class="mono">{{ i.number }}</td><td>{{ i.owner_name }}</td><td>{{ i.due_at|d }}</td><td class="text-right">{{ i.total|money(i.currency) }}</td>
-                <td><span class="badge {{ i.status|status_class }}">{{ i.status|t }}</span></td>
-                <td class="actions"><a class="btn btn-sm {{ i.status == 'unpaid' ? 'btn-primary' : 'btn-outline' }}" href="/invoices/{{ i.id }}">{{ i.status == 'unpaid' ? 'Pay now'|t : 'View'|t }}</a></td></tr>
+        {% for inv in shown %}
+            <tr>
+                {% if payable is not empty %}<td class="ui-table__select">{% if inv in payable %}<input type="checkbox" class="fin-select" name="invoices[]" value="{{ inv.id }}" form="bulk-invoices" data-bulk-item data-amount="{{ inv.total }}" aria-label="{{ 'Select :name'|t({name: inv.number}) }}">{% endif %}</td>{% endif %}
+                <td data-label="{{ 'Number'|t }}"><span class="fin-cell"><a class="mono" href="/invoices/{{ inv.id }}">{{ inv.number }}</a><span class="fin-cell-sub">{{ inv.type|humanize|t }}</span></span></td>
+                <td data-label="{{ 'Date'|t }}" data-priority="2" class="fin-nowrap">{{ inv.created_at|d }}</td>
+                <td data-label="{{ 'Due'|t }}" data-priority="3" class="fin-nowrap{{ inv.status == 'unpaid' and inv.due_at < now ? ' text-danger' : '' }}">{{ inv.due_at|d }}</td>
+                <td data-label="{{ 'Total'|t }}" class="is-numeric">{{ inv.total|money(inv.currency) }}</td>
+                <td data-label="{{ 'Status'|t }}"><span class="ui-badge badge {{ inv.status|status_class }}">{{ inv.status|t }}</span>{% if inv.status == 'unpaid' and inv.due_at < now %} <span class="ui-badge badge badge-danger">{{ 'overdue'|t }}</span>{% endif %}</td>
+                <td data-label="{{ 'Actions'|t }}" class="actions"><a class="btn btn-sm {{ inv.status == 'unpaid' ? 'btn-primary' : 'btn-outline' }}" href="/invoices/{{ inv.id }}">{{ inv.status == 'unpaid' ? 'Pay now'|t : 'View'|t }}</a></td>
+            </tr>
+        {% else %}
+            {% if invoices is empty %}
+            {{ nxe.row(cols, {icon: 'invoice', title: 'No invoices yet.'|t, text: 'Your invoices appear here as soon as you order a service or top up credit.'|t, action: {label: 'Order now'|t, href: '/store'}}) }}
+            {% else %}
+            {{ nxe.row(cols, {icon: 'invoice', title: 'No invoices match the filter.'|t, action: {label: 'Show all invoices'|t, href: '/invoices'}}) }}
+            {% endif %}
         {% endfor %}
         </tbody>
-    </table></div>
+    </table>
+    </div>
 </div>
+
+{% if shared_invoices is not empty %}
+<section class="card" aria-labelledby="shared-invoices-title">
+    <div class="ui-card__header card-header"><h2 id="shared-invoices-title">{{ 'Invoices of shared accounts'|t }}</h2><span class="ui-card__meta">{{ 'Accounts that granted you the billing permission.'|t }}</span></div>
+    <div class="ui-table-wrap table-wrap" role="region" aria-label="{{ 'Invoices of shared accounts'|t }}" tabindex="0">
+    <table class="ui-table ui-table--stack table">
+        <caption class="sr-only">{{ 'Invoices of shared accounts'|t }}</caption>
+        <thead><tr><th scope="col">{{ 'Number'|t }}</th><th scope="col">{{ 'Account'|t }}</th><th scope="col" data-priority="2">{{ 'Due'|t }}</th><th scope="col" class="is-numeric">{{ 'Total'|t }}</th><th scope="col">{{ 'Status'|t }}</th><th scope="col"><span class="sr-only">{{ 'Actions'|t }}</span></th></tr></thead>
+        <tbody>
+        {% for inv in shared_invoices %}
+            <tr>
+                <td data-label="{{ 'Number'|t }}"><a class="mono" href="/invoices/{{ inv.id }}">{{ inv.number }}</a></td>
+                <td data-label="{{ 'Account'|t }}">{{ inv.owner_name }}</td>
+                <td data-label="{{ 'Due'|t }}" data-priority="2" class="fin-nowrap">{{ inv.due_at|d }}</td>
+                <td data-label="{{ 'Total'|t }}" class="is-numeric">{{ inv.total|money(inv.currency) }}</td>
+                <td data-label="{{ 'Status'|t }}"><span class="ui-badge badge {{ inv.status|status_class }}">{{ inv.status|t }}</span></td>
+                <td data-label="{{ 'Actions'|t }}" class="actions"><a class="btn btn-sm {{ inv.status == 'unpaid' ? 'btn-primary' : 'btn-outline' }}" href="/invoices/{{ inv.id }}">{{ inv.status == 'unpaid' ? 'Pay now'|t : 'View'|t }}</a></td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</section>
 {% endif %}
-{% if payable is not empty %}<script src="{{ asset('js/dashboard/bulk.js') }}" defer></script>{% endif %}
+
+{{ include('customer/invoices/_spending.twig', {spending: spending}) }}
+
+{% if credit_enabled %}
+<section class="card" id="top-up" aria-labelledby="top-up-title" tabindex="-1">
+    <div class="ui-card__header card-header"><h2 id="top-up-title">{{ 'Top up credit'|t }}</h2><a class="ui-card__meta" href="/wallet">{{ 'Open the wallet'|t }}</a></div>
+    <div class="ui-card__body card-body">
+        <form method="post" action="/invoices/top-up" class="ui-filters" novalidate>
+            {{ csrf_field() }}
+            {{ f.input('amount', 'Amount', '20.00', 'text', {inputmode: 'decimal', required: true, autocomplete: 'off'}) }}
+            <button class="btn btn-outline" type="submit">{{ 'Create top-up invoice'|t }}</button>
+        </form>
+        <p class="help">{{ 'Between 5 and 1,000. You receive an invoice that you pay online; the credit is booked once the payment is confirmed.'|t }}</p>
+    </div>
+</section>
+{% endif %}
+{% if payable is not empty %}<script src="{{ asset('js/dashboard/bulk.js') }}" defer></script><script src="{{ asset('js/finance.js') }}" defer></script>{% endif %}
 {% endblock %}
