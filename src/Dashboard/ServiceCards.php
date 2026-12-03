@@ -40,6 +40,7 @@ class ServiceCards
         private readonly ServiceRepository $services,
         private readonly TeamService $team,
         private readonly \Nebrix\Provisioning\ProvisionerRegistry $provisioners,
+        private readonly \Nebrix\RemoteConsole\ConsoleSessions $consoles,
     ) {
     }
 
@@ -117,6 +118,8 @@ class ServiceCards
             $game = $games[(int) ($service->attributes['game_id'] ?? 0)] ?? null;
             $label = $labels[$service->id] ?? ['nickname' => null, 'color' => null, 'tags' => []];
             $sharedWith = $shared[$service->id] ?? null;
+            // Owner and team members with the manage permission: labels, bulk actions, console (the server checks again on every request).
+            $canManage = $sharedWith === null || in_array('services.manage', $sharedWith['permissions'], true);
             $card = [
                 'id' => $service->id,
                 'service' => $service,
@@ -126,13 +129,15 @@ class ServiceCards
                 'nickname' => $label['nickname'],
                 'color' => $label['color'],
                 'tags' => $label['tags'],
-                // Owner and team members with the manage permission may change the labels.
-                'can_label' => $sharedWith === null || in_array('services.manage', $sharedWith['permissions'], true),
+                'can_label' => $canManage,
                 // Offered for bulk start/stop/restart (checked again in full by BulkActions).
-                'selectable' => ($sharedWith === null || in_array('services.manage', $sharedWith['permissions'], true))
-                    && $service->isActive() && $this->provisioners->supportsService($service),
+                'selectable' => $canManage && $service->isActive() && $this->provisioners->supportsService($service),
+                // Entries of the row action menu.
+                'console' => $canManage && $this->consoles->supports($service),
+                'credentials' => $service->hasCredentials && $live && ($sharedWith === null || in_array('services.credentials', $sharedWith['permissions'], true)),
                 'category' => $service->category,
                 'group' => ProductCategory::groupOf($service->category),
+                'icon' => ServiceCategories::TILES[ServiceCategories::keyOf($service->category)]['icon'],
                 'game_name' => $service->attributes['game_name'] ?? null,
                 'cover' => $game !== null && $game['image'] !== null ? '/media/games/' . $game['image'] : null,
                 'os' => null,

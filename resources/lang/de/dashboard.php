@@ -20,6 +20,8 @@ return [
     'in :count day|in :count days' => 'in :count Tag|in :count Tagen',
     'Copy :what' => ':what kopieren',
     'Shared by :owner' => 'Geteilt von :owner',
+    'Actions: :name' => 'Aktionen: :name',
+    'Show all :count services' => 'Alle :count Dienste anzeigen',
     'Copied to the clipboard.' => 'In die Zwischenablage kopiert.',
     'Copying failed. Please select the text and copy it manually.' => 'Kopieren fehlgeschlagen. Bitte markieren Sie den Text und kopieren Sie ihn manuell.',
 

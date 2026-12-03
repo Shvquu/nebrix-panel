@@ -52,7 +52,7 @@
 
 {% if cards is not empty %}
 <div data-view-panel="cards">
-    <div class="dash-cards">
+    <div class="ui-service-grid">
         {% for card in cards %}{{ include('customer/services/_card.twig', {card: card, bulk: true}) }}{% endfor %}
     </div>
 </div>
@@ -75,7 +75,7 @@
 {% if shared_cards is not empty %}
 <h2 class="dash-section-title">{{ 'Shared with me'|t }}</h2>
 <div data-view-panel="cards">
-    <div class="dash-cards">
+    <div class="ui-service-grid">
         {% for card in shared_cards %}{{ include('customer/services/_card.twig', {card: card, bulk: true}) }}{% endfor %}
     </div>
 </div>

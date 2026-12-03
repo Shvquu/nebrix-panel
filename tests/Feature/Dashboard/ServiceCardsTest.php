@@ -7,6 +7,7 @@ namespace Nebrix\Tests\Feature\Dashboard;
 use DateTimeImmutable;
 use Nebrix\Dashboard\OsLogo;
 use Nebrix\Integration\IntegrationRepository;
+use Nebrix\Service\ServiceRepository;
 use Nebrix\Tests\FeatureTestCase;
 
 /**
@@ -109,6 +110,63 @@ final class ServiceCardsTest extends FeatureTestCase
         self::assertStringContainsString('Shared by ACME &lt;GmbH&gt;', $body, 'Owner name escaped.');
         self::assertStringNotContainsString('Private server', $body);
         self::assertStringNotContainsString('203.0.113.21', $body);
+    }
+
+    public function testTheRowMenuFollowsThePermissions(): void
+    {
+        $owner = $this->createUser();
+        $integration = $this->app->container()->get(IntegrationRepository::class)->create('proxmox', 'Cluster', true, ['base_url' => 'https://203.0.113.10:8006', 'token_id' => 'a@pve!b', 'verify_tls' => true], ['token_secret' => 'x']);
+        $server = $this->service($owner, ['name' => 'Server', 'integration_id' => $integration, 'config' => ['node' => 'pve1']], ['node' => 'pve1', 'vmid' => 100, 'type' => 'qemu', 'step' => 'done']);
+        $this->app->container()->get(ServiceRepository::class)->setCredentials($server, ['user' => 'root', 'password' => 'secret-value']);
+        $domain = $this->service($owner, ['category' => 'domain', 'name' => 'example.de']);
+        $this->actingAs($owner);
+
+        $body = $this->get('/services')->body();
+        self::assertStringContainsString('id="service-menu-' . $server . '"', $body, 'Row action menu.');
+        self::assertStringContainsString('href="/services/' . $server . '/console"', $body);
+        self::assertStringContainsString('href="/services/' . $server . '/credentials"', $body);
+        self::assertStringNotContainsString('href="/services/' . $domain . '/console"', $body, 'No console for domains.');
+        self::assertStringNotContainsString('href="/services/' . $domain . '/credentials"', $body);
+        self::assertStringNotContainsString('secret-value', $body);
+        self::assertStringContainsString('data-label-edit', $body);
+
+        $viewer = $this->createUser();
+        $this->member($owner, $viewer, ['services.view'], [$server]);
+        $this->actingAs($viewer);
+        $body = $this->get('/services')->body();
+        self::assertStringContainsString('href="/services/' . $server . '"', $body);
+        self::assertStringNotContainsString('href="/services/' . $server . '/console"', $body, 'View permission only: no console.');
+        self::assertStringNotContainsString('href="/services/' . $server . '/credentials"', $body);
+        self::assertStringNotContainsString('data-label-edit', $body);
+
+        $manager = $this->createUser();
+        $this->member($owner, $manager, ['services.view', 'services.manage', 'services.credentials'], [$server]);
+        $this->actingAs($manager);
+        $body = $this->get('/services')->body();
+        self::assertStringContainsString('href="/services/' . $server . '/console"', $body);
+        self::assertStringContainsString('href="/services/' . $server . '/credentials"', $body);
+    }
+
+    public function testTheDashboardShowsTheFirstCardsAndTheSharedOnes(): void
+    {
+        $owner = $this->createUser();
+        $member = $this->createUser();
+        for ($i = 1; $i <= 7; $i++) {
+            $this->service($member, ['name' => 'Own ' . $i]);
+        }
+        $this->service($member, ['name' => 'Ended', 'status' => 'terminated']);
+        $shared = $this->service($owner, ['name' => 'Shared server']);
+        $this->member($owner, $member, ['services.view'], [$shared]);
+        $this->actingAs($member);
+
+        $body = $this->get('/dashboard')->body();
+        preg_match_all('/data-service-card="(\d+)"/', $body, $m);
+        self::assertCount(6, $m[1], 'At most six cards on the dashboard.');
+        self::assertStringContainsString('Show all 8 services', $body, 'Own and shared, ended ones left out.');
+        self::assertStringNotContainsString('Ended', $body);
+
+        $this->actingAs($this->createUser());
+        self::assertStringContainsString('Order your first service', $this->get('/dashboard')->body(), 'Empty state.');
     }
 
     public function testCustomersWithoutServicesSeeTheEmptyState(): void

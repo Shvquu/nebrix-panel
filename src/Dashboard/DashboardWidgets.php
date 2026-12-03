@@ -27,6 +27,9 @@ use Nebrix\Status\StatusService;
  */
 class DashboardWidgets
 {
+    /** Cards of the services overview; the rest is one click away on /services. */
+    public const SERVICE_CARDS = 6;
+
     /** @var array<int, array<string, mixed>|null> onboarding of the current page (set by available(), used once by data()) */
     private array $onboardingMemo = [];
 
@@ -158,17 +161,14 @@ class DashboardWidgets
         $this->onboardingMemo = [];
 
         if (in_array('services', $visible, true)) {
-            // Services by portal group; order buttons for the categories that can be ordered.
-            $groups = ProductCategory::groups();
-            $byGroup = array_fill_keys(array_keys($groups), []);
-            foreach ($this->cards->build($active()) as $card) {
-                $byGroup[$card['group']][] = $card;
+            // Own services first, then the ones shared with the user; one card build for both (one set of queries).
+            $map = [];
+            foreach ($shared() as $entry) {
+                $map[$entry['service']->id] = ['owner' => $entry['owner'], 'permissions' => $entry['permissions']];
             }
-            $orderButtons = [];
-            foreach ($orderable() as $product) {
-                $orderButtons[ProductCategory::groupOf((string) $product['category'])][(string) $product['category']] = ProductCategory::labels()[(string) $product['category']] ?? (string) $product['category'];
-            }
-            $data += ['groups' => $groups, 'by_group' => $byGroup, 'orderable' => $orderButtons];
+            $cards = $this->cards->build([...$active(), ...array_map(static fn (array $entry): Service => $entry['service'], $shared())], $map);
+            $data['service_cards'] = array_slice($cards, 0, self::SERVICE_CARDS);
+            $data['service_cards_more'] = max(0, count($cards) - self::SERVICE_CARDS);
         }
 
         if (in_array('payments', $visible, true)) {
