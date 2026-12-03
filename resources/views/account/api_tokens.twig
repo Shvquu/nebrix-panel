@@ -47,7 +47,7 @@
                     <td data-label="{{ 'Expires'|t }}">{{ token.expiresAt|dt }}</td>
                     <td class="actions">
                         {% if active %}
-                        <form method="post" action="/account/api-tokens/{{ token.id }}/revoke" data-confirm="{{ 'Revoke this token? Applications using it stop working immediately.'|t }}" data-confirm-tone="danger" data-confirm-ok="{{ 'Revoke'|t }}">
+                        <form method="post" action="/account/api-tokens/{{ token.id }}/revoke" data-confirm="{{ 'Revoke this token? Applications using it stop working immediately.'|t }}">
                             {{ csrf_field() }}
                             <button class="ui-btn ui-btn--sm ui-btn--danger" type="submit">{{ 'Revoke'|t }}</button>
                         </form>

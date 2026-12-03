@@ -55,7 +55,7 @@
                             <button class="ui-btn ui-btn--sm ui-btn--primary" type="submit">{{ 'Save'|t }}</button>
                         </form>
                     </details>
-                    <form method="post" action="/account/team/{{ m.id }}/remove" class="inline" data-confirm="{{ 'Remove this team member? Access ends immediately.'|t }}" data-confirm-tone="danger" data-confirm-ok="{{ 'Remove'|t }}">
+                    <form method="post" action="/account/team/{{ m.id }}/remove" class="inline" data-confirm="{{ 'Remove this team member? Access ends immediately.'|t }}">
                         {{ csrf_field() }}
                         <button class="ui-btn ui-btn--sm ui-btn--danger" type="submit">{{ i.icon('trash') }} {{ 'Remove'|t }}</button>
                     </form>
@@ -79,7 +79,7 @@
                         <td data-label="{{ 'Account'|t }}">{{ m.company ?: (m.first_name ~ ' ' ~ m.last_name)|trim ?: m.owner_email }}</td>
                         <td data-label="{{ 'Permissions'|t }}">{% for p in m.permission_list %}<span class="ui-badge" data-tone="neutral">{{ permissions[p]|t }}</span> {% endfor %}</td>
                         <td class="actions">
-                            <form method="post" action="/account/team/memberships/{{ m.id }}/leave" data-confirm="{{ 'Leave this account? You lose access to its services.'|t }}" data-confirm-tone="danger" data-confirm-ok="{{ 'Leave'|t }}">
+                            <form method="post" action="/account/team/memberships/{{ m.id }}/leave" data-confirm="{{ 'Leave this account? You lose access to its services.'|t }}">
                                 {{ csrf_field() }}
                                 <button class="ui-btn ui-btn--sm" type="submit">{{ i.icon('log-out') }} {{ 'Leave'|t }}</button>
                             </form>

@@ -34,7 +34,7 @@
                 <p class="acct-form-note">{{ 'The order and visibility of the dashboard widgets are stored for your account.'|t }}</p>
                 <div class="ui-actions">
                     <a class="ui-btn" href="/dashboard?customize=1#customize">{{ i.icon('sliders-horizontal') }} {{ 'Customize dashboard'|t }}</a>
-                    <form method="post" action="/dashboard/layout/reset" data-confirm="{{ 'Restore the default dashboard?'|t }}" data-confirm-ok="{{ 'Restore default'|t }}">{{ csrf_field() }}<button class="ui-btn ui-btn--ghost" type="submit">{{ i.icon('refresh-cw') }} {{ 'Restore default'|t }}</button></form>
+                    <form method="post" action="/dashboard/layout/reset" data-confirm="{{ 'Restore the default dashboard?'|t }}">{{ csrf_field() }}<button class="ui-btn ui-btn--ghost" type="submit">{{ i.icon('refresh-cw') }} {{ 'Restore default'|t }}</button></form>
                 </div>
             </div>
         </div>

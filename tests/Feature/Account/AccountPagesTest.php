@@ -83,7 +83,7 @@ final class AccountPagesTest extends FeatureTestCase
         $keys = $this->get('/account/ssh-keys')->body();
         self::assertStringContainsString('<table class="ui-table ui-table--stack table">', $keys);
         self::assertStringContainsString('<td data-label="Name"><strong>Laptop</strong>', $keys);
-        self::assertStringContainsString('data-confirm="Delete this SSH key? Servers that already have it keep it." data-confirm-tone="danger"', $keys);
+        self::assertStringContainsString('data-confirm="Delete this SSH key? Servers that already have it keep it."', $keys);
 
         $tokens = $this->get('/account/api-tokens')->body();
         self::assertStringContainsString('You have not created any API tokens yet.', $tokens);

@@ -60,7 +60,7 @@
         </div>
         {% if partner.status == 'active' %}
         <div class="ui-card__footer">
-            <form method="post" action="/account/partner/payout" data-confirm="{{ 'Request a payout of all payable commissions?'|t }}" data-confirm-ok="{{ 'Request payout'|t }}">
+            <form method="post" action="/account/partner/payout" data-confirm="{{ 'Request a payout of all payable commissions?'|t }}">
                 {{ csrf_field() }}
                 <button class="ui-btn ui-btn--primary" type="submit"{% if balance.payable < minimum or partner.iban_last4 is null %} disabled{% endif %}>{{ i.icon('wallet') }} {{ 'Request payout'|t }}</button>
                 {% if partner.iban_last4 is null %}<span class="acct-form-note">{{ 'Store your payout details first.'|t }}</span>{% elseif balance.payable < minimum %}<span class="acct-form-note">{{ 'Available from :amount payable commissions.'|t({amount: minimum|money(currency)}) }}</span>{% endif %}

@@ -28,7 +28,7 @@
                     <td data-label="{{ 'Added'|t }}">{{ key.created_at|dt }}</td>
                     <td data-label="{{ 'Last used'|t }}">{{ key.last_used_at ? key.last_used_at|dt : '–' }}</td>
                     <td class="actions">
-                        <form method="post" action="/account/ssh-keys/{{ key.id }}/delete" data-confirm="{{ 'Delete this SSH key? Servers that already have it keep it.'|t }}" data-confirm-tone="danger" data-confirm-ok="{{ 'Delete'|t }}">
+                        <form method="post" action="/account/ssh-keys/{{ key.id }}/delete" data-confirm="{{ 'Delete this SSH key? Servers that already have it keep it.'|t }}">
                             {{ csrf_field() }}
                             <button class="ui-btn ui-btn--sm ui-btn--danger" type="submit">{{ i.icon('trash') }} {{ 'Delete'|t }}</button>
                         </form>

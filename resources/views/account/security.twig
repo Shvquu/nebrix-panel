@@ -52,7 +52,7 @@
                     <button class="ui-btn" type="submit">{{ i.icon('refresh-cw') }} {{ 'Generate new recovery codes'|t }}</button>
                 </form>
                 <hr class="acct-divider">
-                <form method="post" action="/account/two-factor/disable" novalidate data-confirm="{{ 'Disable two-factor authentication?'|t }}" data-confirm-tone="danger" data-confirm-ok="{{ 'Disable'|t }}">
+                <form method="post" action="/account/two-factor/disable" novalidate data-confirm="{{ 'Disable two-factor authentication?'|t }}">
                     {{ csrf_field() }}
                     {{ f.input('password', 'Password', '', 'password', {autocomplete: 'current-password'}) }}
                     {{ f.input('code', 'Authentication or recovery code', '', 'text', {autocomplete: 'one-time-code'}) }}

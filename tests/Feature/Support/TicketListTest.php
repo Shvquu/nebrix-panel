@@ -89,8 +89,6 @@ final class TicketListTest extends FeatureTestCase
         self::assertStringContainsString('We have &lt;enabled&gt; it.', $page);
         self::assertStringContainsString('via e-mail', $page);
         self::assertStringContainsString('action="/tickets/' . $id . '/close" data-confirm="Close this ticket?"', $page);
-        self::assertStringContainsString('data-confirm-ok="Close ticket"', $page);
-        self::assertStringContainsString('<dialog class="ui-dialog ui-dialog--sm ui-dialog--confirm" data-confirm-dialog', $page, 'Shared confirmation dialog of the layout.');
         self::assertStringContainsString('action="/tickets/' . $id . '/reply"', $page);
         self::assertStringContainsString('name="message"', $page);
         self::assertStringContainsString('Answered', $page, 'Status badge wording for customers.');

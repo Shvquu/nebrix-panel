@@ -8,7 +8,7 @@
 {% block styles %}<link rel="stylesheet" href="{{ asset('css/support.css') }}">{% endblock %}
 {% block page_header %}
 {% set actions %}
-    {% if ticket.status != 'closed' %}<form method="post" action="/tickets/{{ ticket.id }}/close" data-confirm="{{ 'Close this ticket?'|t }}" data-confirm-title="{{ 'Close ticket'|t }}" data-confirm-ok="{{ 'Close ticket'|t }}">{{ csrf_field() }}<button class="ui-btn ui-btn--ghost" type="submit">{{ i.icon('circle-check') }} {{ 'Close ticket'|t }}</button></form>{% endif %}
+    {% if ticket.status != 'closed' %}<form method="post" action="/tickets/{{ ticket.id }}/close" data-confirm="{{ 'Close this ticket?'|t }}">{{ csrf_field() }}<button class="ui-btn ui-btn--ghost" type="submit">{{ i.icon('circle-check') }} {{ 'Close ticket'|t }}</button></form>{% endif %}
     <a class="ui-btn ui-btn--primary" href="#reply">{{ i.icon('message-circle') }} {{ 'Reply'|t }}</a>
 {% endset %}
 <div class="ui-page-header">
