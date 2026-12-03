@@ -8,10 +8,10 @@ Plan: `DOCUMENTATION/REDESIGN_PLAN.md` · Audit: `DOCUMENTATION/UI_UX_AUDIT.md` 
 | 2 | Design foundation (tokens, Inter, Lucide-style icons, base component CSS, light/dark contrast test) | **done** – 2026-12-02 |
 | 3 | App shell (navigation definition, collapsible sidebar with persisted state, drawer, top bar with menus, breadcrumbs, page header, admin alignment) | **done** – 2026-12-02 |
 | 4 | Dashboard (welcome strip, KPI row, quick actions, category grid, services, finance, activity feed, status) | **done** – 2026-12-03 |
-| 5 | Customer pages (services, orders, wallet, invoices, transactions, tickets, account, store/cart) | 5.1 service list done – 2026-12-03; rest open |
-| 6 | Integration verification (ordering, payments, renewals, cancellations, actions, live status, tickets, team, referrals, API, 2FA) | open |
-| 7 | Testing (PHPUnit 8.3/8.4, PHPStan, query budgets, screenshot and accessibility checks) | open |
-| 8 | Final review (brief checklist, dead code, asset weight, documentation) | open |
+| 5 | Customer pages (services, orders, wallet, invoices, transactions, tickets, account, store/cart) | **done** – 2026-12-03 |
+| 6 | Integration verification (ordering, payments, renewals, cancellations, actions, live status, tickets, team, referrals, API, 2FA) | **done** – 2026-12-03 (feature tests of every workflow pass; form posts checked in the browser; no real provider was called) |
+| 7 | Testing (PHPUnit 8.3/8.4, PHPStan, query budgets, screenshot and accessibility checks) | **done** – 2026-12-03 |
+| 8 | Final review (brief checklist, dead code, asset weight, documentation) | **done** – 2026-12-03 (two independent reviews, findings fixed) |
 
 ## Phase 2 – design foundation (2026-12-02)
 
@@ -107,3 +107,54 @@ Widget IDs now: `onboarding, kpis, actions, categories, services, finance, activ
 | Item | Done | Deviations |
 |---|---|---|
 | 5.1 Service list | `/services`: breadcrumbs + `ui.page_header` (count subtitle, view toggle, order button), `.ui-filters` bar (search, category select with counts, tag select), status chips (`.ui-tabs--segmented`, links with counts, `aria-current`), bulk bar compact until a selection exists (`bulk.js`, `data-bulk-collapse`; actions stay visible without JS), `nxe.state` empty states, `_table.twig` as `.ui-table` with `data-priority` columns, row menu in `customer/services/_menu.twig` (card + table); `ServiceCards::listing(user, q, tag, category, status)` + `STATUS_FILTERS`; `ServiceController::index` passes `category`/`status`; `ServiceCardsTest::testTheListFiltersByCategoryAndStatusWithCountedChips`; `.p-empty`, `.dash-filter*` removed; screenshots `w51-*` | Status filter keys: `pending` covers pending, provisioning and failed; `cancelled` covers cancelled and terminated (cancelled services are not loaded by `ServiceRepository::forUser`, so the chip usually counts terminated ones). Filters run on the loaded cards – `/services` stays at ≤ 10 statements. |
+
+## Phase 6 – integration (2026-12-03)
+
+All branches of the page teams are merged into one line; no worktree or side branch is left.
+
+| Item | Done | Deviations |
+|---|---|---|
+| 6.1 One confirmation dialog | `ui/confirm.js` + `partials/ui/confirm.twig` serve every `data-confirm` element; the account team's own dialog styles and the second include are removed | Native `confirm()` stays as the fallback in `app.js` when the dialog script is missing. |
+| 6.2 One tab script | `ui/tabs.js` with two contracts: link tabs (`<nav class="ui-tabs" data-ui-tabs>` with `<a href="#panel">`, roles set by the script, optional `data-tabs-hash`) and button tabs (`[role="tablist"][data-ui-tabs]` with `aria-controls`, selection rendered by the server) | `[data-tabs]` of `app.js` stays for the admin area. |
+| 6.3 One wallet link, one transaction query | `Nebrix\Shell\WalletLink` / Twig `wallet_url()`; `TransactionRepository::paginateForUser` and `recentForUser` used by the transactions page and the finance card | – |
+| 6.4 Lists on phones | `.ui-table--stack.ui-table--cards` with `td[data-cell]` on invoices, transactions, wallet, tickets and orders | Hidden column headings stay available to screen readers. |
+| 6.5 Menus in clipping containers | `ui/menu.js` places a panel as fixed (`data-menu-fixed`) when a card, a table wrapper or the viewport would cut it off, between top bar and mobile dock | Found by the review of phase 8; affected the row menu of the service table and of short service cards. |
+| 6.6 Without JavaScript | sign-out button in the sidebar (`<noscript>`), menus open on focus, `noscript.css` shows all panels of button tabs | – |
+
+Provisioning, billing, renewal and payment code was not changed by the redesign: no migration, no setting, no route removed. Changed queries: `CreditService::historyPaginated` (explicit columns, staff marker instead of the staff account), `ActivityFeed` (new), `ServiceCards` (group permission of the owner).
+
+## Phase 7 – testing (2026-12-03)
+
+| Check | Result |
+|---|---|
+| PHPUnit on PHP 8.3 | 1109 tests, 32285 assertions, 9 skipped (need external services), 0 failures |
+| PHPUnit on PHP 8.4 | 1109 tests, 31615 assertions, 10 skipped, 0 failures |
+| PHPStan | no errors |
+| Query budgets (`QueryCountTest`) | `/dashboard` ≤ 26 statements, `/services` ≤ 10 – unchanged |
+| Translations (`TranslationCoverageTest`) | every text of the new templates has a German translation |
+| Browser sweep (Playwright, demo database) | 36 customer pages × desktop 1440 px and phone 390 px: every page answers 200, exactly one `h1`, no console error, no horizontal overflow. The only failing requests were game images missing from the demo storage. |
+| Row menus | 6 services × cards/table × 1440×900, 1280×520, 390×844 on `/services` and `/dashboard`: every panel fully visible and focused |
+| Without JavaScript | dashboard: all three finance panels visible, tab buttons hidden, sign-out reachable |
+| Form posts in the browser (demo database) | product into the cart and removed again, ticket created and shown, open invoice paid from credit (status open → paid), settings saved (theme cookie), dashboard reset through the confirmation dialog (no request before the confirmation, exactly one after it) |
+| Workflows behind the pages | the existing feature tests of ordering, payment webhooks, renewals, cancellation, service actions, live status, team access, referrals, API and two-factor sign-in pass unchanged |
+| Confirmation dialog, theme menu, year filter, tabs with roles | checked in the browser after the first review (see phase 5) |
+
+Not tested: real payment providers, real provisioning back ends and real mail delivery – the redesign did not touch them and the sandbox has no credentials; their existing tests run against mocked responses.
+
+## Phase 8 – final review (2026-12-03)
+
+Two independent read-only reviews, both without a finding that exposed data of other accounts or changed a payment form.
+
+**Review 1 – finance, tickets, account, shell** (fixed): year filter of the invoice list sent a list index; sign-out needed JavaScript; the theme choice "follow the device" was not stored; the credit history query loaded the staff account's e-mail; confirm dialog details (form of the submitter, cancel on close, fallback without `requestSubmit`); bulk payment bar for invoices not on the page; tab roles without JavaScript.
+
+**Review 2 – dashboard, service list** (fixed): internal suspension reason in the activity feed; wrong "Cancellation received" event; trend without real history and in success/danger colours; overdue total across currencies; capped "Upcoming" badge; category counts ignoring filters; ended shared services; "Change setting" link; clipped row menus; finance tabs without JavaScript; console link and bulk selection ignoring the customer group; focus after the label dialog.
+
+Kept on purpose:
+
+* Customers see the priority of their own tickets, including a change by staff.
+* The wallet page shows the reason text of every credit booking, including the one staff enter for a manual adjustment.
+* The default brand colours changed to violet/cyan (also the header colour of e-mails) – only where no colour is configured.
+* Help center and status page keep the public layout (they are reachable without an account) and offer "Back to the panel".
+* The dashboard widget `figures` is gone; its numbers are in the KPI row and the finance card.
+
+Open: none for the redesign. Screenshots of the final state are in `.screenshots/redesign/final/` (not committed).

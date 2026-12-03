@@ -334,7 +334,12 @@
 .dash-finance__autopay { margin: 0; font-size: var(--ui-text-xs); display: flex; gap: .35rem; align-items: flex-start; }
 .dash-finance__autopay .icon { width: 15px; height: 15px; flex-shrink: 0; margin-top: .05rem; }
 .dash-finance__tabs { margin-bottom: .75rem; }
-.dash-finance__tabs [role="tab"] { flex: 1; justify-content: center; }
+.dash-finance__tabs [role="tab"] { flex: 1 1 0; min-width: 0; justify-content: center; }
+/* Three tabs share the width of a phone instead of scrolling the third one out of sight. */
+@media (max-width: 480px) {
+  .dash-finance__tabs { overflow: visible; }
+  .dash-finance__tabs [role="tab"] { flex-wrap: wrap; row-gap: .15rem; padding: .4rem .3rem; font-size: var(--ui-text-xs); white-space: normal; text-align: center; overflow-wrap: anywhere; }
+}
 .dash-finance__panel[hidden] { display: none; }
 .dash-finance__panel:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; border-radius: var(--ui-radius-sm); }
 .dash-finance .nx-empty.is-compact, .dash-tickets .nx-empty.is-compact, .dash-activity .nx-empty.is-compact { padding: 1rem .5rem; }

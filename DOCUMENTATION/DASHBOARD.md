@@ -157,7 +157,7 @@ in the customer's order (`Nebrix\Dashboard\DashboardLayout`, data in
 | Widget | Content | Offered when |
 |---|---|---|
 | `onboarding` – Getting started | onboarding checklist (below) | after the first order, until complete or dismissed |
-| `kpis` – At a glance | KPI cards: active services (own + shared with `services.view`), wallet balance (with the spending of the last 30 days against the 30 days before – only when paid invoices of at least two months exist), open invoices (count, open total, overdue) and open tickets; each links to its page; count-up with JavaScript | always (tickets card only with the ticket module) |
+| `kpis` – At a glance | KPI cards: active services (own + shared with `services.view`), wallet balance (with the spending of the last 30 days against the 30 days before – only when paid invoices of at least two months exist and one of them is older than both periods; drawn in a neutral colour, spending less is no success), open invoices (count, open total, overdue) and open tickets; each links to its page; count-up with JavaScript | always (tickets card only with the ticket module) |
 | `actions` – Quick actions | Order a server / webhosting / a domain (when orderable products exist and the customer group may order), Open support ticket, Add wallet credit (credit payments enabled) | always (compact empty state when nothing is available) |
 | `categories` – Service categories | one tile per portal category (`Nebrix\Dashboard\ServiceCategories::TILES`) with the number of active products (own + shared, counted from the loaded services), link to `/services?category=<key>` and to the store; tiles without products and without anything to order are left out | always |
 | `services` – My services | the first six service cards (own first, then shared), link "Show all N services" | always |
@@ -220,7 +220,9 @@ from the account on every page view:
 `Nebrix\Dashboard\ActivityFeed::forUser()` returns the last 10 events of the
 account from the tables that already record them – orders, invoices created and
 paid, renewal invoices, refunds and payments without an invoice (completed
-transactions), services activated / suspended / terminated / cancelled, package
+transactions), services activated / suspended / terminated, orders cancelled
+(a service that ended in status `cancelled`, for example after a refund),
+cancellations the customer sent in (`nx_cancellations`, withdrawals left out), package
 upgrades and downgrades, staff replies on tickets and closed tickets, credit added
 and used (credit ledger), accepted team invitations. One `UNION ALL` statement
 whose every branch is scoped to the user and limited on its own; the outer query
@@ -228,6 +230,10 @@ orders by time. Each event has a translated title, an icon with a tone, the amou
 where there is one, the relative time (`<time datetime>` with the absolute
 timestamp) and a link to the order, invoice, transaction list, service, ticket,
 wallet or team page. Payments of invoices appear as "Invoice paid" (not twice).
+
+The stored suspension reason of a service is **never printed**: it can hold an
+internal note of the staff. Only the scheduler's reason `overdue` is explained,
+with the fixed sentence `ActivityFeed::NOTE_OVERDUE`.
 
 ## Upcoming payments and spending chart
 
