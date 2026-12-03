@@ -9,13 +9,13 @@
         <div class="ui-card__body card-body">
             {% if spending.total > 0 %}
             <figure class="fin-chart">
-                <svg class="fin-bars" viewBox="0 0 {{ spending.width }} {{ spending.height + 24 }}" role="img" aria-labelledby="spending-title spending-summary" focusable="false">
+                <svg class="dash-bars" viewBox="0 0 {{ spending.width }} {{ spending.height + 24 }}" role="img" aria-labelledby="spending-title spending-summary" focusable="false">
                     {% for m in spending.months %}
-                    <g class="fin-bar{{ loop.last ? ' is-current' : '' }}">
+                    <g class="dash-bar{{ loop.last ? ' is-current' : '' }}">
                         <title>{{ month_names[m.label_month]|t }} {{ m.label_year }}: {{ m.amount|money(spending.currency) }}</title>
-                        <rect class="fin-bar-track" x="{{ m.x }}" y="0" width="{{ m.width }}" height="{{ spending.height }}" rx="4"></rect>
-                        {% if m.amount > 0 %}<rect class="fin-bar-value" x="{{ m.x }}" y="{{ m.y }}" width="{{ m.width }}" height="{{ m.height }}" rx="4"></rect>{% endif %}
-                        <text class="fin-bar-label" x="{{ m.x + m.width / 2 }}" y="{{ spending.height + 17 }}" text-anchor="middle">{{ month_names[m.label_month]|t }}</text>
+                        <rect class="dash-bar-track" x="{{ m.x }}" y="0" width="{{ m.width }}" height="{{ spending.height }}" rx="4"></rect>
+                        {% if m.amount > 0 %}<rect class="dash-bar-value" x="{{ m.x }}" y="{{ m.y }}" width="{{ m.width }}" height="{{ m.height }}" rx="4"></rect>{% endif %}
+                        <text class="dash-bar-label" x="{{ m.x + m.width / 2 }}" y="{{ spending.height + 17 }}" text-anchor="middle">{{ month_names[m.label_month]|t }}</text>
                     </g>
                     {% endfor %}
                 </svg>
@@ -28,7 +28,7 @@
                     <thead><tr><th scope="col">{{ 'Month'|t }}</th><th scope="col" class="is-numeric">{{ 'Paid'|t }}</th></tr></thead>
                     <tbody>
                     {% for m in spending.months|reverse %}
-                        <tr><th scope="row">{{ month_names[m.label_month]|t }} {{ m.label_year }}</th><td class="is-numeric">{{ m.amount|money(spending.currency) }}</td></tr>
+                        <tr><th scope="row">{{ month_names[m.label_month]|t }} {{ m.label_year }}</th><td class="text-right">{{ m.amount|money(spending.currency) }}</td></tr>
                     {% endfor %}
                     </tbody>
                 </table></div>

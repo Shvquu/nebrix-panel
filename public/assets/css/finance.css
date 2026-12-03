@@ -47,16 +47,16 @@
 
 /* Spending chart (geometry from Nebrix\Dashboard\SpendingChart) */
 .fin-chart { margin: 0; }
-.fin-bars { width: 100%; height: auto; display: block; }
-.fin-bar-track { fill: var(--ui-bg-2); }
-.fin-bar-value { fill: color-mix(in srgb, var(--ui-accent) 65%, var(--ui-card)); }
-.fin-bar.is-current .fin-bar-value, .fin-bar:hover .fin-bar-value { fill: var(--ui-accent); }
-.fin-bar-label { fill: var(--ui-text-muted); font-size: 12px; font-family: inherit; }
+.dash-bars { width: 100%; height: auto; display: block; }
+.dash-bar-track { fill: var(--ui-bg-2); }
+.dash-bar-value { fill: color-mix(in srgb, var(--ui-accent) 65%, var(--ui-card)); }
+.dash-bar.is-current .dash-bar-value, .dash-bar:hover .dash-bar-value { fill: var(--ui-accent); }
+.dash-bar-label { fill: var(--ui-text-muted); font-size: 12px; font-family: inherit; }
 .fin-chart figcaption { margin-top: .5rem; }
 .fin-chart-table { margin-top: .75rem; }
 .fin-chart-table .ui-table { margin-top: .5rem; }
 .fin-chart-table tbody th { text-transform: none; letter-spacing: 0; font-size: var(--ui-text-sm); color: var(--ui-text); background: transparent; font-weight: 600; }
-@media (max-width: 600px) { .fin-bar-label { font-size: 26px; } }
+@media (max-width: 600px) { .dash-bar-label { font-size: 26px; } }
 
 /* Invoice detail */
 .fin-parties { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
