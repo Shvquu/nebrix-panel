@@ -1,20 +1,39 @@
-{# Table view of the service list. Params: cards, shared (bool: services of other accounts). #}
+{# Table view of the service list (responsive data table: columns with data-priority 2/3 leave on narrow screens). Params: cards, shared (bool: services of other accounts). #}
+{% import 'macros/icons.twig' as i %}
 {% import 'customer/services/_macros.twig' as m %}
-<div class="card"><div class="table-wrap"><table class="table dash-table">
-    <thead><tr><th class="dash-select-col"><span class="sr-only">{{ 'Selection'|t }}</span></th><th>{{ 'Service'|t }}</th><th>{{ shared ? 'Account'|t : 'Type'|t }}</th><th>{{ 'Address'|t }}</th><th>{{ 'Status'|t }}</th><th>{{ 'Next due'|t }}</th><th class="text-right">{{ 'Price'|t }}</th><th></th></tr></thead>
+<div class="ui-card ui-table-wrap"><table class="ui-table table dash-table">
+    <thead><tr>
+        <th class="ui-table__select dash-select-col"><span class="sr-only">{{ 'Selection'|t }}</span></th>
+        <th>{{ 'Service'|t }}</th>
+        <th data-priority="2">{{ shared ? 'Account'|t : 'Type'|t }}</th>
+        <th data-priority="3">{{ 'Address'|t }}</th>
+        <th>{{ 'Status'|t }}</th>
+        <th data-priority="2">{{ 'Next due'|t }}</th>
+        <th class="is-numeric" data-priority="3">{{ 'Price'|t }}</th>
+        <th class="actions"><span class="sr-only">{{ 'Actions'|t }}</span></th>
+    </tr></thead>
     <tbody>
     {% for card in cards %}{% set s = card.service %}
         <tr data-service-row="{{ s.id }}" data-search="{{ card.search }}">
             {# Disabled while the table is hidden: only the visible view submits its selection (cards.js). #}
-            <td class="dash-select-col">{% if card.selectable %}<input type="checkbox" class="dash-select" name="services[]" value="{{ s.id }}" form="bulk-services" data-bulk-item data-view-field disabled aria-label="{{ 'Select :name'|t({name: card.name}) }}">{% endif %}</td>
-            <td>{% if card.color %}<span class="dash-dot dash-color-{{ card.color }}" aria-hidden="true"></span>{% endif %}<a href="/services/{{ s.id }}"><strong>{{ card.name }}</strong></a>{% if card.nickname %} <span class="small muted">{{ card.product_name }}</span>{% endif %}{% for tag in card.tags %} <a class="dash-tag" href="/services?tag={{ tag|url_encode }}">{{ tag }}</a>{% endfor %}{% if shared %} <span class="small muted">{{ include('partials/service_type.twig', {category: s.category, game: card.game_name}) }}</span>{% endif %}</td>
-            {% if shared %}<td>{{ card.shared.owner }}</td>{% else %}<td>{{ include('partials/service_type.twig', {category: s.category, game: card.game_name}) }}</td>{% endif %}
-            <td>{% set first = card.addresses|first %}{% if first %}<span class="dash-inline-copy"><code>{{ first.value }}</code>{{ m.copy(first.value, first.label|t) }}</span>{% elseif card.domain %}<span class="dash-inline-copy"><code>{{ card.domain.name }}</code>{{ m.copy(card.domain.name, 'Domain'|t) }}</span>{% else %}<span class="muted">–</span>{% endif %}</td>
-            <td><span class="badge {{ s.status|status_class }}" data-live-service="{{ s.id }}" data-live-field="status">{{ s.status|t }}</span></td>
-            <td>{{ s.nextDueAt|d }}</td>
-            <td class="text-right">{% if s.recurringAmount > 0 %}{{ s.recurringAmount|money(s.currency) }} <span class="small muted">{{ 'net'|t }}</span>{% else %}–{% endif %}</td>
-            <td class="actions"><a class="btn btn-sm btn-outline" href="/services/{{ s.id }}">{{ shared ? 'Open'|t : 'Manage'|t }}</a></td>
+            <td class="ui-table__select dash-select-col">{% if card.selectable %}<input type="checkbox" class="dash-select" name="services[]" value="{{ s.id }}" form="bulk-services" data-bulk-item data-view-field disabled aria-label="{{ 'Select :name'|t({name: card.name}) }}">{% endif %}</td>
+            <td>
+                <div class="dash-table__service">
+                    <span class="dash-table__logo" aria-hidden="true">{% if card.os %}{{ m.os_logo(card.os) }}{% else %}{{ i.icon(card.icon) }}{% endif %}</span>
+                    <div class="dash-table__text">
+                        <a href="/services/{{ s.id }}"><strong>{% if card.color %}<span class="dash-dot dash-color-{{ card.color }}" aria-hidden="true"></span>{% endif %}{{ card.name }}</strong></a>
+                        <div class="small muted">{% if card.nickname %}{{ card.product_name }} · {% endif %}#{{ s.id }}{% if shared %} · {{ include('partials/service_type.twig', {category: s.category, game: card.game_name}) }}{% endif %}</div>
+                        {% if card.tags is not empty %}<div class="ui-tags">{% for tag in card.tags %}<a class="ui-badge dash-tag" data-tone="neutral" href="/services?tag={{ tag|url_encode }}">{{ tag }}</a>{% endfor %}</div>{% endif %}
+                    </div>
+                </div>
+            </td>
+            {% if shared %}<td data-priority="2">{{ card.shared.owner }}</td>{% else %}<td data-priority="2">{{ include('partials/service_type.twig', {category: s.category, game: card.game_name}) }}</td>{% endif %}
+            <td data-priority="3">{% set first = card.addresses|first %}{% if first %}<span class="dash-inline-copy"><code>{{ first.value }}</code>{{ m.copy(first.value, first.label|t) }}</span>{% elseif card.domain %}<span class="dash-inline-copy"><code>{{ card.domain.name }}</code>{{ m.copy(card.domain.name, 'Domain'|t) }}</span>{% else %}<span class="muted">–</span>{% endif %}</td>
+            <td><span class="ui-badge badge {{ s.status|status_class }}" data-live-service="{{ s.id }}" data-live-field="status">{{ s.status|t }}</span></td>
+            <td data-priority="2">{{ s.nextDueAt|d }}</td>
+            <td class="is-numeric" data-priority="3">{% if s.recurringAmount > 0 %}{{ s.recurringAmount|money(s.currency) }} <span class="small muted">{{ 'net'|t }}</span>{% else %}–{% endif %}</td>
+            <td class="actions">{{ include('customer/services/_menu.twig', {card: card, class: 'dash-table__menu', prefix: 'service-row-menu-'}) }}</td>
         </tr>
     {% endfor %}
     </tbody>
-</table></div></div>
+</table></div>

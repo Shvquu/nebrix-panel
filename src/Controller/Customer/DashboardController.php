@@ -8,7 +8,6 @@ use Nebrix\Customer\SupportPin;
 use Nebrix\Dashboard\DashboardLayout;
 use Nebrix\Dashboard\DashboardWidgets;
 use Nebrix\Dashboard\ServiceLabels;
-use Nebrix\Database\Connection;
 use Nebrix\Http\Controller;
 use Nebrix\Http\Request;
 use Nebrix\Http\Response;
@@ -16,9 +15,9 @@ use Nebrix\Security\RateLimiter;
 use Nebrix\Settings\SettingsRepository;
 
 /**
- * Customer portal start page: profile card and the widgets the customer
- * chose (onboarding checklist, services, open invoices, credit, key
- * figures, tickets, news and status, Discord), in the customer's order
+ * Customer portal start page: welcome strip and the widgets the customer
+ * chose (onboarding checklist, KPIs, quick actions, categories, services,
+ * finances, activity, tickets, status, Discord), in the customer's order
  * (DashboardLayout).
  */
 final class DashboardController extends Controller
@@ -28,34 +27,51 @@ final class DashboardController extends Controller
 
     public function __construct(
         private readonly SettingsRepository $settings,
-        private readonly Connection $db,
         private readonly SupportPin $supportPin,
         private readonly RateLimiter $limiter,
         private readonly \Nebrix\Status\StatusService $status,
         private readonly DashboardWidgets $widgets,
         private readonly DashboardLayout $layout,
         private readonly \Nebrix\Dashboard\Onboarding $onboarding,
+        private readonly \Nebrix\Core\Clock $clock,
     ) {
     }
 
     public function show(Request $request): Response
     {
         $user = $this->user($request);
-        $unpaid = $this->db->fetchAll("SELECT `id`, `number`, `type`, `total`, `currency`, `due_at` FROM `nx_invoices` WHERE `user_id` = ? AND `status` = 'unpaid' ORDER BY `due_at`", [$user->id]);
         $widgets = $this->widgets->layout($user);
         $visible = array_values(array_map(static fn (array $w): string => $w['id'], array_filter($widgets, static fn (array $w): bool => $w['visible'])));
 
         return $this->render($request, 'customer/dashboard.twig', [
             'status_notices' => $this->status->banner(),
-            'unpaid' => $unpaid,
-            'unpaid_total' => array_sum(array_map(static fn (array $i): int => (int) $i['total'], $unpaid)),
             'notice' => $this->settings->string('branding.dashboard_welcome'),
             'currency' => $this->settings->string('general.default_currency') ?: 'EUR',
             'widgets' => $widgets,
             'visible_widgets' => $visible,
             'customize' => $request->query('customize') === '1',
             'label_colors' => ServiceLabels::COLOR_NAMES,
+            // Welcome strip (always shown): greeting by the shop's local time and the support PIN popover.
+            'greeting' => $this->greeting(),
+            'support_pin' => $this->supportPin->forUser($user),
         ] + $this->widgets->data($user, $visible));
+    }
+
+    /** "Good morning" (5–11 h), "Good afternoon" (11–18 h) or "Good evening" in the shop's time zone. */
+    private function greeting(): string
+    {
+        try {
+            $zone = new \DateTimeZone($this->settings->string('general.timezone') ?: 'UTC');
+        } catch (\Exception) {
+            $zone = new \DateTimeZone('UTC');
+        }
+        $hour = (int) $this->clock->now()->setTimezone($zone)->format('G');
+
+        return match (true) {
+            $hour >= 5 && $hour < 11 => 'Good morning',
+            $hour >= 11 && $hour < 18 => 'Good afternoon',
+            default => 'Good evening',
+        };
     }
 
     /**

@@ -36,7 +36,7 @@
 {% set palette_actions = [] %}
 {% if setting('system.tickets_enabled') %}{% set palette_actions = palette_actions|merge([{label: 'New ticket'|t, href: '/tickets/create', keywords: 'support help question problem'|t, icon: 'support'}]) %}{% endif %}
 {% set palette_actions = palette_actions|merge([
-    {label: 'Top up credit'|t, href: '/wallet#top-up', keywords: 'credit balance prepay'|t, icon: 'wallet'},
+    {label: 'Top up credit'|t, href: wallet_url(true), keywords: 'credit balance prepay'|t, icon: 'wallet'},
     {label: 'Restart server'|t, pick: 'servers', keywords: 'restart reboot server'|t, icon: 'refresh'},
     {label: 'Pay open invoices'|t, href: '/invoices', keywords: 'pay invoice bill'|t, icon: 'invoice'},
     {label: 'Order a new service'|t, href: '/store', keywords: 'order buy shop product'|t, icon: 'cart'},

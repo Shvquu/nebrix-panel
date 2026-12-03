@@ -1,0 +1,29 @@
+{# Dashboard widget "Service categories": one tile per category the customer uses or may order from. Params: categories (Nebrix\Dashboard\ServiceCategories::tiles). #}
+{% import 'macros/icons.twig' as i %}
+{% import 'macros/empty.twig' as nxe %}
+<header class="dash-widget-head">
+    <h2 id="widget-categories-title">{{ 'Service categories'|t }}</h2>
+    <a class="dash-widget-link" href="/services">{{ 'All services'|t }} {{ i.icon('arrow-right') }}</a>
+</header>
+{% if categories is not empty %}
+<ul class="dash-categories">
+    {% for c in categories %}
+    <li class="ui-card dash-category{{ c.count > 0 ? ' has-products' : '' }}" data-category="{{ c.key }}">
+        <span class="dash-category__icon">{{ i.icon(c.icon) }}</span>
+        <div class="dash-category__body">
+            <h3 class="dash-category__title"><a href="{{ c.href }}">{{ c.label|t }}</a></h3>
+            <p class="dash-category__text">{{ c.text|t }}</p>
+        </div>
+        <div class="dash-category__foot">
+            <span class="dash-category__count">{% if c.count > 0 %}{{ i.icon('check') }} {{ ':count active product|:count active products'|plural(c.count) }}{% else %}{{ 'No products yet'|t }}{% endif %}</span>
+            <span class="dash-category__links">
+                {% if c.count > 0 %}<a class="btn btn-sm btn-outline" href="{{ c.href }}">{{ 'Show'|t }}</a>{% endif %}
+                {% if c.order %}<a class="btn btn-sm {{ c.count > 0 ? 'btn-link' : 'btn-outline' }}" href="{{ c.order }}">{{ i.icon('plus') }} {{ 'Order now'|t }}</a>{% endif %}
+            </span>
+        </div>
+    </li>
+    {% endfor %}
+</ul>
+{% else %}
+<div class="ui-card">{{ nxe.state({icon: 'layers', title: 'No service categories are available for your account.'|t, text: 'Services you order or that are shared with you appear here by category.'|t, compact: true}) }}</div>
+{% endif %}

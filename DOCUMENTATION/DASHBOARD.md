@@ -8,12 +8,17 @@ dashboard area. Code: `src/Dashboard/`, `src/Controller/Customer/DashboardContro
 `InvoiceController::index()`, routes `config/routes/dashboard.php`, settings
 `config/settings/dashboard.php`, templates `resources/views/customer/dashboard.twig`
 (+ widgets in `customer/dashboard/`), `resources/views/customer/services/index.twig`
-(+ `_card.twig`, `_table.twig`, `_macros.twig`, `_label_dialog.twig`,
-`_bulk_results.twig`), `resources/views/customer/invoices/index.twig` (+ `_spending.twig`),
+(+ `_card.twig`, `_table.twig`, `_menu.twig` – the row action menu of cards and
+table rows –, `_macros.twig`, `_label_dialog.twig`, `_bulk_results.twig`),
+`resources/views/customer/invoices/index.twig` (+ `_spending.twig`),
 assets `public/assets/css/dashboard.css` and `public/assets/js/dashboard/*.js`
-(`cards.js`, `sparklines.js`, `labels.js`, `layout.js`, `bulk.js`; loaded by these
-pages only, no inline code, no libraries), German texts `resources/lang/de/dashboard.php`,
-tests `tests/Feature/Dashboard/`.
+(`cards.js`, `sparklines.js`, `labels.js`, `layout.js`, `bulk.js`, `popover.js`;
+loaded by these pages only, no inline code, no libraries), German texts
+`resources/lang/de/dashboard.php`, tests `tests/Feature/Dashboard/`. The pages are
+built from the shared components of `public/assets/css/ui.css` (`.ui-card`,
+`.ui-badge`, `.ui-table`, `.ui-tabs`, `.ui-filters`, `ui.menu`, `ui.page_header`,
+`ui.breadcrumbs`, the empty state of `macros/empty.twig`); `dashboard.css` only
+holds what is specific to these pages.
 
 ## Service cards
 
@@ -40,12 +45,23 @@ rendering the list never contacts a remote system.
 * **Copy buttons** use the Clipboard API (fallback: a temporary text field and
   `execCommand('copy')`); success is shown with a check mark and announced in a
   `role="status"` live region; failures tell the customer to copy manually.
+* **Row action menu** (`_menu.twig`, `ui.menu`): Manage, Open console and Show
+  access data (each only with the matching permission) and Add/Edit label (owner or
+  `services.manage`); the same menu on the card and in the table row.
 * **Card/table toggle** on the service list: the choice is remembered per browser
   in `localStorage` (`nx.services.view`, wrapped in `try/catch` – without storage
   the list simply starts with the cards). Without JavaScript the cards are shown
-  and the toggle is hidden.
+  and the toggle is hidden. The table is a `.ui-table`: the type, next due date
+  (`data-priority="2"`) and address, price (`data-priority="3"`) columns leave
+  below 1024 / 768 px, service, status and the menu always stay.
 * Services shared through team access are listed under "Shared with me" with the
   owner's name, with the same cards.
+* **Service list page** (`/services`): breadcrumbs (Dashboard › My services), page
+  header with the number of services, filter bar (search, category, tag; see
+  below), **status chips** (All, Active, Suspended, Pending, Ended – links with the
+  number of matching services, `aria-current` on the chosen one), the bulk bar and
+  the cards/table. Empty states: "You have no services yet" with a link to the
+  store, "No services match your search" with "Reset filter".
 
 ## Mini graphs (sparklines)
 
@@ -113,31 +129,51 @@ colored top edge on the card, a dot in the table) and up to **5 tags**.
   dropped; colors only from the palette. Errors are shown as a message, nothing is
   stored. All values are escaped by Twig (also in `data-*` attributes).
 * **Rate limit**: 60 changes per user and 10 minutes.
-* **Search and tag filter** on the service list (`GET /services?q=…&tag=…`,
-  server-side, works without JavaScript): the search covers name, nickname, game,
+* **Search, tag, category and status filter** on the service list
+  (`GET /services?q=…&tag=…&category=…&status=…`, server-side, works without
+  JavaScript, `ServiceCards::listing()`): the search covers name, nickname, game,
   operating system, tags, addresses, domain, owner of shared services and the
-  number (`#12`); tags match case-insensitively, unknown tags are ignored. While
+  number (`#12`); tags match case-insensitively; `category` is a key of
+  `ServiceCategories::TILES` (`dedicated`, `vps`, `gameserver`, `webhosting`,
+  `domain`, `teamspeak`, `more` – the dashboard category tiles link here);
+  `status` is `active`, `suspended`, `pending` (pending, provisioning, failed) or
+  `cancelled` (cancelled, terminated – `ServiceCards::STATUS_FILTERS`). Unknown
+  values are ignored. The category select lists only categories with services and
+  their count; the status chips count within the current search, tag and
+  category. All filters work on the loaded cards – no extra statement. While
   typing, the list is filtered instantly in the browser as well; the number of
   shown services is announced to screen readers.
 
 ## Customizable dashboard
 
-The start page (`/dashboard`) shows the status notices, the welcome text, the
-unpaid-invoice notice and the profile card at the top, then the **widgets** in the
-customer's order (`Nebrix\Dashboard\DashboardLayout`, data in
+The start page (`/dashboard`) shows the status notices, the unpaid-invoice notice
+and the **welcome strip** at the top (`_welcome.twig`: greeting by the shop's local
+time, customer number with copy button, account status badge, registration date,
+wallet balance, support PIN in a popover – `popover.js`, a `<details>` element
+closed by Escape and outside clicks – and the icon actions), then the **widgets**
+in the customer's order (`Nebrix\Dashboard\DashboardLayout`, data in
 `Nebrix\Dashboard\DashboardWidgets`, partials in `resources/views/customer/dashboard/`):
 
 | Widget | Content | Offered when |
 |---|---|---|
 | `onboarding` – Getting started | onboarding checklist (below) | after the first order, until complete or dismissed |
-| `services` – Services overview | service cards by product group (tabs), order buttons for empty groups | always |
-| `invoices` – Open invoices | up to 5 unpaid invoices with "Pay now" | always |
-| `payments` – Upcoming payments | timeline of the next payments (below) | always |
-| `credit` – Credit balance | balance, whether renewals are paid from credit, the last 3 credit changes, top-up link | always |
-| `figures` – Key figures | support PIN, number of products, monthly costs incl. VAT | always |
-| `tickets` – Support tickets | open tickets (latest 4) | tickets enabled |
-| `news` – News and system status | overall state of the status page, planned maintenance, latest 3 blog posts (blog enabled) | always |
+| `kpis` – At a glance | KPI cards: active services (own + shared with `services.view`), wallet balance (with the spending of the last 30 days against the 30 days before – only when paid invoices of at least two months exist), open invoices (count, open total, overdue) and open tickets; each links to its page; count-up with JavaScript | always (tickets card only with the ticket module) |
+| `actions` – Quick actions | Order a server / webhosting / a domain (when orderable products exist and the customer group may order), Open support ticket, Add wallet credit (credit payments enabled) | always (compact empty state when nothing is available) |
+| `categories` – Service categories | one tile per portal category (`Nebrix\Dashboard\ServiceCategories::TILES`) with the number of active products (own + shared, counted from the loaded services), link to `/services?category=<key>` and to the store; tiles without products and without anything to order are left out | always |
+| `services` – My services | the first six service cards (own first, then shared), link "Show all N services" | always |
+| `finance` – Finances | wallet balance, automatic payment setting, monthly costs and product count; segmented tabs: open invoices (up to 5, "Pay now"), upcoming payments (below), latest transactions | always |
+| `activity` – Recent activity | the last 10 events of the account (`Nebrix\Dashboard\ActivityFeed`, below) | always |
+| `tickets` – Support tickets | open tickets (latest 4), "Open support ticket" when none | tickets enabled |
+| `status` – System status | overall state, one line per component group (worst state, "N of M operational"; hidden components are never named), next planned maintenance, latest 3 blog posts (blog enabled) | always |
 | `community` – Discord community | link/unlink, invite | Discord configured or linked |
+
+Widget IDs of earlier versions in stored layouts map onto their successors
+(`DashboardLayout::ALIASES`: `invoices`, `payments`, `credit` → `finance`, `news` →
+`status`, `figures` dropped); a merged widget is hidden only when every
+predecessor was hidden. The preferences row (`layout`,
+`onboarding_dismissed_at`) is read once per request (`DashboardLayout::preferences()`).
+All values are real values of the account – the dashboard never shows invented
+numbers or trends.
 
 * **Customize**: the "Customize" button opens a panel listing all offered widgets
   with a checkbox (shown/hidden), a drag handle (drag and drop) and up/down
@@ -178,6 +214,20 @@ from the account on every page view:
   customize panel.
 * Team members only see a checklist for their own account (after their own first
   order).
+
+## Activity feed
+
+`Nebrix\Dashboard\ActivityFeed::forUser()` returns the last 10 events of the
+account from the tables that already record them – orders, invoices created and
+paid, renewal invoices, refunds and payments without an invoice (completed
+transactions), services activated / suspended / terminated / cancelled, package
+upgrades and downgrades, staff replies on tickets and closed tickets, credit added
+and used (credit ledger), accepted team invitations. One `UNION ALL` statement
+whose every branch is scoped to the user and limited on its own; the outer query
+orders by time. Each event has a translated title, an icon with a tone, the amount
+where there is one, the relative time (`<time datetime>` with the absolute
+timestamp) and a link to the order, invoice, transaction list, service, ticket,
+wallet or team page. Payments of invoices appear as "Invoice paid" (not twice).
 
 ## Upcoming payments and spending chart
 

@@ -2,61 +2,58 @@
 {% import 'macros/icons.twig' as i %}
 {% import 'customer/services/_macros.twig' as m %}
 {% set s = card.service %}
-{% set groups = portal_groups() %}
-<article class="p-card dash-card{{ card.cover ? ' has-cover' : '' }}{{ card.color ? ' has-color dash-color-' ~ card.color : '' }}{{ compact|default(false) ? ' is-compact' : '' }}" data-service-card="{{ s.id }}" data-search="{{ card.search }}">
+<article class="ui-card ui-service{{ card.cover ? ' has-cover' : '' }}{{ card.color ? ' has-color dash-color-' ~ card.color : '' }}{{ compact|default(false) ? ' is-compact' : '' }}" data-service-card="{{ s.id }}" data-search="{{ card.search }}">
     {% if card.cover %}
-    <div class="dash-card-cover"><img src="{{ card.cover }}" alt="" width="640" height="360" loading="lazy" decoding="async"></div>
+    <div class="ui-service__cover"><img src="{{ card.cover }}" alt="" width="640" height="360" loading="lazy" decoding="async"></div>
     {% endif %}
-    <div class="dash-card-body">
-        <header class="dash-card-head">
-            {% if bulk|default(false) and card.selectable %}<input type="checkbox" class="dash-select" name="services[]" value="{{ s.id }}" form="bulk-services" data-bulk-item data-view-field aria-label="{{ 'Select :name'|t({name: card.name}) }}">{% endif %}
-            <span class="dash-card-logo" aria-hidden="true">{% if card.os %}{{ m.os_logo(card.os) }}{% else %}{{ i.icon(groups[card.group].icon|default('box')) }}{% endif %}</span>
-            <div class="dash-card-title">
+    <div class="ui-service__body">
+        <header class="ui-service__head">
+            {% if bulk|default(false) and card.selectable %}<input type="checkbox" class="dash-select ui-service__select" name="services[]" value="{{ s.id }}" form="bulk-services" data-bulk-item data-view-field aria-label="{{ 'Select :name'|t({name: card.name}) }}">{% endif %}
+            <span class="ui-service__logo" aria-hidden="true">{% if card.os %}{{ m.os_logo(card.os) }}{% else %}{{ i.icon(card.icon) }}{% endif %}</span>
+            <div class="ui-service__title">
                 <h3><a href="/services/{{ s.id }}">{{ card.name }}</a></h3>
-                <div class="small muted">{% if card.nickname %}{{ card.product_name }} · {% endif %}{{ include('partials/service_type.twig', {category: s.category, game: card.game_name}) }}{% if card.os_name %} · {{ card.os_name }}{% endif %} · #{{ s.id }}</div>
+                <p class="ui-service__type">{% if card.nickname %}{{ card.product_name }} · {% endif %}{{ include('partials/service_type.twig', {category: s.category, game: card.game_name}) }}{% if card.os_name %} · {{ card.os_name }}{% endif %} · #{{ s.id }}</p>
             </div>
-            <span class="badge {{ s.status|status_class }}" data-live-service="{{ s.id }}" data-live-field="status">{{ s.status|t }}</span>
-            {% if card.can_label %}
-            {% set label_text = card.nickname or card.color or card.tags is not empty ? 'Edit label'|t : 'Add label'|t %}
-            <button type="button" class="dash-label-btn" data-label-edit data-action="/services/{{ s.id }}/labels" data-service="{{ card.product_name }} #{{ s.id }}" data-nickname="{{ card.nickname }}" data-color="{{ card.color }}" data-tags="{{ card.tags|join(', ') }}" aria-label="{{ label_text }}: {{ card.name }}" title="{{ label_text }}" hidden>{{ i.icon('tag') }}</button>
-            {% endif %}
+            <span class="ui-service__status ui-badge badge {{ s.status|status_class }}" data-live-service="{{ s.id }}" data-live-field="status">{{ s.status|t }}</span>
+            {{ include('customer/services/_menu.twig', {card: card, class: 'ui-service__menu'}) }}
         </header>
-        {% if card.shared %}<p class="dash-card-owner small muted">{{ i.icon('users') }} {{ 'Shared by :owner'|t({owner: card.shared.owner}) }}</p>{% endif %}
+        {% if card.shared %}<p class="ui-service__owner">{{ i.icon('users') }} {{ 'Shared by :owner'|t({owner: card.shared.owner}) }}</p>{% endif %}
         {% if card.tags is not empty %}
-        <ul class="dash-tags" aria-label="{{ 'Tags'|t }}">
-            {% for tag in card.tags %}<li><a class="dash-tag" href="/services?tag={{ tag|url_encode }}" title="{{ 'Show services with this tag'|t }}">{{ tag }}</a></li>{% endfor %}
+        <ul class="ui-tags" aria-label="{{ 'Tags'|t }}">
+            {% for tag in card.tags %}<li><a class="ui-badge dash-tag" data-tone="neutral" href="/services?tag={{ tag|url_encode }}" title="{{ 'Show services with this tag'|t }}">{{ tag }}</a></li>{% endfor %}
         </ul>
         {% endif %}
         {% set address_slot = card.address_pending and card.sparkline %}
         {% if card.addresses is not empty or card.ssh or card.domain or address_slot %}
-        <dl class="dash-facts">
+        <dl class="ui-facts">
             {% for a in card.addresses %}
-            <div class="dash-fact"><dt>{{ a.label|t }}</dt><dd><code>{{ a.value }}</code>{{ m.copy(a.value, a.label|t) }}</dd></div>
+            <div class="ui-facts__row"><dt>{{ a.label|t }}</dt><dd><code>{{ a.value }}</code>{{ m.copy(a.value, a.label|t) }}</dd></div>
             {% endfor %}
             {% if address_slot %}
             {# Filled by the mini graph request once the game server's address is known. #}
-            <div class="dash-fact hidden" data-address-slot><dt>{{ 'Address'|t }}</dt><dd><code></code>{{ m.copy('', 'Address'|t) }}</dd></div>
+            <div class="ui-facts__row hidden" data-address-slot><dt>{{ 'Address'|t }}</dt><dd><code></code>{{ m.copy('', 'Address'|t) }}</dd></div>
             {% endif %}
             {% if card.ssh %}
-            <div class="dash-fact"><dt>{{ 'SSH'|t }}</dt><dd><code>{{ card.ssh }}</code>{{ m.copy(card.ssh, 'SSH command'|t) }}</dd></div>
+            <div class="ui-facts__row"><dt>{{ 'SSH'|t }}</dt><dd><code>{{ card.ssh }}</code>{{ m.copy(card.ssh, 'SSH command'|t) }}</dd></div>
             {% endif %}
             {% if card.domain %}
-            <div class="dash-fact"><dt>{{ 'Domain'|t }}</dt><dd><code>{{ card.domain.name }}</code>{{ m.copy(card.domain.name, 'Domain'|t) }}</dd></div>
+            <div class="ui-facts__row"><dt>{{ 'Domain'|t }}</dt><dd><code>{{ card.domain.name }}</code>{{ m.copy(card.domain.name, 'Domain'|t) }}</dd></div>
             {% if card.domain.expires_at %}
-            <div class="dash-fact"><dt>{{ 'Expires'|t }}</dt><dd>{{ card.domain.expires_at|d }}{% if card.domain.days is not null %} <span class="badge {{ card.domain.warning ? 'badge-warning' : 'badge-neutral' }} badge-sentence">{{ card.domain.days < 0 ? 'expired'|t : (card.domain.days == 0 ? 'today'|t : 'in :count day|in :count days'|plural(card.domain.days)) }}</span>{% endif %}</dd></div>
+            <div class="ui-facts__row"><dt>{{ 'Expires'|t }}</dt><dd>{{ card.domain.expires_at|d }}{% if card.domain.days is not null %} <span class="ui-badge badge {{ card.domain.warning ? 'badge-warning' : 'badge-neutral' }}">{{ card.domain.days < 0 ? 'expired'|t : (card.domain.days == 0 ? 'today'|t : 'in :count day|in :count days'|plural(card.domain.days)) }}</span>{% endif %}</dd></div>
             {% endif %}
             {% endif %}
         </dl>
         {% endif %}
         {% if card.sparkline %}
+        {# Skeleton until the values arrive (sparklines.js adds is-loaded / is-unavailable). #}
         <div class="dash-spark" data-sparkline="/services/{{ s.id }}/sparkline.json" data-unavailable="{{ 'Live values are currently unavailable.'|t }}" data-collecting="{{ 'Values are being collected …'|t }}" data-summary="{{ ':what of the last hour: now :now %, maximum :max %'|t }}">
             <div class="dash-spark-row" data-series="cpu" data-label="{{ 'CPU'|t }}"><span class="dash-spark-label">{{ 'CPU'|t }}</span><svg class="dash-spark-svg dash-spark-cpu" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="{{ 'CPU'|t }}"></svg><span class="dash-spark-value">–</span></div>
             <div class="dash-spark-row" data-series="mem" data-label="{{ 'Memory'|t }}"><span class="dash-spark-label">{{ 'RAM'|t }}</span><svg class="dash-spark-svg dash-spark-mem" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="{{ 'Memory'|t }}"></svg><span class="dash-spark-value">–</span></div>
             <p class="dash-spark-note small muted hidden" data-spark-note></p>
         </div>
         {% endif %}
-        <footer class="dash-card-foot small">
-            <span>{% if s.nextDueAt %}{{ 'Next due date'|t }}: {{ s.nextDueAt|d }}{% endif %}</span>
+        <footer class="ui-service__foot">
+            <span>{% if s.nextDueAt %}{{ i.icon('calendar') }} <span class="sr-only">{{ 'Next due date'|t }}: </span>{{ s.nextDueAt|d }}{% endif %}</span>
             <span>{% if s.recurringAmount > 0 %}{{ s.recurringAmount|money(s.currency) }} {{ 'net'|t }}{% endif %}</span>
         </footer>
     </div>

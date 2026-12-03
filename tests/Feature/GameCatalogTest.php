@@ -367,7 +367,7 @@ final class GameCatalogTest extends FeatureTestCase
         $this->actingAs($customer);
         $list = $this->get('/services')->body();
         self::assertStringContainsString('Game server · Minecraft', $list);
-        self::assertStringContainsString('<td>Game server</td>', $list, 'A game server without a game.');
+        self::assertStringContainsString('<td data-priority="2">Game server</td>', $list, 'A game server without a game.');
         $show = $this->get('/services/' . $serviceId)->body();
         self::assertStringContainsString('The first start downloads the world.', $show);
 

@@ -69,7 +69,7 @@ final class PaymentsTimelineTest extends FeatureTestCase
         self::assertSame('/services/' . $b, $entries[2]['url']);
 
         $body = $this->get('/dashboard')->body();
-        self::assertStringContainsString('data-widget="payments"', $body);
+        self::assertStringContainsString('data-widget="finance"', $body);
         self::assertStringContainsString('Paid from credit', $body);
         self::assertStringContainsString('Payment by you', $body);
         self::assertStringNotContainsString('Foreign', $body);

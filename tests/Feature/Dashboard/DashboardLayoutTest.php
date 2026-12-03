@@ -30,7 +30,7 @@ final class DashboardLayoutTest extends FeatureTestCase
         $this->actingAs($this->createUser());
         $body = $this->get('/dashboard')->body();
 
-        self::assertSame(['services', 'invoices', 'payments', 'credit', 'figures', 'tickets', 'news'], $this->rendered($body), 'Discord is not configured: no community widget; no order: no onboarding.');
+        self::assertSame(['kpis', 'actions', 'categories', 'services', 'finance', 'activity', 'tickets', 'status'], $this->rendered($body), 'Discord is not configured: no community widget; no order: no onboarding.');
         self::assertStringContainsString('id="support-pin"', $body);
         self::assertStringContainsString('All invoices are paid.', $body);
         self::assertStringContainsString('All systems operational', $body);
@@ -46,47 +46,47 @@ final class DashboardLayoutTest extends FeatureTestCase
         $this->actingAs($user);
 
         $response = $this->post('/dashboard/layout', [
-            'order' => ['news', 'figures', 'services', 'invoices', 'credit', 'tickets', 'unknown'],
-            'visible' => ['news', 'figures', 'services', 'invoices', 'tickets', 'unknown'],
+            'order' => ['status', 'services', 'finance', 'tickets', 'unknown'],
+            'visible' => ['status', 'services', 'tickets', 'unknown'],
         ]);
         $this->assertRedirect($response, '/dashboard');
         $body = $this->get('/dashboard')->body();
-        self::assertSame(['news', 'figures', 'services', 'invoices', 'payments', 'tickets'], $this->rendered($body), 'Credit hidden, new order; widgets missing in the form keep their default place.');
+        self::assertSame(['kpis', 'actions', 'categories', 'status', 'services', 'activity', 'tickets'], $this->rendered($body), 'Finances hidden, new order; widgets missing in the form keep their default place.');
         self::assertStringContainsString('Your dashboard has been saved.', $body);
-        self::assertStringContainsString('name="visible[]" value="credit">', $body, 'Hidden widgets stay in the customize list (unchecked).');
+        self::assertStringContainsString('name="visible[]" value="finance">', $body, 'Hidden widgets stay in the customize list (unchecked).');
         $stored = json_decode((string) $this->db->fetchValue('SELECT layout FROM nx_dashboard_preferences WHERE user_id = ?', [$user->id]), true);
-        self::assertSame(['credit'], $stored['hidden']);
+        self::assertSame(['finance'], $stored['hidden']);
         self::assertNotContains('unknown', $stored['order'], 'Unknown widgets are dropped.');
 
         $this->actingAs($other);
-        self::assertSame(['services', 'invoices', 'payments', 'credit', 'figures', 'tickets', 'news'], $this->rendered($this->get('/dashboard')->body()), 'Other users keep their layout.');
+        self::assertSame(['kpis', 'actions', 'categories', 'services', 'finance', 'activity', 'tickets', 'status'], $this->rendered($this->get('/dashboard')->body()), 'Other users keep their layout.');
 
         // Reset.
         $this->actingAs($user);
         $this->assertRedirect($this->post('/dashboard/layout/reset'), '/dashboard');
         self::assertNull($this->db->fetchValue('SELECT layout FROM nx_dashboard_preferences WHERE user_id = ?', [$user->id]));
-        self::assertSame(['services', 'invoices', 'payments', 'credit', 'figures', 'tickets', 'news'], $this->rendered($this->get('/dashboard')->body()));
+        self::assertSame(['kpis', 'actions', 'categories', 'services', 'finance', 'activity', 'tickets', 'status'], $this->rendered($this->get('/dashboard')->body()));
     }
 
     public function testMovingWithoutJavaScriptAndHidingEverything(): void
     {
         $user = $this->createUser();
         $this->actingAs($user);
-        $order = ['services', 'invoices', 'payments', 'credit', 'figures', 'tickets', 'news'];
+        $order = ['kpis', 'actions', 'categories', 'services', 'finance', 'activity', 'tickets', 'status'];
 
-        $this->assertRedirect($this->post('/dashboard/layout', ['order' => $order, 'visible' => $order, 'move' => 'figures:up']), '/dashboard?customize=1#customize');
-        self::assertSame(['services', 'invoices', 'payments', 'figures', 'credit', 'tickets', 'news'], $this->rendered($this->get('/dashboard')->body()));
+        $this->assertRedirect($this->post('/dashboard/layout', ['order' => $order, 'visible' => $order, 'move' => 'tickets:up']), '/dashboard?customize=1#customize');
+        self::assertSame(['kpis', 'actions', 'categories', 'services', 'finance', 'tickets', 'activity', 'status'], $this->rendered($this->get('/dashboard')->body()));
         $page = $this->get('/dashboard', ['customize' => '1'])->body();
         self::assertStringContainsString('class="p-card dash-customize" id="customize"', $page, 'The panel stays open.');
 
-        $this->post('/dashboard/layout', ['order' => $order, 'visible' => $order, 'move' => 'services:up']);
+        $this->post('/dashboard/layout', ['order' => $order, 'visible' => $order, 'move' => 'kpis:up']);
         self::assertSame($order, $this->rendered($this->get('/dashboard')->body()), 'The first widget cannot move up.');
 
-        $this->post('/dashboard/layout', ['order' => $order, 'visible' => 'news']);
+        $this->post('/dashboard/layout', ['order' => $order, 'visible' => 'status']);
         $body = $this->get('/dashboard')->body();
         self::assertSame([], $this->rendered($body), 'Invalid input hides nothing it cannot read – here: all hidden.');
         self::assertStringContainsString('All widgets are hidden.', $body);
-        self::assertStringContainsString('class="p-profile-name"', $body, 'The profile card always stays.');
+        self::assertStringContainsString('class="ui-card dash-welcome"', $body, 'The welcome strip always stays.');
     }
 
     public function testWidgetsThatAreNotOfferedKeepTheirState(): void
@@ -94,13 +94,13 @@ final class DashboardLayoutTest extends FeatureTestCase
         $user = $this->createUser();
         $this->actingAs($user);
         $settings = $this->app->container()->get(SettingsRepository::class);
-        $order = ['services', 'invoices', 'credit', 'figures', 'tickets', 'news'];
-        $this->post('/dashboard/layout', ['order' => $order, 'visible' => ['services', 'invoices', 'credit', 'figures', 'news']]);
+        $order = ['services', 'finance', 'tickets', 'status'];
+        $this->post('/dashboard/layout', ['order' => $order, 'visible' => ['services', 'finance', 'status']]);
 
         $settings->set('system.tickets_enabled', false);
         $body = $this->get('/dashboard')->body();
         self::assertStringNotContainsString('value="tickets"', $body, 'Tickets switched off: not offered.');
-        $this->post('/dashboard/layout', ['order' => ['services', 'invoices', 'credit', 'figures', 'news'], 'visible' => ['services', 'invoices', 'credit', 'figures', 'news', 'tickets']]);
+        $this->post('/dashboard/layout', ['order' => ['services', 'finance', 'status'], 'visible' => ['services', 'finance', 'status', 'tickets']]);
 
         $settings->set('system.tickets_enabled', true);
         self::assertNotContains('tickets', $this->rendered($this->get('/dashboard')->body()), 'Still hidden as chosen before.');
@@ -113,28 +113,41 @@ final class DashboardLayoutTest extends FeatureTestCase
         $layout = $this->app->container()->get(DashboardLayout::class);
 
         $ids = array_column($layout->forUser($user->id, array_keys(DashboardLayout::WIDGETS)), 'id');
-        self::assertSame(['onboarding', 'news', 'community', 'services', 'invoices', 'payments', 'credit', 'figures', 'tickets'], $ids, 'Missing widgets after the previous one of the default order.');
+        self::assertSame(['onboarding', 'kpis', 'actions', 'categories', 'status', 'community', 'services', 'finance', 'activity', 'tickets'], $ids, 'Missing widgets after the previous one of the default order; news became the status widget, the key figures widget is dropped.');
         self::assertSame(['b', 'a', 'c'], DashboardLayout::move(['a', 'b', 'c'], 'b', 'up'));
         self::assertSame(['a', 'b', 'c'], DashboardLayout::move(['a', 'b', 'c'], 'c', 'down'));
 
         $this->db->update('nx_dashboard_preferences', ['layout' => 'not json'], ['user_id' => $user->id]);
-        self::assertCount(9, $layout->forUser($user->id, array_keys(DashboardLayout::WIDGETS)), 'Broken data: default layout.');
+        self::assertCount(10, $layout->forUser($user->id, array_keys(DashboardLayout::WIDGETS)), 'Broken data: default layout.');
+    }
+
+    public function testWidgetsOfEarlierVersionsMapOntoTheirSuccessors(): void
+    {
+        // Open invoices, upcoming payments and credit balance became the finance card; the key figures widget is gone.
+        self::assertSame(['order' => ['finance', 'services', 'status'], 'hidden' => []], DashboardLayout::aliased(['order' => ['invoices', 'services', 'payments', 'figures', 'credit', 'news'], 'hidden' => ['invoices', 'figures']]), 'Visible while one predecessor was visible.');
+        self::assertSame(['order' => ['services', 'finance'], 'hidden' => ['finance']], DashboardLayout::aliased(['order' => ['services', 'invoices', 'payments', 'credit'], 'hidden' => ['invoices', 'payments', 'credit']]), 'Hidden when every predecessor was hidden.');
+        self::assertSame(['order' => ['services', 'finance'], 'hidden' => ['status']], DashboardLayout::aliased(['order' => ['services', 'finance'], 'hidden' => ['news', 'figures']]));
+
+        $user = $this->createUser();
+        $this->db->insert('nx_dashboard_preferences', ['user_id' => $user->id, 'layout' => json_encode(['order' => ['payments', 'services', 'news'], 'hidden' => ['news']]), 'created_at' => '2026-01-01 00:00:00', 'updated_at' => '2026-01-01 00:00:00']);
+        $this->actingAs($user);
+        self::assertSame(['kpis', 'actions', 'categories', 'finance', 'activity', 'tickets', 'services'], $this->rendered($this->get('/dashboard')->body()), 'Finances where the payments were; activity and tickets follow their default predecessor.');
     }
 
     public function testProtection(): void
     {
-        self::assertSame(401, $this->post('/dashboard/layout', ['order' => ['news']])->status(), 'Guests.');
+        self::assertSame(401, $this->post('/dashboard/layout', ['order' => ['status']])->status(), 'Guests.');
 
         $user = $this->createUser();
         $this->actingAs($user);
-        self::assertSame(419, $this->post('/dashboard/layout', ['order' => ['news'], 'visible' => []], false)->status());
+        self::assertSame(419, $this->post('/dashboard/layout', ['order' => ['status'], 'visible' => []], false)->status());
         self::assertNull($this->db->fetchValue('SELECT layout FROM nx_dashboard_preferences WHERE user_id = ?', [$user->id]));
 
         $limiter = $this->app->container()->get(RateLimiter::class);
         for ($i = 0; $i < 60; $i++) {
             $limiter->hit('dash-layout:' . $user->id, 600);
         }
-        $this->post('/dashboard/layout', ['order' => ['news'], 'visible' => []]);
+        $this->post('/dashboard/layout', ['order' => ['status'], 'visible' => []]);
         self::assertNull($this->db->fetchValue('SELECT layout FROM nx_dashboard_preferences WHERE user_id = ?', [$user->id]));
         self::assertStringContainsString('Too many changes.', $this->get('/dashboard')->body());
     }

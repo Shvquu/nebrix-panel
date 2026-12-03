@@ -1,0 +1,26 @@
+{# Dashboard widget "Recent activity": the latest events of the account (ActivityFeed::forUser). Params: activity. #}
+{% import 'macros/icons.twig' as i %}
+{% import 'macros/empty.twig' as nxe %}
+<div class="ui-card dash-panel dash-activity">
+    <header class="dash-widget-head">
+        <h2 id="widget-activity-title">{{ i.icon('activity') }} {{ 'Recent activity'|t }}</h2>
+        <a class="dash-widget-link" href="/notifications">{{ 'Notifications'|t }} {{ i.icon('arrow-right') }}</a>
+    </header>
+    {% if activity is not empty %}
+    <ol class="dash-feed">
+        {% for e in activity %}
+        {% set params = e.amount is not null ? e.params|merge({amount: e.amount|money(e.currency)}) : e.params %}
+        <li class="dash-feed__item" data-kind="{{ e.kind }}">
+            <span class="dash-feed__icon" data-tone="{{ e.tone }}" aria-hidden="true">{{ i.icon(e.icon) }}</span>
+            <div class="dash-feed__body">
+                <a class="dash-feed__title" href="{{ e.href }}">{{ e.title|t(params) }}</a>
+                {% if e.note %}<div class="small muted dash-feed__note">{{ e.note }}</div>{% endif %}
+            </div>
+            <time class="dash-feed__time small muted" datetime="{{ e.at|replace({' ': 'T'}) }}Z" title="{{ e.at|dt }}">{{ e.ago }}</time>
+        </li>
+        {% endfor %}
+    </ol>
+    {% else %}
+    {{ nxe.state({icon: 'activity', title: 'Nothing has happened yet.'|t, text: 'Orders, payments, service and ticket updates appear here.'|t, compact: true}) }}
+    {% endif %}
+</div>

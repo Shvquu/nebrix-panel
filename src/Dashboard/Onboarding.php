@@ -27,15 +27,17 @@ class Onboarding
         private readonly Connection $db,
         private readonly Clock $clock,
         private readonly StripeGateway $stripe,
+        private readonly DashboardLayout $layout,
     ) {
     }
 
     /**
+     * @param bool $unlessDismissed false when the caller already checked the dismissal (DashboardLayout::preferences())
      * @return array{steps: list<array{key: string, label: string, help: string, url: string, done: bool}>, done: int, total: int}|null null = not shown
      */
-    public function forUser(User $user): ?array
+    public function forUser(User $user, bool $unlessDismissed = true): ?array
     {
-        if ($this->db->fetchValue('SELECT `onboarding_dismissed_at` FROM `nx_dashboard_preferences` WHERE `user_id` = ?', [$user->id]) !== null) {
+        if ($unlessDismissed && ($this->layout->preferences($user->id)['onboarding_dismissed_at'] ?? null) !== null) {
             return null;
         }
         $services = $this->db->fetchAll("SELECT `category`, `status` FROM `nx_services` WHERE `user_id` = ? AND `status` NOT IN ('terminated', 'cancelled')", [$user->id]);
@@ -95,6 +97,7 @@ class Onboarding
 
     public function dismiss(int $userId): void
     {
+        $this->layout->forget();
         $now = $this->clock->nowString();
         $this->db->run(
             'INSERT INTO `nx_dashboard_preferences` (`user_id`, `layout`, `onboarding_dismissed_at`, `created_at`, `updated_at`) VALUES (?, NULL, ?, ?, ?)

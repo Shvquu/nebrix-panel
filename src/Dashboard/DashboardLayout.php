@@ -20,20 +20,52 @@ class DashboardLayout
     /** Widget ID => label and width ("wide" spans both columns), in the default order. */
     public const WIDGETS = [
         'onboarding' => ['label' => 'Getting started', 'size' => 'wide'],
+        'kpis' => ['label' => 'At a glance', 'size' => 'wide'],
+        'actions' => ['label' => 'Quick actions', 'size' => 'wide'],
+        'categories' => ['label' => 'Service categories', 'size' => 'wide'],
         'services' => ['label' => 'Services overview', 'size' => 'wide'],
-        'invoices' => ['label' => 'Open invoices', 'size' => 'half'],
-        'payments' => ['label' => 'Upcoming payments', 'size' => 'half'],
-        'credit' => ['label' => 'Credit balance', 'size' => 'half'],
-        'figures' => ['label' => 'Key figures', 'size' => 'wide'],
+        'finance' => ['label' => 'Finances', 'size' => 'half'],
+        'activity' => ['label' => 'Recent activity', 'size' => 'half'],
         'tickets' => ['label' => 'Support tickets', 'size' => 'half'],
-        'news' => ['label' => 'News and system status', 'size' => 'half'],
+        'status' => ['label' => 'System status', 'size' => 'half'],
         'community' => ['label' => 'Discord community', 'size' => 'wide'],
     ];
+
+    /**
+     * Widgets of earlier versions in stored layouts: the ID they map onto
+     * (null = dropped). A merged widget is hidden only when every one of its
+     * predecessors was hidden.
+     */
+    public const ALIASES = ['invoices' => 'finance', 'payments' => 'finance', 'credit' => 'finance', 'figures' => null, 'news' => 'status'];
+
+    /** @var array{user: int, row: array<string, mixed>|null}|null the preferences row read by preferences(), used once by forUser() */
+    private ?array $memo = null;
 
     public function __construct(
         private readonly Connection $db,
         private readonly Clock $clock,
     ) {
+    }
+
+    /**
+     * The user's preferences row (stored layout JSON and when the onboarding
+     * checklist was dismissed), read fresh. The row is kept for the next
+     * forUser() of the same user, so a page view reads it once.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function preferences(int $userId): ?array
+    {
+        $row = $this->db->fetchOne('SELECT `layout`, `onboarding_dismissed_at` FROM `nx_dashboard_preferences` WHERE `user_id` = ?', [$userId]);
+        $this->memo = ['user' => $userId, 'row' => $row];
+
+        return $row;
+    }
+
+    /** Drops the row kept by preferences() (after a change of the table). */
+    public function forget(): void
+    {
+        $this->memo = null;
     }
 
     /**
@@ -44,7 +76,9 @@ class DashboardLayout
      */
     public function forUser(int $userId, array $available): array
     {
-        $stored = $this->stored($userId);
+        $row = $this->memo !== null && $this->memo['user'] === $userId ? $this->memo['row'] : $this->db->fetchOne('SELECT `layout` FROM `nx_dashboard_preferences` WHERE `user_id` = ?', [$userId]);
+        $this->memo = null;
+        $stored = $this->stored($userId, $row ?? []);
         $order = self::merge($stored['order'] ?? [], array_keys(static::WIDGETS));
         $widgets = [];
         foreach ($order as $id) {
@@ -70,6 +104,7 @@ class DashboardLayout
         $order = self::merge($submitted, $known);
         $visible = array_filter($visible, 'is_string');
         // Widgets that were not offered in the form (e.g. tickets switched off) keep their previous state.
+        $this->memo = null;
         $hidden = array_values(array_unique([...array_diff($submitted, $visible), ...array_diff($this->stored($userId)['hidden'] ?? [], $submitted)]));
         $now = $this->clock->nowString();
         $this->db->run(
@@ -82,6 +117,7 @@ class DashboardLayout
     /** Back to the default layout (a dismissed onboarding checklist stays dismissed). */
     public function reset(int $userId): void
     {
+        $this->memo = null;
         $this->db->run('UPDATE `nx_dashboard_preferences` SET `layout` = NULL, `updated_at` = ? WHERE `user_id` = ?', [$this->clock->nowString(), $userId]);
     }
 
@@ -107,18 +143,53 @@ class DashboardLayout
     }
 
     /**
+     * @param array<string, mixed>|null $row the preferences row (read when null)
      * @return array{order?: list<string>, hidden?: list<string>}
      */
-    private function stored(int $userId): array
+    private function stored(int $userId, ?array $row = null): array
     {
-        $json = $this->db->fetchValue('SELECT `layout` FROM `nx_dashboard_preferences` WHERE `user_id` = ?', [$userId]);
+        $row ??= $this->db->fetchOne('SELECT `layout` FROM `nx_dashboard_preferences` WHERE `user_id` = ?', [$userId]);
+        $json = $row['layout'] ?? null;
         $layout = is_string($json) ? json_decode($json, true) : null;
         if (!is_array($layout)) {
             return [];
         }
         $strings = static fn (mixed $list): array => is_array($list) ? array_values(array_filter($list, 'is_string')) : [];
 
-        return ['order' => $strings($layout['order'] ?? null), 'hidden' => $strings($layout['hidden'] ?? null)];
+        return self::aliased(['order' => $strings($layout['order'] ?? null), 'hidden' => $strings($layout['hidden'] ?? null)]);
+    }
+
+    /**
+     * Replaces the IDs of earlier widget versions (ALIASES) in a stored layout.
+     *
+     * @param array{order: list<string>, hidden: list<string>} $layout
+     * @return array{order: list<string>, hidden: list<string>}
+     */
+    public static function aliased(array $layout): array
+    {
+        $target = static fn (string $id): ?string => array_key_exists($id, self::ALIASES) ? self::ALIASES[$id] : $id;
+        $order = [];
+        foreach ($layout['order'] as $id) {
+            $to = $target($id);
+            if ($to !== null && !in_array($to, $order, true)) {
+                $order[] = $to;
+            }
+        }
+        $hidden = [];
+        $mentioned = array_unique([...$layout['order'], ...$layout['hidden']]);
+        foreach ($layout['hidden'] as $id) {
+            $to = $target($id);
+            if ($to === null) {
+                continue;
+            }
+            // A merged widget is hidden only when every predecessor the layout mentions was hidden.
+            $sources = $to === $id ? [$id] : array_keys(array_filter(self::ALIASES, static fn (?string $t): bool => $t === $to));
+            if (array_diff(array_intersect($mentioned, $sources), $layout['hidden']) === [] && !in_array($to, $hidden, true)) {
+                $hidden[] = $to;
+            }
+        }
+
+        return ['order' => $order, 'hidden' => $hidden];
     }
 
     /**

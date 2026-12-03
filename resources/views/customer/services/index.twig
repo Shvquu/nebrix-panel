@@ -1,44 +1,68 @@
 {% extends 'layouts/customer.twig' %}
 {% import 'macros/icons.twig' as i %}
+{% import 'macros/ui.twig' as ui %}
+{% import 'macros/empty.twig' as nxe %}
+{% set breadcrumbs = [{label: 'Dashboard'|t, href: '/dashboard'}, {label: 'My services'|t}] %}
 {% block title %}{{ 'My services'|t }}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="{{ asset('css/dashboard.css') }}">{% endblock %}
-{% block content %}
-<div class="page-header"><div><h1>{{ 'My services'|t }}</h1></div>
-    <div class="dash-header-actions">
-        {% if total > 0 %}
-        <div class="dash-viewtoggle" role="group" aria-label="{{ 'Display'|t }}" data-view-toggle hidden>
-            <button type="button" class="dash-view-btn" data-view="cards" aria-pressed="true">{{ i.icon('grid') }}<span>{{ 'Cards'|t }}</span></button>
-            <button type="button" class="dash-view-btn" data-view="table" aria-pressed="false">{{ i.icon('list') }}<span>{{ 'Table'|t }}</span></button>
-        </div>
-        {% endif %}
-        <a class="btn btn-primary" href="/store">{{ 'Order new service'|t }}</a>
+{% block page_header %}
+{% set header_actions %}
+    {% if total > 0 %}
+    <div class="dash-viewtoggle" role="group" aria-label="{{ 'Display'|t }}" data-view-toggle hidden>
+        <button type="button" class="dash-view-btn" data-view="cards" aria-pressed="true">{{ i.icon('grid') }}<span>{{ 'Cards'|t }}</span></button>
+        <button type="button" class="dash-view-btn" data-view="table" aria-pressed="false">{{ i.icon('list') }}<span>{{ 'Table'|t }}</span></button>
     </div>
-</div>
+    {% endif %}
+    <a class="btn btn-primary" href="/store">{{ i.icon('cart') }} {{ 'Order new service'|t }}</a>
+{% endset %}
+{{ ui.page_header({title: 'My services'|t, subtitle: total > 0 ? ':n service|:n services'|plural(total) : ''}, header_actions) }}
+{% endblock %}
+{% block content %}
 
 {% if total > 0 %}
-<form class="dash-filter" method="get" action="/services" role="search" aria-label="{{ 'Search services'|t }}">
-    <div class="dash-filter-search">
+<form class="ui-filters dash-filters" method="get" action="/services" role="search" aria-label="{{ 'Filter services'|t }}">
+    <div class="ui-field ui-filters__search dash-filters__search">
         {{ i.icon('search') }}
         <label class="sr-only" for="service-search">{{ 'Search services'|t }}</label>
         <input type="search" id="service-search" name="q" value="{{ q }}" maxlength="100" placeholder="{{ 'Name, tag, address …'|t }}" data-service-search>
     </div>
-    {% if tags is not empty %}
-    <label class="sr-only" for="service-tag">{{ 'Tag'|t }}</label>
-    <select id="service-tag" name="tag" data-autosubmit>
-        <option value="">{{ 'All tags'|t }}</option>
-        {% for name in tags %}<option value="{{ name }}"{{ name == tag ? ' selected' : '' }}>{{ name }}</option>{% endfor %}
-    </select>
+    {% if categories|length > 1 %}
+    <div class="ui-field">
+        <label class="sr-only" for="service-category">{{ 'Category'|t }}</label>
+        <select id="service-category" name="category" data-autosubmit>
+            <option value="">{{ 'All categories'|t }}</option>
+            {% for c in categories %}<option value="{{ c.key }}"{{ c.key == category ? ' selected' : '' }}>{{ c.label|t }} ({{ c.count }})</option>{% endfor %}
+        </select>
+    </div>
     {% endif %}
+    {% if tags is not empty %}
+    <div class="ui-field">
+        <label class="sr-only" for="service-tag">{{ 'Tag'|t }}</label>
+        <select id="service-tag" name="tag" data-autosubmit>
+            <option value="">{{ 'All tags'|t }}</option>
+            {% for name in tags %}<option value="{{ name }}"{{ name == tag ? ' selected' : '' }}>{{ name }}</option>{% endfor %}
+        </select>
+    </div>
+    {% endif %}
+    {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
     <button type="submit" class="btn btn-outline">{{ 'Search'|t }}</button>
-    {% if q or tag %}<a class="btn btn-link" href="/services">{{ 'Reset filter'|t }}</a>{% endif %}
+    {% if filtered %}<a class="btn btn-link" href="/services">{{ 'Reset filter'|t }}</a>{% endif %}
     <p class="sr-only" role="status" data-filter-status data-message="{{ ':count services shown'|t }}"></p>
 </form>
+
+{# Status chips: links, so the filter also works without JavaScript and can be bookmarked. #}
+<nav class="ui-tabs ui-tabs--segmented dash-chips" aria-label="{{ 'Status'|t }}">
+    {% for st in statuses %}
+    <a href="/services{{ query({status: st.key ?: null}) }}"{% if st.key == status %} aria-current="page"{% endif %}>{{ st.label|t }} <span class="ui-tabs__count">{{ st.count }}</span></a>
+    {% endfor %}
+</nav>
 {% endif %}
 
 {{ include('customer/services/_bulk_results.twig', {results: bulk_results, title: 'Results of the bulk action'|t}) }}
 {% if (cards|merge(shared_cards))|filter(c => c.selectable) is not empty %}
-{# Bulk start/stop/restart: the checkboxes of the cards and the table belong to this form (form="bulk-services"). #}
-<form id="bulk-services" class="p-card dash-bulkbar" method="post" action="/services/bulk" data-bulk-form>
+{# Bulk start/stop/restart: the checkboxes of the cards and the table belong to this form (form="bulk-services").
+   With JavaScript the bar stays compact until something is selected (bulk.js, data-bulk-collapse). #}
+<form id="bulk-services" class="ui-card dash-bulkbar" method="post" action="/services/bulk" data-bulk-form data-bulk-collapse>
     {{ csrf_field() }}
     <label class="dash-bulk-all" data-bulk-all-wrap hidden><input type="checkbox" data-bulk-all> {{ 'Select all'|t }}</label>
     <span class="small muted" data-bulk-count data-none="{{ 'Select services to start, stop or restart them together.'|t }}" data-some="{{ ':count selected'|t }}" aria-live="polite">{{ 'Select services to start, stop or restart them together.'|t }}</span>
@@ -52,30 +76,24 @@
 
 {% if cards is not empty %}
 <div data-view-panel="cards">
-    <div class="dash-cards">
+    <div class="ui-service-grid">
         {% for card in cards %}{{ include('customer/services/_card.twig', {card: card, bulk: true}) }}{% endfor %}
     </div>
 </div>
 <div data-view-panel="table" class="hidden">
     {{ include('customer/services/_table.twig', {cards: cards, shared: false}) }}
 </div>
-{% elseif total > 0 and (q or tag) and shared_cards is empty %}
-<div class="p-card p-empty"><div><strong>{{ 'No services match your search.'|t }}</strong></div><div class="p-empty-actions"><a class="btn btn-outline" href="/services">{{ 'Reset filter'|t }}</a></div></div>
-{% elseif services is empty %}
-<div class="p-card p-empty">
-    <div>
-        <strong>{{ 'You have no services yet.'|t }}</strong>
-        <div class="muted">{{ 'Order a product now to start your project.'|t }}</div>
-    </div>
-    <div class="p-empty-actions"><a class="btn btn-gradient" href="/store">{{ i.icon('cart') }} {{ 'Order your first service'|t }}</a></div>
-</div>
+{% elseif total > 0 and filtered and shared_cards is empty %}
+<div class="ui-card dash-list-empty">{{ nxe.state({icon: 'search', title: 'No services match your search.'|t, text: 'Try other words or reset the filter.'|t, action: {href: '/services', label: 'Reset filter'|t}, compact: true}) }}</div>
+{% elseif total == 0 %}
+<div class="ui-card dash-list-empty">{{ nxe.state({icon: 'server', title: 'You have no services yet.'|t, text: 'Order a product now to start your project.'|t, action: {href: '/store', label: 'Order your first service'|t}}) }}</div>
 {% endif %}
-<p class="dash-no-match p-card hidden" data-no-match>{{ 'No services match your search.'|t }}</p>
+<p class="ui-card dash-no-match hidden" data-no-match>{{ 'No services match your search.'|t }}</p>
 
 {% if shared_cards is not empty %}
 <h2 class="dash-section-title">{{ 'Shared with me'|t }}</h2>
 <div data-view-panel="cards">
-    <div class="dash-cards">
+    <div class="ui-service-grid">
         {% for card in shared_cards %}{{ include('customer/services/_card.twig', {card: card, bulk: true}) }}{% endfor %}
     </div>
 </div>

@@ -1,6 +1,6 @@
 {# Dashboard widget "Getting started": onboarding checklist after the first order (completion detected automatically). #}
 {% import 'macros/icons.twig' as i %}
-<div class="p-card dash-panel dash-onboarding">
+<div class="ui-card dash-panel dash-onboarding">
     <header class="dash-widget-head">
         <h2 id="widget-onboarding-title">{{ i.icon('rocket') }} {{ 'Getting started'|t }}</h2>
         <form method="post" action="/dashboard/onboarding/dismiss" class="inline">{{ csrf_field() }}<button type="submit" class="btn btn-sm btn-link">{{ 'Hide checklist'|t }}</button></form>

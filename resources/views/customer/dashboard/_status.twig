@@ -1,0 +1,37 @@
+{# Dashboard widget "System status": overall state, component groups, next maintenance and the latest blog posts. Params: system_status (DashboardWidgets: state, groups, upcoming, posts). #}
+{% import 'macros/icons.twig' as i %}
+{% set state_labels = {operational: 'All systems operational', maintenance: 'Maintenance in progress', degraded: 'Some systems are degraded', partial_outage: 'Partial outage', major_outage: 'Major outage'} %}
+<div class="ui-card dash-panel dash-sysstatus">
+    <header class="dash-widget-head">
+        <h2 id="widget-status-title">{{ i.icon('pulse') }} {{ 'System status'|t }}</h2>
+        <a class="dash-widget-link" href="/status">{{ 'Status page'|t }} {{ i.icon('arrow-right') }}</a>
+    </header>
+    <p class="dash-status dash-status-{{ system_status.state }}"><span class="dash-status-dot" aria-hidden="true"></span>{{ state_labels[system_status.state]|default('System status')|t }}</p>
+    {% if system_status.groups is not empty %}
+    <ul class="dash-sysstatus__groups">
+        {% for g in system_status.groups %}
+        <li class="dash-sysstatus__group" data-state="{{ g.state }}">
+            <span class="dash-status-dot" aria-hidden="true"></span>
+            <span class="dash-sysstatus__name">{{ g.name is empty ? 'Other'|t : g.name }}</span>
+            <span class="dash-sysstatus__count small muted">{{ g.state == 'operational' ? 'Operational'|t : ':ok of :total operational'|t({ok: g.ok, total: g.total}) }}</span>
+        </li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+    {% if system_status.upcoming is not empty %}
+    <h3 class="dash-subtitle">{{ 'Planned maintenance'|t }}</h3>
+    <ul class="dash-list dash-list-compact">
+        {% for incident in system_status.upcoming %}
+        <li><div><span>{{ i.icon('clock') }} {{ incident.title }}</span><div class="small muted">{{ incident.starts_at|dt }}{% if incident.ends_at %} – {{ incident.ends_at|dt }}{% endif %}</div></div></li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+    {% if system_status.posts is not empty %}
+    <h3 class="dash-subtitle">{{ 'News'|t }}</h3>
+    <ul class="dash-list dash-list-compact">
+        {% for post in system_status.posts %}
+        <li><div><a href="/blog/{{ post.slug }}">{{ post.title }}</a><div class="small muted">{{ post.published_at|d }}</div></div></li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+</div>

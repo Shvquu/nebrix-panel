@@ -7,6 +7,7 @@ namespace Nebrix\Tests\Feature\Dashboard;
 use DateTimeImmutable;
 use Nebrix\Dashboard\OsLogo;
 use Nebrix\Integration\IntegrationRepository;
+use Nebrix\Service\ServiceRepository;
 use Nebrix\Tests\FeatureTestCase;
 
 /**
@@ -92,7 +93,7 @@ final class ServiceCardsTest extends FeatureTestCase
         self::assertStringContainsString('data-copy-text="beispiel.de"', $body);
         self::assertStringContainsString('in 10 days', $body, 'Days until the domain expires.');
         self::assertStringContainsString('badge-warning', $body);
-        self::assertStringContainsString('<td>Game server · Minecraft</td>', $body, 'Table view with the kind of service.');
+        self::assertStringContainsString('<td data-priority="2">Game server · Minecraft</td>', $body, 'Table view with the kind of service.');
     }
 
     public function testSharedServicesAppearAsCardsWithTheirOwner(): void
@@ -111,12 +112,124 @@ final class ServiceCardsTest extends FeatureTestCase
         self::assertStringNotContainsString('203.0.113.21', $body);
     }
 
+    public function testTheRowMenuFollowsThePermissions(): void
+    {
+        $owner = $this->createUser();
+        $integration = $this->app->container()->get(IntegrationRepository::class)->create('proxmox', 'Cluster', true, ['base_url' => 'https://203.0.113.10:8006', 'token_id' => 'a@pve!b', 'verify_tls' => true], ['token_secret' => 'x']);
+        $server = $this->service($owner, ['name' => 'Server', 'integration_id' => $integration, 'config' => ['node' => 'pve1']], ['node' => 'pve1', 'vmid' => 100, 'type' => 'qemu', 'step' => 'done']);
+        $this->app->container()->get(ServiceRepository::class)->setCredentials($server, ['user' => 'root', 'password' => 'secret-value']);
+        $domain = $this->service($owner, ['category' => 'domain', 'name' => 'example.de']);
+        $this->actingAs($owner);
+
+        $body = $this->get('/services')->body();
+        self::assertStringContainsString('id="service-menu-' . $server . '"', $body, 'Row action menu.');
+        self::assertStringContainsString('href="/services/' . $server . '/console"', $body);
+        self::assertStringContainsString('href="/services/' . $server . '/credentials"', $body);
+        self::assertStringNotContainsString('href="/services/' . $domain . '/console"', $body, 'No console for domains.');
+        self::assertStringNotContainsString('href="/services/' . $domain . '/credentials"', $body);
+        self::assertStringNotContainsString('secret-value', $body);
+        self::assertStringContainsString('data-label-edit', $body);
+
+        $viewer = $this->createUser();
+        $this->member($owner, $viewer, ['services.view'], [$server]);
+        $this->actingAs($viewer);
+        $body = $this->get('/services')->body();
+        self::assertStringContainsString('href="/services/' . $server . '"', $body);
+        self::assertStringNotContainsString('href="/services/' . $server . '/console"', $body, 'View permission only: no console.');
+        self::assertStringNotContainsString('href="/services/' . $server . '/credentials"', $body);
+        self::assertStringNotContainsString('data-label-edit', $body);
+
+        $manager = $this->createUser();
+        $this->member($owner, $manager, ['services.view', 'services.manage', 'services.credentials'], [$server]);
+        $this->actingAs($manager);
+        $body = $this->get('/services')->body();
+        self::assertStringContainsString('href="/services/' . $server . '/console"', $body);
+        self::assertStringContainsString('href="/services/' . $server . '/credentials"', $body);
+    }
+
+    public function testTheDashboardShowsTheFirstCardsAndTheSharedOnes(): void
+    {
+        $owner = $this->createUser();
+        $member = $this->createUser();
+        for ($i = 1; $i <= 7; $i++) {
+            $this->service($member, ['name' => 'Own ' . $i]);
+        }
+        $this->service($member, ['name' => 'Ended', 'status' => 'terminated']);
+        $shared = $this->service($owner, ['name' => 'Shared server']);
+        $this->member($owner, $member, ['services.view'], [$shared]);
+        $this->actingAs($member);
+
+        $body = $this->get('/dashboard')->body();
+        preg_match_all('/data-service-card="(\d+)"/', $body, $m);
+        self::assertCount(6, $m[1], 'At most six cards on the dashboard.');
+        self::assertStringContainsString('Show all 8 services', $body, 'Own and shared, ended ones left out.');
+        self::assertStringNotContainsString('Ended', $body);
+
+        $this->actingAs($this->createUser());
+        self::assertStringContainsString('Order your first service', $this->get('/dashboard')->body(), 'Empty state.');
+    }
+
     public function testCustomersWithoutServicesSeeTheEmptyState(): void
     {
         $this->actingAs($this->createUser());
         $body = $this->get('/services')->body();
         self::assertStringContainsString('You have no services yet.', $body);
+        self::assertStringContainsString('class="nx-empty"', $body, 'Shared empty-state design.');
+        self::assertStringContainsString('href="/store">Order your first service</a>', $body);
         self::assertStringNotContainsString('data-view-toggle', $body);
+        self::assertStringNotContainsString('dash-chips', $body, 'No filters without services.');
+    }
+
+    public function testTheListFiltersByCategoryAndStatusWithCountedChips(): void
+    {
+        $owner = $this->createUser();
+        $member = $this->createUser();
+        $integration = $this->app->container()->get(IntegrationRepository::class)->create('proxmox', 'Cluster', true, ['base_url' => 'https://203.0.113.10:8006', 'token_id' => 'a@pve!b', 'verify_tls' => true], ['token_secret' => 'x']);
+        $vps = $this->service($owner, ['name' => 'VPS M', 'integration_id' => $integration, 'config' => ['node' => 'pve1']], ['node' => 'pve1', 'vmid' => 100, 'type' => 'qemu', 'step' => 'done']);
+        $this->service($owner, ['name' => 'VPS S', 'status' => 'suspended']);
+        $this->service($owner, ['category' => 'minecraft', 'name' => 'Craft', 'status' => 'provisioning']);
+        $this->service($owner, ['category' => 'domain', 'name' => 'beispiel.de', 'status' => 'terminated']);
+        $this->service($owner, ['category' => 'lxc', 'name' => 'Container', 'status' => 'cancelled'], []);
+        $shared = $this->service($member, ['category' => 'teamspeak', 'name' => 'Voice']);
+        $this->member($member, $owner, ['services.view'], [$shared]);
+        $this->actingAs($owner);
+
+        $body = $this->get('/services')->body();
+        self::assertStringContainsString('<nav class="ui-crumbs"', $body, 'Breadcrumbs.');
+        self::assertStringContainsString('<h1 class="ui-page-title">My services</h1>', $body);
+        self::assertStringContainsString('5 services', $body, 'Own and shared services (cancelled ones are not loaded).');
+        self::assertStringContainsString('class="ui-table table dash-table"', $body);
+        self::assertStringContainsString('<a href="/services" aria-current="page">All <span class="ui-tabs__count">5</span></a>', $body);
+        self::assertStringContainsString('<a href="/services?status=active">Active <span class="ui-tabs__count">2</span></a>', $body);
+        self::assertStringContainsString('<a href="/services?status=suspended">Suspended <span class="ui-tabs__count">1</span></a>', $body);
+        self::assertStringContainsString('<a href="/services?status=pending">Pending <span class="ui-tabs__count">1</span></a>', $body);
+        self::assertStringContainsString('<a href="/services?status=cancelled">Ended <span class="ui-tabs__count">1</span></a>', $body);
+        self::assertStringContainsString('<option value="vps">VPS / KVM (2)</option>', $body);
+        self::assertStringContainsString('<option value="teamspeak">TeamSpeak servers (1)</option>', $body);
+        self::assertStringNotContainsString('<option value="webhosting"', $body, 'Only categories with services.');
+        self::assertStringContainsString('data-bulk-collapse', $body);
+        self::assertStringNotContainsString('is-collapsed', $body, 'Without JavaScript the bulk actions stay visible.');
+
+        $body = $this->get('/services?status=suspended')->body();
+        self::assertStringContainsString('VPS S', $body);
+        self::assertStringNotContainsString('VPS M', $body);
+        self::assertStringNotContainsString('data-service-card="' . $shared . '"', $body);
+        self::assertStringContainsString('<a href="/services?status=suspended" aria-current="page">', $body);
+        self::assertStringContainsString('<input type="hidden" name="status" value="suspended">', $body, 'The search keeps the status.');
+        self::assertStringContainsString('href="/services">Reset filter</a>', $body);
+
+        $body = $this->get('/services?category=vps&status=pending')->body();
+        self::assertStringNotContainsString('data-service-card=', $body);
+        self::assertStringContainsString('No services match your search.', $body);
+        self::assertStringContainsString('<a href="/services?category=vps">All <span class="ui-tabs__count">2</span></a>', $body, 'The chips count within the category.');
+        self::assertStringContainsString('<a href="/services?category=vps&amp;status=pending" aria-current="page">Pending <span class="ui-tabs__count">0</span></a>', $body, 'The selected status stays visible.');
+
+        $body = $this->get('/services?category=teamspeak')->body();
+        self::assertStringContainsString('data-service-card="' . $shared . '"', $body);
+        self::assertStringNotContainsString('data-service-card="' . $vps . '"', $body);
+        self::assertStringContainsString('<option value="teamspeak" selected>', $body);
+
+        self::assertStringContainsString('data-service-card="' . $vps . '"', $this->get('/services?category=nope&status=nope')->body(), 'Unknown filter values are ignored.');
     }
 
     public function testOperatingSystemDetection(): void
