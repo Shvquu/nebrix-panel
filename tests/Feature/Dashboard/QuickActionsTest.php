@@ -39,13 +39,13 @@ final class QuickActionsTest extends FeatureTestCase
         $settings->set('payments.credit.enabled', true);
         $user = $this->createUser();
         $this->actingAs($user);
-        self::assertSame(['ticket /tickets/create', 'credit /invoices#top-up'], $this->actions($this->get('/dashboard')->body()), 'Nothing to order yet.');
+        self::assertSame(['ticket /tickets/create', 'credit /wallet#top-up'], $this->actions($this->get('/dashboard')->body()), 'Nothing to order yet.');
 
         $this->product('lxc');
         $this->product('webhosting');
         $this->product('domain');
         $body = $this->get('/dashboard')->body();
-        self::assertSame(['server /store?group=server', 'webhosting /store?category=webhosting', 'domain /store?category=domain', 'ticket /tickets/create', 'credit /invoices#top-up'], $this->actions($body));
+        self::assertSame(['server /store?group=server', 'webhosting /store?category=webhosting', 'domain /store?category=domain', 'ticket /tickets/create', 'credit /wallet#top-up'], $this->actions($body));
         self::assertStringContainsString('data-widget="actions"', $body);
         self::assertNoInlineCode($body);
 

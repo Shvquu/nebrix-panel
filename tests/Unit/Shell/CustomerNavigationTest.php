@@ -18,11 +18,11 @@ use PHPUnit\Framework\TestCase;
  */
 final class CustomerNavigationTest extends TestCase
 {
-    /** Every href of layouts/customer.twig before the redesign (commit d84846d). */
+    /** Every href of layouts/customer.twig before the redesign (commit d84846d); the wallet moved from /invoices#top-up to /wallet. */
     private const LEGACY_HREFS = [
         '/dashboard', '/services', '/tickets', '/help', '/status',
         '/account/profile', '/account/security', '/account/team', '/notifications', '/account/ssh-keys', '/account/communication',
-        '/invoices#top-up', '/invoices', '/account/payment-methods', '/orders', '/transactions', '/account/referrals', '/account/gift-cards',
+        '/wallet', '/invoices', '/account/payment-methods', '/orders', '/transactions', '/account/referrals', '/account/gift-cards',
         '/account/partner', '/account/api-tokens',
         '/store?group=server', '/store?group=gameserver', '/store?group=teamspeak', '/store?group=web', '/store?group=more',
         '/admin',
@@ -52,7 +52,7 @@ final class CustomerNavigationTest extends TestCase
         self::assertSame(['Profile', 'Settings', 'Security', 'Team', 'Notifications', 'SSH keys', 'E-mail settings', 'Newsletter & reviews', 'API access', 'Referral program', 'Partner program'], $items($groups[4]));
         self::assertSame(['Server', 'Game servers', 'TeamSpeak', 'Web & domains', 'More services'], $items($groups[5]));
         self::assertSame([['label' => 'Administration', 'href' => '/admin', 'icon' => 'shield-check', 'active' => false]], $groups[6]['items']);
-        self::assertSame('/invoices#top-up', $groups[2]['items'][0]['href'], 'Wallet leads to the credit top-up until phase 5');
+        self::assertSame('/wallet', $groups[2]['items'][0]['href'], 'Wallet leads to the wallet page (WalletLink).');
     }
 
     public function testConditionsMatchTheFormerSidebar(): void
@@ -62,7 +62,7 @@ final class CustomerNavigationTest extends TestCase
         foreach (['/tickets', '/help', '/account/referrals', '/account/partner', '/account/gift-cards', '/account/communication', '/account/payment-methods', '/account/api-tokens', '/admin'] as $href) {
             self::assertNotContains($href, $hrefs, $href . ' must follow its switch');
         }
-        foreach (['/dashboard', '/services', '/orders', '/invoices#top-up', '/invoices', '/transactions', '/status', '/account/profile', '/account/security', '/account/team', '/notifications', '/account/ssh-keys', '/account/notifications', '/store?group=server'] as $href) {
+        foreach (['/dashboard', '/services', '/orders', '/wallet', '/invoices', '/transactions', '/status', '/account/profile', '/account/security', '/account/team', '/notifications', '/account/ssh-keys', '/account/notifications', '/store?group=server'] as $href) {
             self::assertContains($href, $hrefs);
         }
 

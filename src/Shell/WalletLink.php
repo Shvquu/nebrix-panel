@@ -6,15 +6,14 @@ namespace Nebrix\Shell;
 
 /**
  * The one place that knows where the customer's wallet lives. Templates
- * use wallet_url() (TwigExtension); until the wallet page exists the link
- * leads to the credit top-up on the invoice page. Switching to /wallet is
- * a one-line change here (the sidebar entry in CustomerNavigation and the
- * palette command in layouts/customer.twig follow it).
+ * use wallet_url() (TwigExtension), PHP code these constants; the sidebar
+ * entry in CustomerNavigation and the palette command in
+ * layouts/customer.twig follow them.
  */
 final class WalletLink
 {
-    public const URL = '/invoices#top-up';
+    public const URL = '/wallet';
 
-    /** The top-up form (same page while the wallet lives on the invoice page). */
-    public const TOP_UP_URL = '/invoices#top-up';
+    /** The credit top-up form of the wallet page. */
+    public const TOP_UP_URL = '/wallet#top-up';
 }

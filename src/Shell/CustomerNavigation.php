@@ -30,7 +30,7 @@ final class CustomerNavigation extends Navigation
                 ['label' => 'Orders', 'href' => '/orders', 'icon' => 'package'],
             ]],
             ['key' => 'finances', 'label' => 'Finances', 'items' => [
-                ['label' => 'Wallet', 'href' => '/invoices#top-up', 'icon' => 'wallet', 'match' => 'none'],
+                ['label' => 'Wallet', 'href' => WalletLink::URL, 'icon' => 'wallet', 'match' => 'exact'],
                 ['label' => 'Invoices', 'href' => '/invoices', 'icon' => 'receipt'],
                 ['label' => 'Transactions', 'href' => '/transactions', 'icon' => 'arrow-left-right'],
                 ['label' => 'Payment methods', 'href' => '/account/payment-methods', 'icon' => 'credit-card', 'when' => $this->setting('payments.stripe.saved_methods') && $this->setting('payments.stripe.enabled')],
