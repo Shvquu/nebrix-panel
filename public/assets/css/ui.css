@@ -526,7 +526,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--ui-accent); width:
 .ui-list__item.is-unread .ui-list__title { font-weight: 700; }
 .ui-list__meta { display: flex; align-items: center; gap: .4rem; font-size: var(--ui-text-xs); color: var(--ui-text-muted); flex-wrap: wrap; }
 .ui-list__action { margin: 0; flex-shrink: 0; }
-@media (max-width: 600px) { .ui-list__item { padding: .75rem 1rem; flex-wrap: wrap; } .ui-list__action { margin-left: calc(38px + .9rem); } }
+@media (max-width: 600px) { .ui-list__item { padding: .75rem 1rem; flex-wrap: wrap; } .ui-list__action { flex: 0 0 100%; margin-left: calc(38px + .9rem); } }
 /* Confirmation dialog (partials/ui/confirm.twig) */
 .ui-dialog--confirm .ui-dialog__body p { margin: 0; font-size: var(--ui-text-base); }
 @media (max-width: 640px) { .ui-dialog--confirm { width: min(420px, calc(100vw - 2rem)); height: auto; max-height: 85vh; margin: auto; border-radius: var(--ui-radius-xl); border: 1px solid var(--ui-border); } }
