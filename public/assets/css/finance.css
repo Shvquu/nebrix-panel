@@ -34,6 +34,8 @@
 @media (max-width: 767px) {
   .ui-table--stack .fin-cell { align-items: flex-end; }
   .ui-table--stack .fin-items li { justify-content: flex-end; }
+  .ui-table--cards .fin-cell { align-items: flex-start; }
+  .ui-table--cards .fin-items li { justify-content: flex-start; }
 }
 
 /* Bulk payment bar of the invoice list (contract: public/assets/js/dashboard/bulk.js) */

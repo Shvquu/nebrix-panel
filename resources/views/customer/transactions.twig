@@ -20,7 +20,7 @@
 </div>
 <div class="card">
     <div class="ui-table-wrap table-wrap" role="region" aria-label="{{ 'Transactions'|t }}" tabindex="0">
-    <table class="ui-table ui-table--stack table">
+    <table class="ui-table ui-table--stack ui-table--cards table">
         <caption class="sr-only">{{ 'Transactions'|t }}</caption>
         <thead><tr>
             <th scope="col">{{ 'Date'|t }}</th>
@@ -32,11 +32,11 @@
         <tbody>
         {% for t in transactions %}
             <tr>
-                <td data-label="{{ 'Date'|t }}" class="fin-nowrap"><time datetime="{{ t.created_at|date('Y-m-d\\TH:i') }}">{{ t.created_at|dt }}</time></td>
-                <td data-label="{{ 'Payment method'|t }}"><span class="fin-method">{{ i.icon(t.gateway == 'credit' ? 'wallet' : (t.gateway in ['stripe', 'paypal'] ? 'card' : 'coins')) }} {{ t.gateway|humanize|t }}</span>{% if t.type == 'refund' %} <span class="ui-badge badge badge-info">{{ 'refund'|t }}</span>{% endif %}</td>
-                <td data-label="{{ 'Invoice'|t }}" data-priority="2">{% if t.invoice_number %}<a class="mono" href="/invoices/{{ t.invoice_id }}">{{ t.invoice_number }}</a>{% else %}<span class="muted">–</span>{% endif %}</td>
-                <td data-label="{{ 'Status'|t }}"><span class="ui-badge badge {{ t.status|status_class }}">{{ t.status|t }}</span></td>
-                <td data-label="{{ 'Amount'|t }}" class="is-numeric"><span class="ui-amount{{ t.type == 'refund' ? ' ui-amount--negative' : (t.status == 'completed' ? ' ui-amount--positive' : ' ui-amount--muted') }}">{{ t.type == 'refund' ? '−' : '' }}{{ t.amount|money(t.currency) }}</span></td>
+                <td data-cell="meta" data-label="{{ 'Date'|t }}" class="fin-nowrap"><time datetime="{{ t.created_at|date('Y-m-d\\TH:i') }}">{{ t.created_at|dt }}</time></td>
+                <td data-cell="title" data-label="{{ 'Payment method'|t }}"><span class="fin-method">{{ i.icon(t.gateway == 'credit' ? 'wallet' : (t.gateway in ['stripe', 'paypal'] ? 'card' : 'coins')) }} {{ t.gateway|humanize|t }}</span>{% if t.type == 'refund' %} <span class="ui-badge badge badge-info">{{ 'refund'|t }}</span>{% endif %}</td>
+                <td data-cell="meta2" data-label="{{ 'Invoice'|t }}" data-priority="2">{% if t.invoice_number %}<a class="mono" href="/invoices/{{ t.invoice_id }}">{{ t.invoice_number }}</a>{% else %}<span class="muted">–</span>{% endif %}</td>
+                <td data-cell="status" data-label="{{ 'Status'|t }}"><span class="ui-badge badge {{ t.status|status_class }}">{{ t.status|t }}</span></td>
+                <td data-cell="amount" data-label="{{ 'Amount'|t }}" class="is-numeric"><span class="ui-amount{{ t.type == 'refund' ? ' ui-amount--negative' : (t.status == 'completed' ? ' ui-amount--positive' : ' ui-amount--muted') }}">{{ t.type == 'refund' ? '−' : '' }}{{ t.amount|money(t.currency) }}</span></td>
             </tr>
         {% else %}
             {% if type is null %}

@@ -87,7 +87,7 @@
 {% set cols = payable is not empty ? 7 : 6 %}
 <div class="card">
     <div class="ui-table-wrap table-wrap" role="region" aria-label="{{ 'Invoices'|t }}" tabindex="0">
-    <table class="ui-table ui-table--stack table">
+    <table class="ui-table ui-table--stack ui-table--cards table">
         <caption class="sr-only">{{ 'Invoices'|t }}</caption>
         <thead><tr>
             {% if payable is not empty %}<th scope="col" class="ui-table__select"><span class="sr-only">{{ 'Selection'|t }}</span></th>{% endif %}
@@ -101,13 +101,13 @@
         <tbody>
         {% for inv in shown %}
             <tr>
-                {% if payable is not empty %}<td class="ui-table__select">{% if inv in payable %}<input type="checkbox" class="fin-select" name="invoices[]" value="{{ inv.id }}" form="bulk-invoices" data-bulk-item data-amount="{{ inv.total }}" aria-label="{{ 'Select :name'|t({name: inv.number}) }}">{% endif %}</td>{% endif %}
-                <td data-label="{{ 'Number'|t }}"><span class="fin-cell"><a class="mono" href="/invoices/{{ inv.id }}">{{ inv.number }}</a><span class="fin-cell-sub">{{ inv.type|humanize|t }}</span></span></td>
-                <td data-label="{{ 'Date'|t }}" data-priority="2" class="fin-nowrap">{{ inv.created_at|d }}</td>
-                <td data-label="{{ 'Due'|t }}" data-priority="3" class="fin-nowrap{{ inv.status == 'unpaid' and inv.due_at < now ? ' text-danger' : '' }}">{{ inv.due_at|d }}</td>
-                <td data-label="{{ 'Total'|t }}" class="is-numeric">{{ inv.total|money(inv.currency) }}</td>
-                <td data-label="{{ 'Status'|t }}"><span class="ui-badge badge {{ inv.status|status_class }}">{{ inv.status|t }}</span>{% if inv.status == 'unpaid' and inv.due_at < now %} <span class="ui-badge badge badge-danger">{{ 'overdue'|t }}</span>{% endif %}</td>
-                <td data-label="{{ 'Actions'|t }}" class="actions"><a class="btn btn-sm {{ inv.status == 'unpaid' ? 'btn-primary' : 'btn-outline' }}" href="/invoices/{{ inv.id }}">{{ inv.status == 'unpaid' ? 'Pay now'|t : 'View'|t }}</a></td>
+                {% if payable is not empty %}<td class="ui-table__select" data-cell="select">{% if inv in payable %}<input type="checkbox" class="fin-select" name="invoices[]" value="{{ inv.id }}" form="bulk-invoices" data-bulk-item data-amount="{{ inv.total }}" aria-label="{{ 'Select :name'|t({name: inv.number}) }}">{% endif %}</td>{% endif %}
+                <td data-cell="title" data-label="{{ 'Number'|t }}"><span class="fin-cell"><a class="mono" href="/invoices/{{ inv.id }}">{{ inv.number }}</a><span class="fin-cell-sub">{{ inv.type|humanize|t }}</span></span></td>
+                <td data-cell="meta" data-label="{{ 'Date'|t }}" data-priority="2" class="fin-nowrap">{{ inv.created_at|d }}</td>
+                <td data-cell="meta2" data-label="{{ 'Due'|t }}" data-priority="3" class="fin-nowrap{{ inv.status == 'unpaid' and inv.due_at < now ? ' text-danger' : '' }}">{{ inv.due_at|d }}</td>
+                <td data-cell="amount" data-label="{{ 'Total'|t }}" class="is-numeric">{{ inv.total|money(inv.currency) }}</td>
+                <td data-cell="status" data-label="{{ 'Status'|t }}"><span class="ui-badge badge {{ inv.status|status_class }}">{{ inv.status|t }}</span>{% if inv.status == 'unpaid' and inv.due_at < now %} <span class="ui-badge badge badge-danger">{{ 'overdue'|t }}</span>{% endif %}</td>
+                <td data-cell="actions" data-label="{{ 'Actions'|t }}" class="actions"><a class="btn btn-sm {{ inv.status == 'unpaid' ? 'btn-primary' : 'btn-outline' }}" href="/invoices/{{ inv.id }}">{{ inv.status == 'unpaid' ? 'Pay now'|t : 'View'|t }}</a></td>
             </tr>
         {% else %}
             {% if invoices is empty %}
@@ -125,18 +125,18 @@
 <section class="card" aria-labelledby="shared-invoices-title">
     <div class="ui-card__header card-header"><h2 id="shared-invoices-title">{{ 'Invoices of shared accounts'|t }}</h2><span class="ui-card__meta">{{ 'Accounts that granted you the billing permission.'|t }}</span></div>
     <div class="ui-table-wrap table-wrap" role="region" aria-label="{{ 'Invoices of shared accounts'|t }}" tabindex="0">
-    <table class="ui-table ui-table--stack table">
+    <table class="ui-table ui-table--stack ui-table--cards table">
         <caption class="sr-only">{{ 'Invoices of shared accounts'|t }}</caption>
         <thead><tr><th scope="col">{{ 'Number'|t }}</th><th scope="col">{{ 'Account'|t }}</th><th scope="col" data-priority="2">{{ 'Due'|t }}</th><th scope="col" class="is-numeric">{{ 'Total'|t }}</th><th scope="col">{{ 'Status'|t }}</th><th scope="col"><span class="sr-only">{{ 'Actions'|t }}</span></th></tr></thead>
         <tbody>
         {% for inv in shared_invoices %}
             <tr>
-                <td data-label="{{ 'Number'|t }}"><a class="mono" href="/invoices/{{ inv.id }}">{{ inv.number }}</a></td>
-                <td data-label="{{ 'Account'|t }}">{{ inv.owner_name }}</td>
-                <td data-label="{{ 'Due'|t }}" data-priority="2" class="fin-nowrap">{{ inv.due_at|d }}</td>
-                <td data-label="{{ 'Total'|t }}" class="is-numeric">{{ inv.total|money(inv.currency) }}</td>
-                <td data-label="{{ 'Status'|t }}"><span class="ui-badge badge {{ inv.status|status_class }}">{{ inv.status|t }}</span></td>
-                <td data-label="{{ 'Actions'|t }}" class="actions"><a class="btn btn-sm {{ inv.status == 'unpaid' ? 'btn-primary' : 'btn-outline' }}" href="/invoices/{{ inv.id }}">{{ inv.status == 'unpaid' ? 'Pay now'|t : 'View'|t }}</a></td>
+                <td data-cell="title" data-label="{{ 'Number'|t }}"><a class="mono" href="/invoices/{{ inv.id }}">{{ inv.number }}</a></td>
+                <td data-cell="meta" data-label="{{ 'Account'|t }}">{{ inv.owner_name }}</td>
+                <td data-cell="meta2" data-label="{{ 'Due'|t }}" data-priority="2" class="fin-nowrap">{{ inv.due_at|d }}</td>
+                <td data-cell="amount" data-label="{{ 'Total'|t }}" class="is-numeric">{{ inv.total|money(inv.currency) }}</td>
+                <td data-cell="status" data-label="{{ 'Status'|t }}"><span class="ui-badge badge {{ inv.status|status_class }}">{{ inv.status|t }}</span></td>
+                <td data-cell="actions" data-label="{{ 'Actions'|t }}" class="actions"><a class="btn btn-sm {{ inv.status == 'unpaid' ? 'btn-primary' : 'btn-outline' }}" href="/invoices/{{ inv.id }}">{{ inv.status == 'unpaid' ? 'Pay now'|t : 'View'|t }}</a></td>
             </tr>
         {% endfor %}
         </tbody>

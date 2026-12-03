@@ -284,6 +284,22 @@ a.ui-kpi:hover { text-decoration: none; border-color: var(--ui-accent); }
   .ui-table--stack td { display: flex; justify-content: space-between; gap: 1rem; padding: .3rem 1rem; border: 0; text-align: right; }
   .ui-table--stack td[data-label]::before { content: attr(data-label); font-weight: 600; color: var(--ui-text-muted); text-align: left; }
   .ui-table--stack td[data-priority] { display: flex; }
+  /* Compact cards for long lists: every cell names its place with data-cell
+     (select | title | status | meta | meta2 | amount | actions | body). */
+  .ui-table--cards tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "select title status" "select meta amount" "select meta2 actions" "select body body"; gap: .2rem 0; align-items: center; padding: .75rem 1rem; }
+  .ui-table--cards td:not([data-cell]) { grid-column: 1 / -1; }
+  .ui-table--cards td[data-cell] { display: block; min-width: 0; padding: 0; text-align: left; white-space: normal; }
+  .ui-table--cards td[data-cell="select"] { grid-area: select; align-self: start; width: 2rem; }
+  .ui-table--cards td[data-cell="title"] { grid-area: title; padding-right: .75rem; font-weight: 600; overflow-wrap: anywhere; }
+  .ui-table--cards td[data-cell="meta"] { grid-area: meta; }
+  .ui-table--cards td[data-cell="meta2"] { grid-area: meta2; }
+  .ui-table--cards td[data-cell^="meta"] { padding-right: .75rem; font-size: var(--ui-text-xs); color: var(--ui-text-2); }
+  .ui-table--cards td[data-cell="status"] { grid-area: status; justify-self: end; text-align: right; }
+  .ui-table--cards td[data-cell="amount"] { grid-area: amount; justify-self: end; text-align: right; font-weight: 600; }
+  .ui-table--cards td[data-cell="actions"] { grid-area: actions; justify-self: end; margin-top: .25rem; }
+  .ui-table--cards td[data-cell="body"] { grid-area: body; margin-top: .35rem; }
+  .ui-table--cards td[data-cell][data-label]::before { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .ui-table--cards td[data-cell^="meta"][data-label]::before, .ui-table--cards td[data-cell-label][data-label]::before { position: static; width: auto; height: auto; overflow: visible; clip-path: none; margin-right: .35em; font-weight: 500; color: var(--ui-text-muted); }
 }
 
 /* -------------------------------------------------------------------- forms */

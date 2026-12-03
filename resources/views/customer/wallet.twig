@@ -51,7 +51,7 @@
         <section class="card" aria-labelledby="ledger-title">
             <div class="ui-card__header card-header"><h2 id="ledger-title">{{ 'Credit history'|t }}</h2><span class="ui-card__meta">{{ total }} {{ total == 1 ? 'entry'|t : 'entries'|t }}</span></div>
             <div class="ui-table-wrap table-wrap" role="region" aria-label="{{ 'Credit history'|t }}" tabindex="0">
-            <table class="ui-table ui-table--stack table">
+            <table class="ui-table ui-table--stack ui-table--cards table">
                 <caption class="sr-only">{{ 'Credit history'|t }}</caption>
                 <thead><tr>
                     <th scope="col">{{ 'Date'|t }}</th>
@@ -62,13 +62,13 @@
                 <tbody>
                 {% for entry in ledger %}
                     <tr>
-                        <td data-label="{{ 'Date'|t }}" class="fin-nowrap"><time datetime="{{ entry.created_at|date('Y-m-d\\TH:i') }}">{{ entry.created_at|dt }}</time></td>
-                        <td data-label="{{ 'Reason'|t }}"><span class="fin-cell"><span>{{ entry.reason }}</span>
+                        <td data-cell="meta" data-label="{{ 'Date'|t }}" class="fin-nowrap"><time datetime="{{ entry.created_at|date('Y-m-d\\TH:i') }}">{{ entry.created_at|dt }}</time></td>
+                        <td data-cell="title" data-label="{{ 'Reason'|t }}"><span class="fin-cell"><span>{{ entry.reason }}</span>
                             {% if entry.reference_type == 'invoice' and entry.reference_id matches '/^\\d+$/' %}<a class="fin-cell-sub" href="/invoices/{{ entry.reference_id }}">{{ 'Show invoice'|t }}</a>
                             {% elseif entry.reference_type == 'gift_card' and gift_cards_enabled %}<a class="fin-cell-sub" href="/account/gift-cards">{{ 'Gift cards'|t }}</a>
                             {% elseif entry.actor_email and entry.actor_id != auth_user.id %}<span class="fin-cell-sub">{{ 'Booked by our team'|t }}</span>{% endif %}</span></td>
-                        <td data-label="{{ 'Amount'|t }}" class="is-numeric"><span class="ui-amount {{ entry.amount < 0 ? 'ui-amount--negative' : 'ui-amount--positive' }}">{{ entry.amount > 0 ? '+' : '' }}{{ entry.amount|money(currency) }}</span></td>
-                        <td data-label="{{ 'Balance after'|t }}" data-priority="2" class="is-numeric">{{ entry.balance_after|money(currency) }}</td>
+                        <td data-cell="status" data-label="{{ 'Amount'|t }}" class="is-numeric"><span class="ui-amount {{ entry.amount < 0 ? 'ui-amount--negative' : 'ui-amount--positive' }}">{{ entry.amount > 0 ? '+' : '' }}{{ entry.amount|money(currency) }}</span></td>
+                        <td data-cell="amount" data-cell-label data-label="{{ 'Balance after'|t }}" data-priority="2" class="is-numeric">{{ entry.balance_after|money(currency) }}</td>
                     </tr>
                 {% else %}
                     {{ nxe.row(4, {icon: 'wallet', title: 'No credit movements yet.'|t, text: 'Top-ups, redeemed gift cards and invoices paid with credit appear here.'|t, action: credit_enabled ? {label: 'Top up credit'|t, href: '#top-up'} : null}) }}

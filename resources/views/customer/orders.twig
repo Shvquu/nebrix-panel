@@ -11,7 +11,7 @@
 {% block content %}{% import 'macros/empty.twig' as nxe %}
 <div class="card">
     <div class="ui-table-wrap table-wrap" role="region" aria-label="{{ 'Orders'|t }}" tabindex="0">
-    <table class="ui-table ui-table--stack table">
+    <table class="ui-table ui-table--stack ui-table--cards table">
         <caption class="sr-only">{{ 'Orders'|t }}</caption>
         <thead><tr>
             <th scope="col">{{ 'Order'|t }}</th>
@@ -23,17 +23,17 @@
         <tbody>
         {% for o in orders %}
             <tr>
-                <td data-label="{{ 'Order'|t }}"><span class="fin-cell"><span class="mono">{{ o.number }}</span><span class="fin-cell-sub">{{ o.items|length }} {{ o.items|length == 1 ? 'item'|t : 'items'|t }}</span></span></td>
-                <td data-label="{{ 'Date'|t }}" data-priority="2" class="fin-nowrap"><time datetime="{{ o.created_at|date('Y-m-d') }}">{{ o.created_at|d }}</time></td>
-                <td data-label="{{ 'Items'|t }}">
+                <td data-cell="title" data-label="{{ 'Order'|t }}"><span class="fin-cell"><span class="mono">{{ o.number }}</span><span class="fin-cell-sub">{{ o.items|length }} {{ o.items|length == 1 ? 'item'|t : 'items'|t }}</span></span></td>
+                <td data-cell="meta" data-label="{{ 'Date'|t }}" data-priority="2" class="fin-nowrap"><time datetime="{{ o.created_at|date('Y-m-d') }}">{{ o.created_at|d }}</time></td>
+                <td data-cell="body" data-label="{{ 'Items'|t }}">
                     <ul class="fin-items">
                     {% for item in o.items %}
                         <li><span>{{ item.description }}</span>{% if item.service_id %}<a href="/services/{{ item.service_id }}">{{ i.icon('server') }} {{ 'service'|t }}</a>{% endif %}</li>
                     {% endfor %}
                     </ul>
                 </td>
-                <td data-label="{{ 'Total'|t }}" class="is-numeric">{{ o.total|money(o.currency) }}</td>
-                <td data-label="{{ 'Status'|t }}">
+                <td data-cell="amount" data-label="{{ 'Total'|t }}" class="is-numeric">{{ o.total|money(o.currency) }}</td>
+                <td data-cell="status" data-label="{{ 'Status'|t }}">
                     <span class="ui-badge badge {{ o.status|status_class }}">{{ o.status|t }}</span>
                     {% if o.fraud_status == 'review' %} <span class="ui-badge badge badge-warning">{{ 'being reviewed'|t }}</span>{% elseif o.fraud_status == 'rejected' %} <span class="ui-badge badge badge-danger">{{ 'not accepted'|t }}</span>{% endif %}
                 </td>

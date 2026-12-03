@@ -34,17 +34,17 @@
         </form>
     </div>
     <div class="ui-table-wrap">
-        <table class="ui-table ui-table--stack table">
+        <table class="ui-table ui-table--stack ui-table--cards table">
             <caption class="sr-only">{{ 'Your support tickets'|t }}</caption>
             <thead><tr><th scope="col" data-priority="2">#</th><th scope="col">{{ 'Subject'|t }}</th><th scope="col">{{ 'Status'|t }}</th><th scope="col" data-priority="3">{{ 'Priority'|t }}</th><th scope="col" data-priority="2">{{ 'Last update'|t }}</th></tr></thead>
             <tbody>
             {% for t in tickets %}
                 <tr>
-                    <td data-label="#" data-priority="2" class="mono ui-text-2">{{ t.id }}</td>
-                    <td data-label="{{ 'Subject'|t }}"><a class="tickets-subject" href="/tickets/{{ t.id }}">{{ t.subject }}</a>{% if t.service_name %}<div class="ui-text-xs ui-text-2">{{ i.icon('server') }} {{ t.service_name }}</div>{% endif %}</td>
-                    <td data-label="{{ 'Status'|t }}">{{ tk.status_badge(t.status) }}</td>
-                    <td data-label="{{ 'Priority'|t }}" data-priority="3">{{ tk.priority_badge(t.priority) }}</td>
-                    <td data-label="{{ 'Last update'|t }}" data-priority="2"><time datetime="{{ t.updated_at }}">{{ t.updated_at|dt }}</time></td>
+                    <td data-cell="meta2" data-label="#" data-priority="2" class="mono ui-text-2">{{ t.id }}</td>
+                    <td data-cell="title" data-label="{{ 'Subject'|t }}"><a class="tickets-subject" href="/tickets/{{ t.id }}">{{ t.subject }}</a>{% if t.service_name %}<div class="ui-text-xs ui-text-2">{{ i.icon('server') }} {{ t.service_name }}</div>{% endif %}</td>
+                    <td data-cell="status" data-label="{{ 'Status'|t }}">{{ tk.status_badge(t.status) }}</td>
+                    <td data-cell="amount" data-label="{{ 'Priority'|t }}" data-priority="3">{{ tk.priority_badge(t.priority) }}</td>
+                    <td data-cell="meta" data-label="{{ 'Last update'|t }}" data-priority="2"><time datetime="{{ t.updated_at }}">{{ t.updated_at|dt }}</time></td>
                 </tr>
             {% else %}
                 {% if total == 0 %}
