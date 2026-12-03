@@ -43,7 +43,7 @@ final class TicketListTest extends FeatureTestCase
         self::assertStringContainsString('href="/tickets?status=closed"', $page);
         self::assertMatchesRegularExpression('#href="/tickets\?status=closed"[^>]*>\s*Closed <span class="ui-tabs__count">1</span>#', $page, 'Chip counts.');
         self::assertMatchesRegularExpression('#href="/tickets"\s+class="is-active" aria-current="page">All <span class="ui-tabs__count">3</span>#', $page);
-        self::assertStringContainsString('class="ui-table ui-table--stack table"', $page);
+        self::assertStringContainsString('class="ui-table ui-table--stack ui-table--cards table"', $page);
 
         // Status chip.
         $closedPage = $this->get('/tickets', ['status' => 'closed'])->body();
