@@ -1,19 +1,20 @@
 {# Dashboard widget "Support tickets": open tickets. #}
 {% import 'macros/icons.twig' as i %}
+{% import 'macros/empty.twig' as nxe %}
 {% set ticket_states = {open: 'Waiting for support', answered: 'Answered', customer_reply: 'Waiting for support'} %}
-<div class="p-card dash-panel">
+<div class="ui-card dash-panel dash-tickets">
     <header class="dash-widget-head">
-        <h2 id="widget-tickets-title">{{ i.icon('support') }} {{ 'Support tickets'|t }}{% if open_tickets > 0 %} <span class="p-tab-count">{{ open_tickets }}</span>{% endif %}</h2>
+        <h2 id="widget-tickets-title">{{ i.icon('life-buoy') }} {{ 'Support tickets'|t }}{% if open_tickets > 0 %} <span class="ui-tabs__count">{{ open_tickets }}</span>{% endif %}</h2>
         <a class="dash-widget-link" href="/tickets/create">{{ 'New ticket'|t }} {{ i.icon('arrow-right') }}</a>
     </header>
     {% if tickets is not empty %}
     <ul class="dash-list">
         {% for ticket in tickets %}
-        <li><div><a href="/tickets/{{ ticket.id }}">{{ ticket.subject }}</a><div class="small muted">#{{ ticket.id }} · {{ ticket.updated_at|dt }}</div></div><div class="dash-list-end"><span class="badge badge-sentence {{ ticket.status|status_class }}">{{ ticket_states[ticket.status]|default(ticket.status|humanize)|t }}</span></div></li>
+        <li><div><a href="/tickets/{{ ticket.id }}">{{ ticket.subject }}</a><div class="small muted">#{{ ticket.id }} · {{ ticket.updated_at|dt }}</div></div><div class="dash-list-end"><span class="ui-badge badge {{ ticket.status|status_class }}">{{ ticket_states[ticket.status]|default(ticket.status|humanize)|t }}</span></div></li>
         {% endfor %}
     </ul>
-    <p class="small dash-panel-foot"><a href="/tickets">{{ 'All tickets'|t }}</a></p>
+    <p class="small dash-panel-foot"><a href="/tickets">{{ 'All tickets'|t }} {{ i.icon('arrow-right') }}</a></p>
     {% else %}
-    <p class="dash-panel-empty">{{ i.icon('check') }} {{ 'You have no open tickets.'|t }}</p>
+    {{ nxe.state({icon: 'check', title: 'You have no open tickets.'|t, text: 'Questions or problems? We are here to help.'|t, action: {label: 'Open support ticket'|t, href: '/tickets/create'}, compact: true}) }}
     {% endif %}
 </div>

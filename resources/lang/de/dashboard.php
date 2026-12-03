@@ -183,6 +183,7 @@ return [
     'Change setting' => 'Einstellung ändern',
     'All tickets' => 'Alle Tickets',
     'You have no open tickets.' => 'Sie haben keine offenen Tickets.',
+    'Questions or problems? We are here to help.' => 'Fragen oder Probleme? Wir helfen gern.',
     'Waiting for support' => 'Wartet auf Support',
     'Answered' => 'Beantwortet',
     'Planned maintenance' => 'Geplante Wartung',

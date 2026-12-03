@@ -242,7 +242,29 @@
 .dash-sysstatus__group[data-state="major_outage"] .dash-status-dot { background: var(--danger); }
 .dash-sysstatus__name { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .dash-sysstatus__count { margin-left: auto; flex-shrink: 0; font-variant-numeric: tabular-nums; }
-.dash-widget .p-discord { min-height: 220px; }
+
+/* Discord community */
+.dash-community { position: relative; overflow: hidden; color: #fff; min-height: 220px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 2rem 1.5rem; border: 0;
+  background:
+    radial-gradient(circle at 12% 18%, color-mix(in srgb, var(--brand-accent) 45%, transparent), transparent 42%),
+    radial-gradient(circle at 88% 85%, color-mix(in srgb, var(--brand-primary) 65%, transparent), transparent 48%),
+    linear-gradient(135deg, #1e1b4b 0%, #1e2a78 50%, #0b4f6c 100%); }
+.dash-community__glow { position: absolute; inset: 0; background-image: radial-gradient(rgba(255, 255, 255, .16) 1px, transparent 1.2px); background-size: 20px 20px; opacity: .55; }
+.dash-community__inner { position: relative; max-width: 620px; }
+.dash-community h2 { font-size: var(--ui-text-xl); margin: .6rem 0 .4rem; color: #fff; }
+.dash-community p { color: rgba(255, 255, 255, .86); margin: 0 0 .5rem; }
+.dash-community__icon { width: 52px; height: 52px; border-radius: 16px; background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .25); display: inline-flex; align-items: center; justify-content: center; }
+.dash-community__icon .icon { width: 26px; height: 26px; }
+.dash-community__linked { display: inline-flex; gap: .4rem; align-items: center; background: rgba(0, 0, 0, .22); padding: .35rem .85rem; border-radius: var(--ui-radius-pill); font-size: var(--ui-text-sm); }
+.dash-community__linked .icon { width: 15px; height: 15px; }
+.dash-community__linked .muted { color: rgba(255, 255, 255, .65); }
+.dash-community__actions { display: flex; gap: .5rem; justify-content: center; flex-wrap: wrap; margin-top: .9rem; }
+.dash-community__actions .icon { width: 16px; height: 16px; }
+.dash-community .btn-light { background: #fff; color: #1e1b4b; border: 0; }
+.dash-community .btn-light:hover { background: #eef2ff; color: #1e1b4b; }
+.dash-community .btn-ghost { background: rgba(255, 255, 255, .12); color: #fff; border: 1px solid rgba(255, 255, 255, .28); }
+.dash-community .btn-ghost:hover { background: rgba(255, 255, 255, .2); color: #fff; }
+.dash-community a:focus-visible, .dash-community button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 /* Customize panel */
 .dash-customize { padding: 1.1rem 1.25rem; margin-bottom: 1rem; }
@@ -302,7 +324,7 @@
 .dash-finance__tabs [role="tab"] { flex: 1; justify-content: center; }
 .dash-finance__panel[hidden] { display: none; }
 .dash-finance__panel:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; border-radius: var(--ui-radius-sm); }
-.dash-finance .nx-empty.is-compact { padding: 1rem .5rem; }
+.dash-finance .nx-empty.is-compact, .dash-tickets .nx-empty.is-compact, .dash-activity .nx-empty.is-compact { padding: 1rem .5rem; }
 
 /* Activity feed */
 .dash-feed { list-style: none; margin: 0; padding: 0; }
