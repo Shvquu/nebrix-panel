@@ -4,6 +4,15 @@ Customer self-service for servers and domains: DNS records, SSH keys, reverse DN
 
 > **Test status.** Every remote call of these features was tested against **fakes of the APIs only** (Proxmox VE, Hetzner Robot, SKRIME, INWX – mocked HTTP in `tests/Support`). Nothing was run against real servers or registrars. Try each feature on a staging system (Proxmox test node, a spare Robot server, the SKRIME sandbox / INWX OTE) before offering it to customers.
 
+## Service page layout (`/services/{id}`)
+
+The service page (`customer/services/show.twig`) is built from the shared shell components (redesign phase 5.2; routes, controllers, forms, field names and permission checks are unchanged):
+
+* **Breadcrumbs and page header**: `My services › <name>`; the title carries the status badge (`data-live-field="status"`) and the live power dot, the subtitle the service type and number; the primary actions are *Show access data* and *Open console* (only when the service has them).
+* **Action bar** (`partials/service_actions.twig` with `bar: true`, `#service-actions`): the simple actions (start, stop, restart, backup, …) as icon buttons, actions with fields (reinstall, rescue, reverse DNS, …) as `<details class="ui-disclosure">` blocks with their form. Every form keeps its `data-confirm` question: `ui/confirm.js` shows it in the accessible confirmation dialog (focus trap, Escape, danger tone for `.btn-danger` buttons); without JavaScript the form submits directly. The admin service page includes the same partial without `bar`.
+* **Tabs** *Overview / Add-ons / Server features* (`ui/tabs.js`, `data-ui-tabs`, hash remembered, Arrow/Home/End keys; all panels are visible without JavaScript). Overview = "Play now" section, facts (`dl.ui-facts`: address, CPU, memory, disk, uptime, next due date, billing) and the contract links; Server features = the links to the sub-pages below (DNS records, SSH keys, snapshots, graphs, reverse DNS, additional addresses, software, mods) and the IP table.
+* **Sub-pages** (`/services/{id}/dns|snapshots|graphs|rdns|software|mods|package|credentials|console|game-console|addons/{id}/cancel`) share the breadcrumbs `My services › <service> › <page>`, a page header with the primary form as its action (*Add a record*, *Create a snapshot*) and stacked tables (`ui-table--stack`) with empty states on narrow screens.
+
 ## DNS records of domains
 
 Customers manage the DNS records of their domains on the domain's service page (**Manage DNS records**, `/services/{id}/dns`) when

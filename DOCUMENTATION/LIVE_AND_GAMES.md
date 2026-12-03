@@ -40,6 +40,8 @@ The stream shows the last power state the panel has seen (`nx_service_live_state
 
 Other pages (service lists, dashboard) can opt in by adding the same attributes. All texts arrive translated and are inserted with `textContent`; the pulse animation is off with `prefers-reduced-motion`.
 
+On the redesigned service page the status badge and the power dot sit inside the page title (`.ui-page-title`), the task box below the header; the attributes above, the `badge-*` classes and the `live-dot` markup are unchanged, so `live.js` needs no page-specific selectors. The game console page and the resource graphs render the shared page header with breadcrumbs (`console.twig`, `game_console.twig`, `graphs.twig` pass `back_url: null`; the admin pages keep their back link); the console markup (`[data-game-console]`, `data-signal`, `data-confirm-text`) and `game-console.js` are unchanged.
+
 ## Task progress
 
 Long tasks are shown with a progress bar and text, e.g. "Ihr Server wird eingerichtet … · Server wird konfiguriert · 60 %", on the customer service page and the admin service page (`/admin/services/{id}`, stream `/admin/services/{id}/live/stream` and `/live/status`, permission `services.view`, only that service). The bar is a native `<progress>` element (rendered by the server, works without JavaScript, no inline styles) and is updated through the live stream.
