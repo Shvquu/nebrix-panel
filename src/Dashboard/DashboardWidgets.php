@@ -144,6 +144,14 @@ class DashboardWidgets
             $data['actions'] = $this->actions($canOrder(), $orderable());
         }
 
+        if (in_array('categories', $visible, true)) {
+            $data['categories'] = ServiceCategories::tiles(
+                [...$active(), ...array_map(static fn (array $entry): Service => $entry['service'], $shared())],
+                $orderable(),
+                $canOrder(),
+            );
+        }
+
         if (in_array('onboarding', $visible, true)) {
             $data['onboarding'] = array_key_exists($user->id, $this->onboardingMemo) ? $this->onboardingMemo[$user->id] : $this->onboarding->forUser($user);
         }

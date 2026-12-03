@@ -22,6 +22,7 @@ class DashboardLayout
         'onboarding' => ['label' => 'Getting started', 'size' => 'wide'],
         'kpis' => ['label' => 'At a glance', 'size' => 'wide'],
         'actions' => ['label' => 'Quick actions', 'size' => 'wide'],
+        'categories' => ['label' => 'Service categories', 'size' => 'wide'],
         'services' => ['label' => 'Services overview', 'size' => 'wide'],
         'invoices' => ['label' => 'Open invoices', 'size' => 'half'],
         'payments' => ['label' => 'Upcoming payments', 'size' => 'half'],

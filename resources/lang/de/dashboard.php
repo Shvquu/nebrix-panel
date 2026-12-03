@@ -108,6 +108,26 @@ return [
     'Pay renewals from your balance' => 'Verlängerungen aus Guthaben zahlen',
     'No quick actions are available for your account.' => 'Für Ihr Konto sind keine Schnellaktionen verfügbar.',
 
+    // ------------------------------------------------- service categories
+    'Service categories' => 'Dienstkategorien',
+    'Dedicated servers' => 'Dedizierte Server',
+    'Your own hardware, exclusively for you' => 'Eigene Hardware, exklusiv für Sie',
+    'VPS / KVM' => 'VPS / KVM',
+    'Virtual servers and containers' => 'Virtuelle Server und Container',
+    'Minecraft game servers' => 'Minecraft-Gameserver',
+    'Game servers for you and your friends' => 'Gameserver für Sie und Ihre Freunde',
+    'Webhosting' => 'Webhosting',
+    'Domains' => 'Domains',
+    'Your names on the internet' => 'Ihre Namen im Internet',
+    'TeamSpeak servers' => 'TeamSpeak-Server',
+    'Voice servers for your community' => 'Sprachserver für Ihre Community',
+    'Additional services' => 'Weitere Dienste',
+    'Storage and other services' => 'Speicher und weitere Dienste',
+    ':count active product|:count active products' => ':count aktives Produkt|:count aktive Produkte',
+    'No products yet' => 'Noch keine Produkte',
+    'No service categories are available for your account.' => 'Für Ihr Konto sind keine Dienstkategorien verfügbar.',
+    'Services you order or that are shared with you appear here by category.' => 'Dienste, die Sie bestellen oder die mit Ihnen geteilt werden, erscheinen hier nach Kategorie.',
+
     // ------------------------------------------------- dashboard widgets
     'Customize' => 'Anpassen',
     'Customize dashboard' => 'Dashboard anpassen',

@@ -30,7 +30,7 @@ final class DashboardLayoutTest extends FeatureTestCase
         $this->actingAs($this->createUser());
         $body = $this->get('/dashboard')->body();
 
-        self::assertSame(['kpis', 'actions', 'services', 'invoices', 'payments', 'credit', 'figures', 'tickets', 'news'], $this->rendered($body), 'Discord is not configured: no community widget; no order: no onboarding.');
+        self::assertSame(['kpis', 'actions', 'categories', 'services', 'invoices', 'payments', 'credit', 'figures', 'tickets', 'news'], $this->rendered($body), 'Discord is not configured: no community widget; no order: no onboarding.');
         self::assertStringContainsString('id="support-pin"', $body);
         self::assertStringContainsString('All invoices are paid.', $body);
         self::assertStringContainsString('All systems operational', $body);
@@ -51,7 +51,7 @@ final class DashboardLayoutTest extends FeatureTestCase
         ]);
         $this->assertRedirect($response, '/dashboard');
         $body = $this->get('/dashboard')->body();
-        self::assertSame(['kpis', 'actions', 'news', 'figures', 'services', 'invoices', 'payments', 'tickets'], $this->rendered($body), 'Credit hidden, new order; widgets missing in the form keep their default place.');
+        self::assertSame(['kpis', 'actions', 'categories', 'news', 'figures', 'services', 'invoices', 'payments', 'tickets'], $this->rendered($body), 'Credit hidden, new order; widgets missing in the form keep their default place.');
         self::assertStringContainsString('Your dashboard has been saved.', $body);
         self::assertStringContainsString('name="visible[]" value="credit">', $body, 'Hidden widgets stay in the customize list (unchecked).');
         $stored = json_decode((string) $this->db->fetchValue('SELECT layout FROM nx_dashboard_preferences WHERE user_id = ?', [$user->id]), true);
@@ -59,23 +59,23 @@ final class DashboardLayoutTest extends FeatureTestCase
         self::assertNotContains('unknown', $stored['order'], 'Unknown widgets are dropped.');
 
         $this->actingAs($other);
-        self::assertSame(['kpis', 'actions', 'services', 'invoices', 'payments', 'credit', 'figures', 'tickets', 'news'], $this->rendered($this->get('/dashboard')->body()), 'Other users keep their layout.');
+        self::assertSame(['kpis', 'actions', 'categories', 'services', 'invoices', 'payments', 'credit', 'figures', 'tickets', 'news'], $this->rendered($this->get('/dashboard')->body()), 'Other users keep their layout.');
 
         // Reset.
         $this->actingAs($user);
         $this->assertRedirect($this->post('/dashboard/layout/reset'), '/dashboard');
         self::assertNull($this->db->fetchValue('SELECT layout FROM nx_dashboard_preferences WHERE user_id = ?', [$user->id]));
-        self::assertSame(['kpis', 'actions', 'services', 'invoices', 'payments', 'credit', 'figures', 'tickets', 'news'], $this->rendered($this->get('/dashboard')->body()));
+        self::assertSame(['kpis', 'actions', 'categories', 'services', 'invoices', 'payments', 'credit', 'figures', 'tickets', 'news'], $this->rendered($this->get('/dashboard')->body()));
     }
 
     public function testMovingWithoutJavaScriptAndHidingEverything(): void
     {
         $user = $this->createUser();
         $this->actingAs($user);
-        $order = ['kpis', 'actions', 'services', 'invoices', 'payments', 'credit', 'figures', 'tickets', 'news'];
+        $order = ['kpis', 'actions', 'categories', 'services', 'invoices', 'payments', 'credit', 'figures', 'tickets', 'news'];
 
         $this->assertRedirect($this->post('/dashboard/layout', ['order' => $order, 'visible' => $order, 'move' => 'figures:up']), '/dashboard?customize=1#customize');
-        self::assertSame(['kpis', 'actions', 'services', 'invoices', 'payments', 'figures', 'credit', 'tickets', 'news'], $this->rendered($this->get('/dashboard')->body()));
+        self::assertSame(['kpis', 'actions', 'categories', 'services', 'invoices', 'payments', 'figures', 'credit', 'tickets', 'news'], $this->rendered($this->get('/dashboard')->body()));
         $page = $this->get('/dashboard', ['customize' => '1'])->body();
         self::assertStringContainsString('class="p-card dash-customize" id="customize"', $page, 'The panel stays open.');
 
@@ -113,12 +113,12 @@ final class DashboardLayoutTest extends FeatureTestCase
         $layout = $this->app->container()->get(DashboardLayout::class);
 
         $ids = array_column($layout->forUser($user->id, array_keys(DashboardLayout::WIDGETS)), 'id');
-        self::assertSame(['onboarding', 'kpis', 'actions', 'news', 'community', 'services', 'invoices', 'payments', 'credit', 'figures', 'tickets'], $ids, 'Missing widgets after the previous one of the default order.');
+        self::assertSame(['onboarding', 'kpis', 'actions', 'categories', 'news', 'community', 'services', 'invoices', 'payments', 'credit', 'figures', 'tickets'], $ids, 'Missing widgets after the previous one of the default order.');
         self::assertSame(['b', 'a', 'c'], DashboardLayout::move(['a', 'b', 'c'], 'b', 'up'));
         self::assertSame(['a', 'b', 'c'], DashboardLayout::move(['a', 'b', 'c'], 'c', 'down'));
 
         $this->db->update('nx_dashboard_preferences', ['layout' => 'not json'], ['user_id' => $user->id]);
-        self::assertCount(11, $layout->forUser($user->id, array_keys(DashboardLayout::WIDGETS)), 'Broken data: default layout.');
+        self::assertCount(12, $layout->forUser($user->id, array_keys(DashboardLayout::WIDGETS)), 'Broken data: default layout.');
     }
 
     public function testProtection(): void

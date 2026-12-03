@@ -180,6 +180,24 @@
 .dash-action__hint { font-size: var(--ui-text-xs); color: var(--ui-text-muted); }
 @media (max-width: 480px) { .dash-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dash-action { flex-direction: column; align-items: flex-start; gap: .5rem; } }
 
+/* Service categories */
+.dash-categories { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .75rem; }
+.dash-category { display: grid; grid-template-columns: 40px minmax(0, 1fr); grid-template-areas: "icon body" "foot foot"; column-gap: .75rem; row-gap: .6rem; padding: .9rem 1rem .8rem; min-height: 132px; }
+.dash-category__icon { grid-area: icon; width: 40px; height: 40px; border-radius: var(--ui-radius-md); display: inline-flex; align-items: center; justify-content: center; background: var(--ui-neutral-bg); color: var(--ui-text-2); }
+.dash-category.has-products .dash-category__icon { background: var(--ui-accent-bg); color: var(--ui-link); }
+.dash-category__body { grid-area: body; min-width: 0; }
+.dash-category__title { margin: 0; font-size: var(--ui-text-sm); font-weight: 600; line-height: 1.3; }
+.dash-category__title a { color: var(--ui-text); }
+.dash-category__title a:hover { color: var(--ui-link); }
+.dash-category__text { margin: .1rem 0 0; font-size: var(--ui-text-xs); color: var(--ui-text-muted); }
+.dash-category__foot { grid-area: foot; display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; margin-top: auto; padding-top: .6rem; border-top: 1px solid var(--ui-border); font-size: var(--ui-text-xs); }
+.dash-category__count { display: inline-flex; align-items: center; gap: .3rem; font-weight: 600; color: var(--ui-text-muted); }
+.dash-category.has-products .dash-category__count { color: var(--ui-success); }
+.dash-category__count .icon { width: 14px; height: 14px; }
+.dash-category__links { display: inline-flex; gap: .25rem; margin-left: auto; }
+.dash-category__links .icon { width: 14px; height: 14px; }
+@media (max-width: 480px) { .dash-categories { grid-template-columns: minmax(0, 1fr); } .dash-category { min-height: 0; } }
+
 /* Dashboard widgets */
 .dash-widgets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; align-items: start; }
 .dash-widget { min-width: 0; }
