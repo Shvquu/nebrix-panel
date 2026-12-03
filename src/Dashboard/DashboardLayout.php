@@ -27,7 +27,7 @@ class DashboardLayout
         'finance' => ['label' => 'Finances', 'size' => 'half'],
         'activity' => ['label' => 'Recent activity', 'size' => 'half'],
         'tickets' => ['label' => 'Support tickets', 'size' => 'half'],
-        'news' => ['label' => 'News and system status', 'size' => 'half'],
+        'status' => ['label' => 'System status', 'size' => 'half'],
         'community' => ['label' => 'Discord community', 'size' => 'wide'],
     ];
 
@@ -36,7 +36,7 @@ class DashboardLayout
      * (null = dropped). A merged widget is hidden only when every one of its
      * predecessors was hidden.
      */
-    public const ALIASES = ['invoices' => 'finance', 'payments' => 'finance', 'credit' => 'finance', 'figures' => null];
+    public const ALIASES = ['invoices' => 'finance', 'payments' => 'finance', 'credit' => 'finance', 'figures' => null, 'news' => 'status'];
 
     /** @var array{user: int, row: array<string, mixed>|null}|null the preferences row read by preferences(), used once by forUser() */
     private ?array $memo = null;
@@ -167,26 +167,27 @@ class DashboardLayout
      */
     public static function aliased(array $layout): array
     {
+        $target = static fn (string $id): ?string => array_key_exists($id, self::ALIASES) ? self::ALIASES[$id] : $id;
         $order = [];
-        $hidden = $layout['hidden'];
         foreach ($layout['order'] as $id) {
-            $target = array_key_exists($id, self::ALIASES) ? self::ALIASES[$id] : $id;
-            if ($target === null) {
-                continue;
-            }
-            if (!in_array($target, $order, true)) {
-                $order[] = $target;
-            }
-            if ($target !== $id) {
-                // Hidden only when every predecessor in the stored order was hidden.
-                $sources = array_keys(array_filter(self::ALIASES, static fn (?string $t): bool => $t === $target));
-                $stored = array_values(array_intersect($layout['order'], $sources));
-                if ($stored !== [] && array_diff($stored, $layout['hidden']) === []) {
-                    $hidden[] = $target;
-                }
+            $to = $target($id);
+            if ($to !== null && !in_array($to, $order, true)) {
+                $order[] = $to;
             }
         }
-        $hidden = array_values(array_unique(array_filter($hidden, static fn (string $id): bool => !array_key_exists($id, self::ALIASES))));
+        $hidden = [];
+        $mentioned = array_unique([...$layout['order'], ...$layout['hidden']]);
+        foreach ($layout['hidden'] as $id) {
+            $to = $target($id);
+            if ($to === null) {
+                continue;
+            }
+            // A merged widget is hidden only when every predecessor the layout mentions was hidden.
+            $sources = $to === $id ? [$id] : array_keys(array_filter(self::ALIASES, static fn (?string $t): bool => $t === $to));
+            if (array_diff(array_intersect($mentioned, $sources), $layout['hidden']) === [] && !in_array($to, $hidden, true)) {
+                $hidden[] = $to;
+            }
+        }
 
         return ['order' => $order, 'hidden' => $hidden];
     }

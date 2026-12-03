@@ -196,13 +196,8 @@ class DashboardWidgets
             $data['open_tickets'] = array_sum($ticketCounts());
         }
 
-        if (in_array('news', $visible, true)) {
-            $overview = $this->status->overview();
-            $data['news'] = [
-                'state' => $overview['state'],
-                'upcoming' => array_slice($overview['upcoming'], 0, 2),
-                'posts' => $this->settings->bool('blog.enabled') ? $this->blog->latest(3) : [],
-            ];
+        if (in_array('status', $visible, true)) {
+            $data['system_status'] = $this->systemStatus();
         }
 
         if (in_array('community', $visible, true)) {
@@ -214,6 +209,35 @@ class DashboardWidgets
         }
 
         return $data;
+    }
+
+    /**
+     * The compact system status: overall state, one line per component
+     * group (worst state, how many are operational), the next planned
+     * maintenance and the latest blog posts.
+     *
+     * @return array{state: string, groups: list<array{name: string, state: string, ok: int, total: int}>, upcoming: list<array<string, mixed>>, posts: list<array<string, mixed>>}
+     */
+    private function systemStatus(): array
+    {
+        $overview = $this->status->overview();
+        $groups = [];
+        foreach ($overview['groups'] as $name => $components) {
+            $state = StatusService::OPERATIONAL;
+            $ok = 0;
+            foreach ($components as $component) {
+                $state = StatusService::worse($state, (string) $component['effective_status']);
+                $ok += (string) $component['effective_status'] === StatusService::OPERATIONAL ? 1 : 0;
+            }
+            $groups[] = ['name' => (string) $name, 'state' => $state, 'ok' => $ok, 'total' => count($components)];
+        }
+
+        return [
+            'state' => $overview['state'],
+            'groups' => $groups,
+            'upcoming' => array_slice($overview['upcoming'], 0, 2),
+            'posts' => $this->settings->bool('blog.enabled') ? $this->blog->latest(3) : [],
+        ];
     }
 
     /**

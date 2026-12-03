@@ -233,6 +233,15 @@
 .dash-status-maintenance .dash-status-dot { background: var(--info); box-shadow: 0 0 0 4px var(--info-bg); }
 .dash-status-degraded .dash-status-dot, .dash-status-partial_outage .dash-status-dot { background: var(--warning); box-shadow: 0 0 0 4px var(--warning-bg); }
 .dash-status-major_outage .dash-status-dot { background: var(--danger); box-shadow: 0 0 0 4px var(--danger-bg); }
+.dash-sysstatus__groups { list-style: none; margin: .25rem 0 0; padding: 0; display: grid; gap: .1rem; }
+.dash-sysstatus__group { display: flex; align-items: center; gap: .55rem; padding: .35rem 0; border-top: 1px solid var(--ui-border); font-size: var(--ui-text-sm); min-width: 0; }
+.dash-sysstatus__group:first-child { border-top: 0; }
+.dash-sysstatus__group .dash-status-dot { width: .55rem; height: .55rem; box-shadow: none; }
+.dash-sysstatus__group[data-state="maintenance"] .dash-status-dot { background: var(--info); }
+.dash-sysstatus__group[data-state="degraded"] .dash-status-dot, .dash-sysstatus__group[data-state="partial_outage"] .dash-status-dot { background: var(--warning); }
+.dash-sysstatus__group[data-state="major_outage"] .dash-status-dot { background: var(--danger); }
+.dash-sysstatus__name { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.dash-sysstatus__count { margin-left: auto; flex-shrink: 0; font-variant-numeric: tabular-nums; }
 .dash-widget .p-discord { min-height: 220px; }
 
 /* Customize panel */
