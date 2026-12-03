@@ -38,7 +38,8 @@ class ActivityFeed
         'service_activated' => ['title' => 'Service “:name” is ready', 'icon' => 'rocket', 'tone' => 'success'],
         'service_suspended' => ['title' => 'Service “:name” has been suspended', 'icon' => 'pause', 'tone' => 'warning'],
         'service_terminated' => ['title' => 'Service “:name” has been terminated', 'icon' => 'x-circle', 'tone' => 'danger'],
-        'service_cancelled' => ['title' => 'Cancellation of “:name” received', 'icon' => 'ban', 'tone' => 'neutral'],
+        'service_cancelled' => ['title' => 'Order of “:name” has been cancelled', 'icon' => 'ban', 'tone' => 'neutral'],
+        'cancellation' => ['title' => 'Cancellation of “:name” received', 'icon' => 'ban', 'tone' => 'neutral'],
         'upgrade' => ['title' => 'Upgrade of “:name” requested', 'icon' => 'trending-up', 'tone' => 'accent'],
         'downgrade' => ['title' => 'Downgrade of “:name” requested', 'icon' => 'arrow-left-right', 'tone' => 'neutral'],
         'ticket_reply' => ['title' => 'Support replied to “:subject”', 'icon' => 'message-circle', 'tone' => 'accent'],
@@ -47,6 +48,9 @@ class ActivityFeed
         'credit_used' => ['title' => ':amount taken from your credit', 'icon' => 'coins', 'tone' => 'neutral'],
         'team_joined' => ['title' => ':name joined your team', 'icon' => 'users', 'tone' => 'accent'],
     ];
+
+    /** The only suspension reason shown to customers (the scheduler's token "overdue"). */
+    public const NOTE_OVERDUE = 'The renewal invoice has not been paid.';
 
     public function __construct(
         private readonly Connection $db,
@@ -58,7 +62,7 @@ class ActivityFeed
     /**
      * The latest events of the account, newest first.
      *
-     * @return list<array{kind: string, title: string, icon: string, tone: string, params: array<string, string>, amount: int|null, currency: string|null, note: string|null, href: string, at: string, ago: string}>
+     * @return list<array{kind: string, title: string, icon: string, tone: string, params: array<string, string>, amount: int|null, currency: string|null, note: string|null, note_translate: bool, href: string, at: string, ago: string}>
      */
     public function forUser(int $userId, int $limit = self::LIMIT): array
     {
@@ -77,12 +81,15 @@ class ActivityFeed
                   ORDER BY `created_at` DESC, `id` DESC {$branch})
           UNION ALL (SELECT 'service_activated', `provisioned_at`, `id`, `name`, NULL, NULL, `status`
                    FROM `nx_services` WHERE `user_id` = ? AND `provisioned_at` IS NOT NULL ORDER BY `provisioned_at` DESC, `id` DESC {$branch})
-          UNION ALL (SELECT 'service_suspended', `suspended_at`, `id`, `name`, NULL, NULL, `suspension_reason`
+          UNION ALL (SELECT 'service_suspended', `suspended_at`, `id`, `name`, NULL, NULL, IF(`suspension_reason` = 'overdue', 'overdue', NULL)
                    FROM `nx_services` WHERE `user_id` = ? AND `suspended_at` IS NOT NULL ORDER BY `suspended_at` DESC, `id` DESC {$branch})
           UNION ALL (SELECT 'service_terminated', `terminated_at`, `id`, `name`, NULL, NULL, `status`
                    FROM `nx_services` WHERE `user_id` = ? AND `terminated_at` IS NOT NULL ORDER BY `terminated_at` DESC, `id` DESC {$branch})
           UNION ALL (SELECT 'service_cancelled', `cancelled_at`, `id`, `name`, NULL, NULL, `status`
                    FROM `nx_services` WHERE `user_id` = ? AND `cancelled_at` IS NOT NULL ORDER BY `cancelled_at` DESC, `id` DESC {$branch})
+          UNION ALL (SELECT 'cancellation', c.`received_at`, c.`service_id`, s.`name`, NULL, NULL, c.`status`
+                   FROM `nx_cancellations` c JOIN `nx_services` s ON s.`id` = c.`service_id` AND s.`user_id` = c.`user_id`
+                  WHERE c.`user_id` = ? AND c.`kind` <> 'withdrawal' ORDER BY c.`received_at` DESC, c.`id` DESC {$branch})
           UNION ALL (SELECT IF(c.`direction` = 'downgrade', 'downgrade', 'upgrade'), c.`created_at`, c.`service_id`, s.`name`, NULL, NULL, c.`status`
                    FROM `nx_service_changes` c JOIN `nx_services` s ON s.`id` = c.`service_id` AND s.`user_id` = c.`user_id`
                   WHERE c.`user_id` = ? ORDER BY c.`created_at` DESC, c.`id` DESC {$branch})
@@ -97,7 +104,7 @@ class ActivityFeed
                    FROM `nx_account_members` m LEFT JOIN `nx_users` u ON u.`id` = m.`member_id`
                   WHERE m.`owner_id` = ? AND m.`accepted_at` IS NOT NULL ORDER BY m.`accepted_at` DESC, m.`id` DESC {$branch})
           ORDER BY happened_at DESC, ref DESC LIMIT {$limit}";
-        $rows = $this->db->fetchAll($sql, array_fill(0, 13, $userId));
+        $rows = $this->db->fetchAll($sql, array_fill(0, 14, $userId));
         $currency = $this->settings->string('general.default_currency') ?: 'EUR';
         $events = [];
         foreach ($rows as $row) {
@@ -113,7 +120,7 @@ class ActivityFeed
                 'icon' => self::KINDS[$kind]['icon'],
                 'tone' => self::KINDS[$kind]['tone'],
                 'params' => match (true) {
-                    str_starts_with($kind, 'service_') || in_array($kind, ['upgrade', 'downgrade', 'team_joined'], true) => ['name' => $title],
+                    str_starts_with($kind, 'service_') || in_array($kind, ['cancellation', 'upgrade', 'downgrade', 'team_joined'], true) => ['name' => $title],
                     str_starts_with($kind, 'ticket_') => ['subject' => $title],
                     in_array($kind, ['payment', 'refund'], true) => ['gateway' => ucfirst($title)],
                     str_starts_with($kind, 'credit_') => [],
@@ -121,17 +128,19 @@ class ActivityFeed
                 },
                 'amount' => $row['amount'] !== null ? (int) $row['amount'] : null,
                 'currency' => $row['amount'] !== null ? strtoupper((string) ($row['currency'] ?? $currency)) : null,
-                // Free text shown below the title: the reason of a credit entry or a suspension.
+                // Text below the title: the reason of a credit entry (as on the wallet page). A suspension only
+                // explains the one reason customers are told elsewhere (unpaid renewal); other reasons are internal.
                 'note' => match ($kind) {
                     'credit_added', 'credit_used' => $title !== '' ? $title : null,
-                    'service_suspended' => $row['detail'] !== null && trim((string) $row['detail']) !== '' ? mb_substr(trim((string) $row['detail']), 0, 150) : null,
+                    'service_suspended' => $row['detail'] === 'overdue' ? self::NOTE_OVERDUE : null,
                     default => null,
                 },
+                'note_translate' => $kind === 'service_suspended',
                 'href' => match ($kind) {
                     'order' => '/orders',
                     'invoice_created', 'renewal_created', 'invoice_paid' => '/invoices/' . $ref,
                     'payment', 'refund' => '/transactions',
-                    'service_activated', 'service_suspended', 'service_cancelled', 'upgrade', 'downgrade' => '/services/' . $ref,
+                    'service_activated', 'service_suspended', 'service_cancelled', 'cancellation', 'upgrade', 'downgrade' => '/services/' . $ref,
                     'service_terminated' => '/services',
                     'ticket_reply', 'ticket_closed' => '/tickets/' . $ref,
                     'credit_added', 'credit_used' => \Nebrix\Shell\WalletLink::URL,

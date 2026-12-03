@@ -156,6 +156,8 @@ return [
     'Service “:name” has been suspended' => 'Dienst „:name“ wurde gesperrt',
     'Service “:name” has been terminated' => 'Dienst „:name“ wurde gekündigt und beendet',
     'Cancellation of “:name” received' => 'Kündigung von „:name“ eingegangen',
+    'Order of “:name” has been cancelled' => 'Bestellung von „:name“ wurde storniert',
+    'The renewal invoice has not been paid.' => 'Die Verlängerungsrechnung wurde nicht bezahlt.',
     'Upgrade of “:name” requested' => 'Upgrade von „:name“ angefordert',
     'Downgrade of “:name” requested' => 'Downgrade von „:name“ angefordert',
     'Support replied to “:subject”' => 'Der Support hat auf „:subject“ geantwortet',

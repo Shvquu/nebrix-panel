@@ -5,6 +5,7 @@
 {% block body_class %}portal{% endblock %}
 
 {% block head_extra %}
+    <noscript><link rel="stylesheet" href="{{ asset('css/noscript.css') }}"></noscript>
     <script src="{{ asset('js/ui/shell.js') }}" defer></script>
     <script src="{{ asset('js/ui/menu.js') }}" defer></script>
     <script src="{{ asset('js/ui/tooltip.js') }}" defer></script>

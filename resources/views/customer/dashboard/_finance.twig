@@ -23,13 +23,13 @@
             {% elseif finance.saved_method %}{{ 'Renewals are charged to :method.'|t({method: finance.saved_method}) }}
             {% elseif finance.credit_enabled %}{{ 'Renewals are not paid automatically from your credit.'|t }}
             {% else %}{{ 'Renewals are paid with your invoices.'|t }}{% endif %}
-            {% if finance.credit_enabled or finance.saved_method %}<a href="/account/profile">{{ 'Change setting'|t }}</a>{% endif %}
+            {% if finance.credit_enabled or finance.saved_method %}<a href="{{ finance.saved_method and not finance.auto_pay ? '/account/payment-methods' : '/account/settings' }}">{{ 'Change setting'|t }}</a>{% endif %}
         </p>
     </div>
 
     <div class="ui-tabs ui-tabs--segmented dash-finance__tabs" role="tablist" aria-label="{{ 'Finances'|t }}" data-ui-tabs>
         <button type="button" role="tab" id="finance-tab-invoices" aria-controls="finance-panel-invoices" aria-selected="{{ finance.tab == 'invoices' ? 'true' : 'false' }}">{{ 'Open invoices'|t }}{% if unpaid|length > 0 %} <span class="ui-tabs__count">{{ unpaid|length }}</span>{% endif %}</button>
-        <button type="button" role="tab" id="finance-tab-upcoming" aria-controls="finance-panel-upcoming" aria-selected="{{ finance.tab == 'upcoming' ? 'true' : 'false' }}">{{ 'Upcoming'|t }}{% if finance.payments|length > 0 %} <span class="ui-tabs__count">{{ finance.payments|length }}</span>{% endif %}</button>
+        <button type="button" role="tab" id="finance-tab-upcoming" aria-controls="finance-panel-upcoming" aria-selected="{{ finance.tab == 'upcoming' ? 'true' : 'false' }}">{{ 'Upcoming'|t }}{% if finance.payments|length > 0 %} <span class="ui-tabs__count">{{ finance.payments_more ? (finance.payments|length) ~ '+' : finance.payments|length }}</span>{% endif %}</button>
         <button type="button" role="tab" id="finance-tab-transactions" aria-controls="finance-panel-transactions" aria-selected="false">{{ 'Transactions'|t }}</button>
     </div>
 

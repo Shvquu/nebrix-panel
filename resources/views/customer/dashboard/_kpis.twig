@@ -8,7 +8,7 @@
         <span class="ui-kpi__icon">{{ i.icon(k.icon) }}</span>
         <span class="ui-kpi__label">{{ k.label|t }}</span>
         <span class="ui-kpi__value"><span class="dash-kpi__number" data-count-to="{{ k.count }}"{% if k.decimals > 0 %} data-count-decimals="{{ k.decimals }}"{% endif %}>{{ k.currency ? k.value|money(k.currency) : k.value }}</span>
-            {%- if k.trend %} <span class="ui-kpi__trend" data-direction="{{ k.trend.direction }}" title="{{ 'Spent in the last 30 days'|t }}">{{ i.icon('trending-up', 'dash-kpi__trend-icon') }}<span class="sr-only">{{ k.trend.direction == 'up' ? 'More than in the 30 days before:'|t : (k.trend.direction == 'down' ? 'Less than in the 30 days before:'|t : 'Same as in the 30 days before:'|t) }}</span> {{ k.trend.amount|money(k.trend.currency) }}</span>{% endif %}</span>
+            {%- if k.trend %} <span class="ui-kpi__trend" data-direction="{{ k.trend.direction }}" data-neutral title="{{ 'Spent in the last 30 days'|t }}">{{ i.icon('trending-up', 'dash-kpi__trend-icon') }}<span class="sr-only">{{ k.trend.direction == 'up' ? 'More than in the 30 days before:'|t : (k.trend.direction == 'down' ? 'Less than in the 30 days before:'|t : 'Same as in the 30 days before:'|t) }}</span> {{ k.trend.amount|money(k.trend.currency) }}</span>{% endif %}</span>
         <span class="ui-kpi__hint">{{ k.hint.params.n is defined ? k.hint.text|plural(k.hint.params.n, params) : k.hint.text|t(params) }}</span>
     </a>
     {% endfor %}

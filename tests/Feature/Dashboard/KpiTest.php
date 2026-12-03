@@ -98,8 +98,11 @@ final class KpiTest extends FeatureTestCase
         $this->invoice($user, 'paid', 1500, '2026-12-01 10:00:00', '2026-12-01 10:00:00');
         $this->invoice($user, 'paid', 4000, '2026-10-20 10:00:00', '2026-10-20 10:00:00');
         $this->invoice($user, 'paid', 777, '2026-11-20 10:00:00', '2026-11-20 10:00:00', 'credit');
+        self::assertStringNotContainsString('ui-kpi__trend', $this->get('/dashboard')->body(), 'Two months, but the account has not been paying for the whole comparison period.');
+
+        $this->invoice($user, 'paid', 900, '2026-09-10 10:00:00', '2026-09-10 10:00:00');
         $body = $this->get('/dashboard')->body();
-        self::assertStringContainsString('<span class="ui-kpi__trend" data-direction="down" title="Spent in the last 30 days">', $body);
+        self::assertStringContainsString('<span class="ui-kpi__trend" data-direction="down" data-neutral title="Spent in the last 30 days">', $body, 'Spending less is no success and more no error: neutral colour.');
         self::assertStringContainsString('Less than in the 30 days before:</span> €25.00', $body, 'Last 30 days: 10 + 15; the 30 days before: 40; top-ups are not spending.');
     }
 

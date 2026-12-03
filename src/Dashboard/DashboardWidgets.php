@@ -109,7 +109,11 @@ class DashboardWidgets
         // Services other accounts share with the user (team access), loaded once for the KPI row and the services widget.
         $sharedMemo = null;
         $shared = function () use ($user, &$sharedMemo): array {
-            return $sharedMemo ??= $this->team->sharedServices($user);
+            // Like the own ones: services that have ended are not part of the dashboard.
+            return $sharedMemo ??= array_values(array_filter(
+                $this->team->sharedServices($user),
+                static fn (array $entry): bool => !in_array($entry['service']->status, [Service::STATUS_TERMINATED, Service::STATUS_CANCELLED], true),
+            ));
         };
         $ticketMemo = null;
         $ticketCounts = function () use ($user, &$ticketMemo): array {
@@ -143,10 +147,16 @@ class DashboardWidgets
         $now = $this->clock->nowString();
         $data['unpaid'] = $unpaid;
         $data['now'] = $now;
-        $data['unpaid_total'] = array_sum(array_map(static fn (array $i): int => (int) $i['total'], $unpaid));
+        // Totals in the shop currency only (amounts of another currency cannot be added up); the counts cover every invoice.
+        $shopCurrency = strtoupper($this->settings->string('general.default_currency') ?: 'EUR');
+        $sum = static fn (array $invoices): int => array_sum(array_map(
+            static fn (array $i): int => strtoupper((string) $i['currency']) === $shopCurrency ? (int) $i['total'] : 0,
+            $invoices,
+        ));
+        $data['unpaid_total'] = $sum($unpaid);
         $overdue = array_values(array_filter($unpaid, static fn (array $i): bool => (string) $i['due_at'] < $now));
         $data['unpaid_overdue'] = count($overdue);
-        $data['unpaid_overdue_total'] = array_sum(array_map(static fn (array $i): int => (int) $i['total'], $overdue));
+        $data['unpaid_overdue_total'] = $sum($overdue);
 
         if (in_array('kpis', $visible, true)) {
             $data['kpis'] = $this->kpis($user, $active(), $shared(), $unpaid, $data['unpaid_overdue'], $this->settings->bool('system.tickets_enabled') ? $ticketCounts() : null);
@@ -175,7 +185,7 @@ class DashboardWidgets
             foreach ($shared() as $entry) {
                 $map[$entry['service']->id] = ['owner' => $entry['owner'], 'permissions' => $entry['permissions']];
             }
-            $cards = $this->cards->build([...$active(), ...array_map(static fn (array $entry): Service => $entry['service'], $shared())], $map);
+            $cards = $this->cards->build([...$active(), ...array_map(static fn (array $entry): Service => $entry['service'], $shared())], $map, $user);
             $data['service_cards'] = array_slice($cards, 0, self::SERVICE_CARDS);
             $data['service_cards_more'] = max(0, count($cards) - self::SERVICE_CARDS);
         }
@@ -302,7 +312,9 @@ class DashboardWidgets
             'monthly_costs' => $this->monthlyCosts($user, $active),
             'invoices' => array_slice($unpaid, 0, self::FINANCE_ROWS),
             'invoices_more' => max(0, count($unpaid) - self::FINANCE_ROWS),
-            'payments' => $payments,
+            // One row more than shown was fetched to know whether there are further payments.
+            'payments' => array_slice($payments, 0, self::FINANCE_ROWS),
+            'payments_more' => count($payments) > self::FINANCE_ROWS,
             'payment_days' => max(7, min(120, $this->settings->int('dashboard.upcoming_days') ?: UpcomingPayments::DEFAULT_DAYS)),
             'transactions' => $this->transactions->recentForUser($user->id, self::FINANCE_ROWS),
             // The tab shown first: open invoices when there are any, otherwise the next payments.
@@ -417,6 +429,7 @@ class DashboardWidgets
             [$userId, $currency, $now->modify('-12 months')->format('Y-m-d H:i:s')],
         );
         $months = [];
+        $history = false;
         $current = 0;
         $previous = 0;
         $since = $now->modify('-30 days')->format('Y-m-d H:i:s');
@@ -424,13 +437,16 @@ class DashboardWidgets
         foreach ($rows as $row) {
             $paidAt = (string) $row['paid_at'];
             $months[substr($paidAt, 0, 7)] = true;
+            $history = $history || $paidAt < $before;
             if ($paidAt >= $since) {
                 $current += (int) $row['total'];
             } elseif ($paidAt >= $before) {
                 $previous += (int) $row['total'];
             }
         }
-        if (count($months) < 2) {
+        // A comparison needs real history: paid invoices in two months and one older than both periods,
+        // so the "30 days before" lie inside the time the account has been paying.
+        if (count($months) < 2 || !$history) {
             return null;
         }
 

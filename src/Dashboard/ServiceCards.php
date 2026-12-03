@@ -41,7 +41,43 @@ class ServiceCards
         private readonly TeamService $team,
         private readonly \Nebrix\Provisioning\ProvisionerRegistry $provisioners,
         private readonly \Nebrix\RemoteConsole\ConsoleSessions $consoles,
+        private readonly \Nebrix\Repository\CustomerGroupRepository $groups,
     ) {
+    }
+
+    /** @var array<int, ?int> owner id => customer group id of an account whose services are shared with the viewer */
+    private array $ownerGroups = [];
+
+    /** @var array<int, bool> customer group id => the group lets its members' services be managed */
+    private array $groupManage = [];
+
+    /**
+     * Whether the customer group of the service's owner allows managing
+     * services (same rule as ServiceController::mayManage). The viewer's own
+     * group is taken from the signed-in user, so own services cost no
+     * statement unless the account is in a group.
+     */
+    private function groupAllows(Service $service, ?User $viewer): bool
+    {
+        $ownerId = $service->userId;
+        if ($viewer !== null && $viewer->id === $ownerId) {
+            $groupId = $viewer->customerGroupId;
+        } else {
+            if (!array_key_exists($ownerId, $this->ownerGroups)) {
+                $value = $this->db->fetchValue('SELECT `customer_group_id` FROM `nx_users` WHERE `id` = ?', [$ownerId]);
+                $this->ownerGroups[$ownerId] = $value !== null ? (int) $value : null;
+            }
+            $groupId = $this->ownerGroups[$ownerId];
+        }
+        if ($groupId === null) {
+            return true;
+        }
+        if (!isset($this->groupManage[$groupId])) {
+            $group = $this->groups->find($groupId);
+            $this->groupManage[$groupId] = $group === null || (bool) $group['can_manage_services'];
+        }
+
+        return $this->groupManage[$groupId];
     }
 
     /**
@@ -59,8 +95,8 @@ class ServiceCards
     {
         $services = $this->services->forUser($user->id);
         $shared = $this->team->sharedServices($user);
-        $cards = $this->build($services);
-        $sharedCards = $this->buildShared($shared);
+        $cards = $this->build($services, [], $user);
+        $sharedCards = $this->buildShared($shared, $user);
 
         $tags = [];
         $categoryCounts = [];
@@ -68,8 +104,6 @@ class ServiceCards
             foreach ($card['tags'] as $name) {
                 $tags[mb_strtolower($name)] ??= $name;
             }
-            $key = ServiceCategories::keyOf((string) $card['category']);
-            $categoryCounts[$key] = ($categoryCounts[$key] ?? 0) + 1;
         }
         uasort($tags, 'strnatcasecmp');
         $search = mb_substr(trim($search), 0, 100);
@@ -86,6 +120,11 @@ class ServiceCards
             if ($count > 0 || $key === $status) {
                 $statuses[] = ['key' => $key, 'label' => $filter['label'], 'count' => $count];
             }
+        }
+        // The category options count the services of the current search, tag and status (every category).
+        foreach (self::filter([...$cards, ...$sharedCards], $search, $tag, '', $status) as $card) {
+            $key = ServiceCategories::keyOf((string) $card['category']);
+            $categoryCounts[$key] = ($categoryCounts[$key] ?? 0) + 1;
         }
         $categories = [];
         foreach (ServiceCategories::TILES as $key => $tile) {
@@ -151,7 +190,7 @@ class ServiceCards
      * @param array<int, array{owner: string, permissions: list<string>}> $shared service ID => owner name and team permissions
      * @return list<array<string, mixed>>
      */
-    public function build(array $services, array $shared = []): array
+    public function build(array $services, array $shared = [], ?User $viewer = null): array
     {
         if ($services === []) {
             return [];
@@ -180,9 +219,9 @@ class ServiceCards
                 'tags' => $label['tags'],
                 'can_label' => $canManage,
                 // Offered for bulk start/stop/restart (checked again in full by BulkActions).
-                'selectable' => $canManage && $service->isActive() && $this->provisioners->supportsService($service),
+                'selectable' => $canManage && $service->isActive() && $this->provisioners->supportsService($service) && $this->groupAllows($service, $viewer),
                 // Entries of the row action menu.
-                'console' => $canManage && $this->consoles->supports($service),
+                'console' => $canManage && $this->consoles->supports($service) && $this->groupAllows($service, $viewer),
                 'credentials' => $service->hasCredentials && $live && ($sharedWith === null || in_array('services.credentials', $sharedWith['permissions'], true)),
                 'category' => $service->category,
                 'group' => ProductCategory::groupOf($service->category),
@@ -255,14 +294,14 @@ class ServiceCards
      * @param list<array{service: Service, owner: string, permissions: list<string>}> $shared
      * @return list<array<string, mixed>>
      */
-    public function buildShared(array $shared): array
+    public function buildShared(array $shared, ?User $viewer = null): array
     {
         $map = [];
         foreach ($shared as $entry) {
             $map[$entry['service']->id] = ['owner' => $entry['owner'], 'permissions' => $entry['permissions']];
         }
 
-        return $this->build(array_map(static fn (array $entry): Service => $entry['service'], $shared), $map);
+        return $this->build(array_map(static fn (array $entry): Service => $entry['service'], $shared), $map, $viewer);
     }
 
     /**

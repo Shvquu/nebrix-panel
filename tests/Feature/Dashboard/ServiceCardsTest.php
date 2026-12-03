@@ -147,6 +147,32 @@ final class ServiceCardsTest extends FeatureTestCase
         self::assertStringContainsString('href="/services/' . $server . '/credentials"', $body);
     }
 
+    public function testCustomerGroupsWithoutServiceManagementGetNoConsoleAndNoSelection(): void
+    {
+        $owner = $this->createUser();
+        $integration = $this->app->container()->get(IntegrationRepository::class)->create('proxmox', 'Cluster', true, ['base_url' => 'https://203.0.113.10:8006', 'token_id' => 'a@pve!b', 'verify_tls' => true], ['token_secret' => 'x']);
+        $server = $this->service($owner, ['name' => 'Server', 'integration_id' => $integration, 'config' => ['node' => 'pve1']], ['node' => 'pve1', 'vmid' => 100, 'type' => 'qemu', 'step' => 'done']);
+        $manager = $this->createUser();
+        $this->member($owner, $manager, ['services.view', 'services.manage'], [$server]);
+
+        $this->actingAs($owner);
+        $body = $this->get('/services')->body();
+        self::assertStringContainsString('href="/services/' . $server . '/console"', $body);
+        self::assertMatchesRegularExpression('/name="services\[\]" value="' . $server . '"/', $body);
+
+        $group = $this->db->insert('nx_customer_groups', ['name' => 'Read only', 'discount_bp' => 0, 'can_order' => 1, 'can_manage_services' => 0, 'created_at' => '2026-01-01 00:00:00', 'updated_at' => '2026-01-01 00:00:00']);
+        $this->db->update('nx_users', ['customer_group_id' => $group], ['id' => $owner->id]);
+        foreach ([$owner, $manager] as $viewer) {
+            $this->actingAs($viewer);
+            foreach (['/services', '/dashboard'] as $path) {
+                $body = $this->get($path)->body();
+                self::assertStringContainsString('data-service-card="' . $server . '"', $body, 'Still listed.');
+                self::assertStringNotContainsString('href="/services/' . $server . '/console"', $body, 'The server refuses the console, so no link to it.');
+                self::assertDoesNotMatchRegularExpression('/name="services\[\]" value="' . $server . '"/', $body, 'No bulk action the server would refuse.');
+            }
+        }
+    }
+
     public function testTheDashboardShowsTheFirstCardsAndTheSharedOnes(): void
     {
         $owner = $this->createUser();
@@ -156,7 +182,8 @@ final class ServiceCardsTest extends FeatureTestCase
         }
         $this->service($member, ['name' => 'Ended', 'status' => 'terminated']);
         $shared = $this->service($owner, ['name' => 'Shared server']);
-        $this->member($owner, $member, ['services.view'], [$shared]);
+        $sharedEnded = $this->service($owner, ['name' => 'Shared and gone', 'status' => 'terminated']);
+        $this->member($owner, $member, ['services.view'], [$shared, $sharedEnded]);
         $this->actingAs($member);
 
         $body = $this->get('/dashboard')->body();
@@ -164,6 +191,7 @@ final class ServiceCardsTest extends FeatureTestCase
         self::assertCount(6, $m[1], 'At most six cards on the dashboard.');
         self::assertStringContainsString('Show all 8 services', $body, 'Own and shared, ended ones left out.');
         self::assertStringNotContainsString('Ended', $body);
+        self::assertStringNotContainsString('Shared and gone', $body, 'Ended shared services are left out like the own ones.');
 
         $this->actingAs($this->createUser());
         self::assertStringContainsString('Order your first service', $this->get('/dashboard')->body(), 'Empty state.');

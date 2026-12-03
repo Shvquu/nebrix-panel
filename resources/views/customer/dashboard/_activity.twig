@@ -14,7 +14,7 @@
             <span class="dash-feed__icon" data-tone="{{ e.tone }}" aria-hidden="true">{{ i.icon(e.icon) }}</span>
             <div class="dash-feed__body">
                 <a class="dash-feed__title" href="{{ e.href }}">{{ e.title|t(params) }}</a>
-                {% if e.note %}<div class="small muted dash-feed__note">{{ e.note }}</div>{% endif %}
+                {% if e.note %}<div class="small muted dash-feed__note">{{ e.note_translate ? e.note|t : e.note }}</div>{% endif %}
             </div>
             <time class="dash-feed__time small muted" datetime="{{ e.at|replace({' ': 'T'}) }}Z" title="{{ e.at|dt }}">{{ e.ago }}</time>
         </li>

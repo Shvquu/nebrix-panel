@@ -36,7 +36,11 @@
     });
     // Escape closes the dialog natively ("cancel"); focus returns to the button that opened it.
     dialog.addEventListener('close', function () {
-      if (opener) { opener.focus(); }
+      if (!opener) { return; }
+      // Opened from a row menu: the entry is hidden again by now, so the menu button takes the focus.
+      var menu = opener.closest('[data-menu]');
+      var target = menu && opener.closest('[hidden]') ? menu.querySelector('[data-menu-toggle]') : opener;
+      (target || opener).focus();
     });
     // A click on the backdrop closes the dialog as well.
     dialog.addEventListener('click', function (event) {

@@ -6,6 +6,7 @@ namespace Nebrix\Tests\Feature\Dashboard;
 
 use DateTimeImmutable;
 use Nebrix\Auth\User;
+use Nebrix\Dashboard\DashboardWidgets;
 use Nebrix\Settings\SettingsRepository;
 use Nebrix\Tests\FeatureTestCase;
 
@@ -68,6 +69,13 @@ final class FinanceWidgetTest extends FeatureTestCase
         self::assertStringContainsString('1 invoice totalling €4.50 is overdue. Please pay it to keep your services running.', $body);
         self::assertStringContainsString('Overdue', $body);
 
+        // An overdue invoice in another currency is counted but never added to the total of the shop currency.
+        $foreign = $this->invoice($user, 9900, '2026-11-26 00:00:00');
+        $this->db->update('nx_invoices', ['currency' => 'USD'], ['id' => $foreign]);
+        $body = $this->get('/dashboard')->body();
+        self::assertStringContainsString('2 invoices totalling €4.50 are overdue.', $body);
+        self::assertStringNotContainsString('103.50', $body);
+
         // The transactions page keeps working with the extracted query.
         $page = $this->get('/transactions')->body();
         self::assertStringContainsString('€5.00', $page);
@@ -93,5 +101,13 @@ final class FinanceWidgetTest extends FeatureTestCase
         self::assertStringContainsString('id="finance-tab-upcoming" aria-controls="finance-panel-upcoming" aria-selected="true"', $body);
         self::assertStringContainsString('<div id="finance-panel-invoices" class="dash-finance__panel" role="tabpanel" aria-labelledby="finance-tab-invoices" tabindex="0" hidden>', $body);
         self::assertStringContainsString('Payment by you', $body);
+        self::assertStringContainsString('aria-selected="true">Upcoming <span class="ui-tabs__count">1</span>', $body);
+
+        // More renewals than rows: the badge says so instead of pretending the list is complete.
+        for ($i = 1; $i <= DashboardWidgets::FINANCE_ROWS; $i++) {
+            $this->service($user, ['name' => 'Server ' . $i, 'next_due_at' => '2026-12-1' . $i . ' 00:00:00']);
+        }
+        $body = $this->get('/dashboard')->body();
+        self::assertStringContainsString('<span class="ui-tabs__count">' . DashboardWidgets::FINANCE_ROWS . '+</span>', $body);
     }
 }

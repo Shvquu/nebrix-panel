@@ -1,0 +1,8 @@
+/*
+ * Nebrix – loaded only without JavaScript (<noscript><link> in the layouts).
+ * Content that scripts would reveal step by step is shown in full instead.
+ */
+/* Tab panels the server rendered hidden (finance card of the dashboard): all visible, below each other. */
+[role="tabpanel"][hidden] { display: block; }
+[role="tablist"][data-ui-tabs] { display: none; }
+[role="tabpanel"][aria-labelledby] + [role="tabpanel"][aria-labelledby] { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--ui-border); }
