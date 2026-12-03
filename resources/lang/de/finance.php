@@ -561,4 +561,10 @@ return [
     'You are redirected to the payment provider.' => 'Sie werden zum Zahlungsanbieter weitergeleitet.',
     'The PDF is the invoice for your records; the XRechnung file is the electronic invoice for accounting software.' => 'Das PDF ist die Rechnung für Ihre Unterlagen; die XRechnung-Datei ist die elektronische Rechnung für Buchhaltungssoftware.',
     'Credit card & more (Stripe)' => 'Kreditkarte & mehr (Stripe)',
+
+    // payment methods + gift cards (account pages)
+    'Up to five' => 'Bis zu fünf',
+    'Saved cards and SEPA mandates let renewal invoices be paid without any action on your part.' => 'Mit gespeicherten Karten und SEPA-Mandaten werden Verlängerungsrechnungen ohne Ihr Zutun bezahlt.',
+    'Renewals paid from your account credit are set up in the wallet.' => 'Die Zahlung von Verlängerungen aus Ihrem Guthaben richten Sie im Guthaben-Bereich ein.',
+    'Gift cards you redeem or buy appear here.' => 'Gutscheine, die Sie einlösen oder kaufen, erscheinen hier.',
 ];

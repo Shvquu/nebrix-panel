@@ -1,50 +1,67 @@
 {% extends 'layouts/customer.twig' %}
+{% import 'macros/ui.twig' as ui %}
+{% import 'macros/icons.twig' as i %}
 {% import 'macros/forms.twig' as f %}
 {% block title %}{{ 'Gift cards'|t }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ asset('css/finance.css') }}">{% endblock %}
+{% set breadcrumbs = [{label: 'Dashboard'|t, href: '/dashboard'}, {label: 'Gift cards'|t}] %}
+{% block page_header %}
+{% set actions %}<a class="btn btn-outline" href="/wallet">{{ i.icon('wallet') }} {{ 'Wallet'|t }}</a>{% endset %}
+{{ ui.page_header({title: 'Gift cards'|t, subtitle: 'Redeem a gift card: its value is added to your account credit and used for your next invoices.'|t}, actions) }}
+{% endblock %}
 {% block content %}{% import 'macros/empty.twig' as nxe %}
-<div class="page-header"><div><h1>{{ 'Gift cards'|t }}</h1><p class="muted">{{ 'Redeem a gift card: its value is added to your account credit and used for your next invoices.'|t }} {{ 'Account credit'|t }}: <strong>{{ auth_user.creditBalance|money }}</strong></p></div></div>
-
-<div class="grid grid-2">
-    <div class="card">
-        <div class="card-header"><h2>{{ 'Redeem a gift card'|t }}</h2></div>
-        <div class="card-body">
-            <form method="post" action="/account/gift-cards/redeem" novalidate>
-                {{ csrf_field() }}
-                {{ f.input('code', 'Gift card code', '', 'text', {required: true, maxlength: 40, autocomplete: 'off', spellcheck: 'false', placeholder: 'XXXX-XXXX-XXXX-XXXX'}) }}
-                <div class="form-actions"><button class="btn btn-primary" type="submit">{{ 'Redeem'|t }}</button></div>
-            </form>
-        </div>
+<div class="fin-layout">
+    <div class="fin-main">
+        <section class="card" aria-labelledby="cards-title">
+            <div class="ui-card__header card-header"><h2 id="cards-title">{{ 'Your gift cards'|t }}</h2><span class="ui-card__meta">{{ 'Account credit'|t }}: <strong>{{ auth_user.creditBalance|money }}</strong></span></div>
+            <div class="ui-table-wrap table-wrap" role="region" aria-label="{{ 'Your gift cards'|t }}" tabindex="0">
+            <table class="ui-table ui-table--stack table">
+                <caption class="sr-only">{{ 'Your gift cards'|t }}</caption>
+                <thead><tr><th scope="col" data-priority="1">{{ 'Code'|t }}</th><th scope="col" data-priority="1" class="is-numeric">{{ 'Value'|t }}</th><th scope="col" data-priority="1">{{ 'Status'|t }}</th><th scope="col" data-priority="2">{{ 'Valid until'|t }}</th><th scope="col" data-priority="3">{{ 'Invoice'|t }}</th></tr></thead>
+                <tbody>
+                {% for c in cards %}
+                    <tr>
+                        <td data-label="{{ 'Code'|t }}"><span class="fin-cell"><span class="mono">****-{{ c.last4 }}</span><span class="fin-cell-sub">{{ c.redeemed_by == auth_user.id ? 'Redeemed by you'|t : 'Bought by you'|t }}</span></span></td>
+                        <td data-label="{{ 'Value'|t }}" class="is-numeric">{{ c.value|money(c.currency) }}</td>
+                        <td data-label="{{ 'Status'|t }}"><span class="fin-cell"><span><span class="ui-badge badge {{ c.status == 'active' ? 'badge-success' : 'badge-neutral' }}">{{ c.status|t }}</span></span>{% if c.redeemed_at %}<span class="fin-cell-sub">{{ c.redeemed_at|d }}</span>{% endif %}</span></td>
+                        <td data-label="{{ 'Valid until'|t }}">{{ c.expires_at ? c.expires_at|d : '–' }}</td>
+                        <td data-label="{{ 'Invoice'|t }}">{% if c.invoice_id and c.purchased_by == auth_user.id %}<a class="mono" href="/invoices/{{ c.invoice_id }}">{{ c.invoice_number }}</a>{% else %}–{% endif %}</td>
+                    </tr>
+                {% else %}
+                    {{ nxe.row(5, {icon: 'gift', title: 'No gift cards yet.'|t, text: 'Gift cards you redeem or buy appear here.'|t}) }}
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+        </section>
     </div>
+    <aside class="fin-aside" aria-label="{{ 'Gift cards'|t }}">
+        <section class="card ui-card--aside" id="redeem" aria-labelledby="redeem-title">
+            <div class="ui-card__header card-header"><h2 id="redeem-title">{{ 'Redeem a gift card'|t }}</h2></div>
+            <div class="ui-card__body card-body">
+                <form method="post" action="/account/gift-cards/redeem" novalidate>
+                    {{ csrf_field() }}
+                    {{ f.input('code', 'Gift card code', '', 'text', {required: true, maxlength: 40, autocomplete: 'off', spellcheck: 'false', placeholder: 'XXXX-XXXX-XXXX-XXXX'}) }}
+                    <div class="form-actions"><button class="btn btn-primary" type="submit">{{ i.icon('gift') }} {{ 'Redeem'|t }}</button></div>
+                </form>
+            </div>
+        </section>
 
-    {% if sale_enabled %}
-    <div class="card">
-        <div class="card-header"><h2>{{ 'Buy a gift card'|t }}</h2></div>
-        <div class="card-body">
-            <form method="post" action="/account/gift-cards/buy" novalidate>
-                {{ csrf_field() }}
-                {{ f.input('value', 'Value', (min / 100)|number_format(2, '.', ''), 'text', {required: true, inputmode: 'decimal'}) }}
-                <p class="small muted">{{ 'Between :min and :max. You receive an invoice; after the payment has been confirmed, the code is sent to your e-mail address. Gift cards cannot be paid with account credit.'|t({min: min|money(currency), max: max|money(currency)}) }}</p>
-                <p class="small muted">{{ 'The gift card is a multi-purpose voucher: its sale is not subject to VAT; VAT is charged on the invoices it pays for.'|t }}</p>
-                {{ f.checkbox('accept_terms', 'I have read the notes on gift cards.') }}
-                <div class="form-actions"><button class="btn btn-outline" type="submit">{{ 'Create invoice'|t }}</button></div>
-            </form>
-        </div>
-    </div>
-    {% endif %}
-</div>
-
-<div class="card mt-2">
-    <div class="card-header"><h2>{{ 'Your gift cards'|t }}</h2></div>
-    <div class="table-wrap"><table class="table">
-        <thead><tr><th>{{ 'Code'|t }}</th><th class="text-right">{{ 'Value'|t }}</th><th>{{ 'Status'|t }}</th><th>{{ 'Valid until'|t }}</th><th>{{ 'Invoice'|t }}</th></tr></thead>
-        <tbody>
-        {% for c in cards %}
-            <tr><td class="mono">****-{{ c.last4 }}<div class="small muted">{{ c.redeemed_by == auth_user.id ? 'Redeemed by you'|t : 'Bought by you'|t }}</div></td><td class="text-right">{{ c.value|money(c.currency) }}</td>
-                <td><span class="badge {{ c.status == 'active' ? 'badge-success' : 'badge-neutral' }}">{{ c.status|t }}</span>{% if c.redeemed_at %}<div class="small muted">{{ c.redeemed_at|d }}</div>{% endif %}</td>
-                <td>{{ c.expires_at ? c.expires_at|d : '–' }}</td>
-                <td>{% if c.invoice_id and c.purchased_by == auth_user.id %}<a class="mono" href="/invoices/{{ c.invoice_id }}">{{ c.invoice_number }}</a>{% else %}–{% endif %}</td></tr>
-        {% else %}{{ nxe.row(5, {icon: 'gift', title: 'No gift cards yet.'|t}) }}{% endfor %}
-        </tbody>
-    </table></div>
+        {% if sale_enabled %}
+        <section class="card ui-card--aside" id="buy" aria-labelledby="buy-title">
+            <div class="ui-card__header card-header"><h2 id="buy-title">{{ 'Buy a gift card'|t }}</h2></div>
+            <div class="ui-card__body card-body">
+                <form method="post" action="/account/gift-cards/buy" novalidate>
+                    {{ csrf_field() }}
+                    {{ f.input('value', 'Value', (min / 100)|number_format(2, '.', ''), 'text', {required: true, inputmode: 'decimal'}) }}
+                    <p class="help">{{ 'Between :min and :max. You receive an invoice; after the payment has been confirmed, the code is sent to your e-mail address. Gift cards cannot be paid with account credit.'|t({min: min|money(currency), max: max|money(currency)}) }}</p>
+                    <p class="help">{{ 'The gift card is a multi-purpose voucher: its sale is not subject to VAT; VAT is charged on the invoices it pays for.'|t }}</p>
+                    {{ f.checkbox('accept_terms', 'I have read the notes on gift cards.') }}
+                    <div class="form-actions"><button class="btn btn-outline" type="submit">{{ 'Create invoice'|t }}</button></div>
+                </form>
+            </div>
+        </section>
+        {% endif %}
+    </aside>
 </div>
 {% endblock %}
