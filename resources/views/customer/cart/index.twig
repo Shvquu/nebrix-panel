@@ -1,22 +1,30 @@
 {% extends 'layouts/customer.twig' %}
+{% import 'macros/icons.twig' as i %}
+{% import 'macros/ui.twig' as ui %}
+{% import 'macros/empty.twig' as nxe %}
 {% block title %}{{ 'Cart'|t }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ asset('css/store.css') }}">{% endblock %}
+{% set breadcrumbs = [{label: 'Order new service'|t, href: '/store'}, {label: 'Cart'|t}] %}
+{% block page_header %}
+{% set header_actions %}<a class="btn btn-outline" href="/store">{{ i.icon('plus') }} {{ 'Continue shopping'|t }}</a>{% endset %}
+{{ ui.page_header({title: 'Cart'|t, subtitle: 'Prices include the VAT that applies to you.'|t}, header_actions) }}
+{% endblock %}
 {% block content %}
-<div class="page-header"><div><h1>{{ 'Cart'|t }}</h1><p class="muted">{{ 'Prices include the VAT that applies to you.'|t }} · <a href="/store">{{ 'Continue shopping'|t }}</a></p></div></div>
 {% if entries is empty %}
-    <div class="card"><div class="empty">{{ 'Your cart is empty.'|t }} <a href="/store">{{ 'Order new service'|t }}</a></div></div>
+    <div class="card">{{ nxe.state({icon: 'shopping-cart', title: 'Your cart is empty.'|t, text: 'Add several products to the cart and order them together, or order this product right away.'|t, action: {label: 'Order new service'|t, href: '/store'}}) }}</div>
 {% else %}
 {% set currency = prices ? prices.currency : 'EUR' %}
-<div class="grid grid-2 p-cart">
-    <div>
+<div class="p-cart">
+    <div class="p-cart__items">
         {% for e in entries %}
         {% set line = e.line %}
-        <div class="card p-cart-item">
+        <article class="card p-cart-item">
             <div class="card-header">
                 <h2>{{ e.product.name|default('–') }}{% if e.item.input.hostname is defined %} <span class="muted small">{{ e.item.input.hostname }}</span>{% elseif e.item.input.server_name is defined %} <span class="muted small">{{ e.item.input.server_name }}</span>{% elseif e.item.input.domain is defined %} <span class="muted small">{{ e.item.input.domain }}</span>{% endif %}</h2>
-                {% if line %}<strong>{{ line.price|money(currency) }}</strong>{% endif %}
+                {% if line %}<strong class="p-cart-item__price">{{ line.price|money(currency) }}</strong>{% endif %}
             </div>
             <div class="card-body">
-                {% if e.problem %}<div class="alert alert-warning">{{ e.problem|t }}</div>{% endif %}
+                {% if e.problem %}<div class="alert alert-warning" role="alert">{{ e.problem|t }}</div>{% endif %}
                 <dl class="details">
                     <dt>{{ 'Billing cycle'|t }}</dt><dd>{{ cycles[e.item.billing_cycle]|default(e.item.billing_cycle)|t }}</dd>
                     {% if e.software %}<dt>{{ 'Server software'|t }}</dt><dd>{{ e.software }}</dd>{% endif %}
@@ -33,14 +41,14 @@
                     {% endif %}
                 </dl>
             </div>
-            <div class="card-footer filters">
-                {% if e.product %}<a class="btn btn-sm btn-outline" href="/store/{{ e.product.slug }}?cart_item={{ e.item.id }}&amp;cycle={{ e.item.billing_cycle }}">{{ 'Change'|t }}</a>{% endif %}
-                <form method="post" action="/cart/items/{{ e.item.id }}/remove" class="inline">{{ csrf_field() }}<button class="btn btn-sm btn-outline" type="submit">{{ 'Remove'|t }}</button></form>
+            <div class="card-footer">
+                {% if e.product %}<a class="btn btn-sm btn-outline" href="/store/{{ e.product.slug }}?cart_item={{ e.item.id }}&amp;cycle={{ e.item.billing_cycle }}">{{ i.icon('pencil') }} {{ 'Change'|t }}</a>{% endif %}
+                <form method="post" action="/cart/items/{{ e.item.id }}/remove" class="inline">{{ csrf_field() }}<button class="btn btn-sm btn-outline" type="submit">{{ i.icon('trash') }} {{ 'Remove'|t }}</button></form>
             </div>
-        </div>
+        </article>
         {% endfor %}
     </div>
-    <div>
+    <aside class="p-cart__aside" aria-label="{{ 'Summary'|t }}">
         <form method="post" action="/cart/coupon" class="card p-coupon" novalidate>
             {{ csrf_field() }}
             <div class="card-body filters">
@@ -53,17 +61,17 @@
                 {% if prices and prices.coupon %}<span class="badge badge-success badge-sentence">{{ 'Coupon :code applied'|t({code: prices.coupon.code}) }}{% if prices.coupon.duration == 'forever' %} · {{ 'also on renewals'|t }}{% endif %}</span>{% endif %}
             </div>
         </form>
-        <div class="card">
+        <div class="card store-summary">
             <div class="card-header"><h2>{{ 'Summary'|t }}</h2></div>
             <div class="card-body">
                 {% if prices %}
-                <dl class="details">
+                <dl>
                     <dt>{{ 'Subtotal'|t }}</dt><dd>{{ prices.subtotal|money(currency) }}</dd>
-                    {% if prices.bundle and prices.bundle_discount > 0 %}<dt>{{ 'Bundle :name'|t({name: prices.bundle.name}) }}</dt><dd>−{{ prices.bundle_discount|money(currency) }} <span class="small muted">{{ prices.bundle.permanent ? 'also on renewals'|t : 'first billing period only'|t }}</span></dd>{% endif %}
-                    {% if prices.discount - prices.bundle_discount > 0 %}<dt>{{ 'Other discounts'|t }}</dt><dd>−{{ (prices.discount - prices.bundle_discount)|money(currency) }}</dd>{% endif %}
+                    {% if prices.bundle and prices.bundle_discount > 0 %}<dt>{{ 'Bundle :name'|t({name: prices.bundle.name}) }}</dt><dd class="is-discount">−{{ prices.bundle_discount|money(currency) }} <span class="small muted">{{ prices.bundle.permanent ? 'also on renewals'|t : 'first billing period only'|t }}</span></dd>{% endif %}
+                    {% if prices.discount - prices.bundle_discount > 0 %}<dt>{{ 'Other discounts'|t }}</dt><dd class="is-discount">−{{ (prices.discount - prices.bundle_discount)|money(currency) }}</dd>{% endif %}
                     <dt>{{ 'Net'|t }}</dt><dd>{{ prices.net|money(currency) }}</dd>
                     <dt>{{ 'Tax'|t }}</dt><dd>{{ prices.tax|money(currency) }}</dd>
-                    <dt><strong>{{ 'Due today'|t }}</strong></dt><dd><strong>{{ prices.total|money(currency) }}</strong></dd>
+                    <dt class="is-total"><strong>{{ 'Due today'|t }}</strong></dt><dd class="is-total"><strong>{{ prices.total|money(currency) }}</strong></dd>
                 </dl>
                 {% endif %}
                 {% if can_checkout %}
@@ -82,7 +90,7 @@
                 {% endif %}
             </div>
         </div>
-    </div>
+    </aside>
 </div>
 {% endif %}
 {% endblock %}

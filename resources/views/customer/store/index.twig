@@ -1,16 +1,29 @@
 {% extends 'layouts/customer.twig' %}
 {% import 'macros/icons.twig' as i %}
+{% import 'macros/ui.twig' as ui %}
+{% import 'macros/empty.twig' as nxe %}
 {% block title %}{{ 'Order new service'|t }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ asset('css/store.css') }}">{% endblock %}
+{% set breadcrumbs = [{label: 'Dashboard'|t, href: '/dashboard'}, {label: 'Order new service'|t}] %}
+{% block page_header %}
+{% set header_actions %}{% if cart_count > 0 %}<a class="btn btn-primary" href="/cart">{{ i.icon('shopping-cart') }} {{ 'Cart'|t }} ({{ cart_count }})</a>{% endif %}{% endset %}
+{{ ui.page_header({title: 'Order new service'|t, subtitle: 'Prices include the VAT that applies to you.'|t}, header_actions|trim ? header_actions : null) }}
+{% endblock %}
 {% block content %}
-<div class="page-header"><div><h1>{{ 'Order new service'|t }}</h1><p class="muted">{{ 'Prices include the VAT that applies to you.'|t }}</p></div>{% if cart_count > 0 %}<a class="btn btn-primary" href="/cart">{{ 'Cart'|t }} ({{ cart_count }})</a>{% endif %}</div>
-{% if sale %}<div class="alert alert-success"><strong>{{ sale.name }}</strong> · {{ (sale.permanent ? ':percent % off for the whole term' : ':percent % off the first billing period')|t({percent: sale.percent}) }} · {{ 'until :date'|t({date: sale.ends_at|dt}) }}</div>{% endif %}
-<nav class="p-chips" aria-label="{{ 'Product groups'|t }}">
-    <a class="p-chip{{ group == '' ? ' is-active' : '' }}" href="/store">{{ i.icon('grid') }} {{ 'All'|t }}</a>
-    {% for key, g in groups %}<a class="p-chip{{ group == key ? ' is-active' : '' }}" href="/store?group={{ key }}">{{ i.icon(g.icon) }} {{ g.label|t }}</a>{% endfor %}
-</nav>
+{% if sale %}<div class="alert alert-success">{{ i.icon('percent') }}<div class="ui-alert__body"><strong>{{ sale.name }}</strong> · {{ (sale.permanent ? ':percent % off for the whole term' : ':percent % off the first billing period')|t({percent: sale.percent}) }} · {{ 'until :date'|t({date: sale.ends_at|dt}) }}</div></div>{% endif %}
+<div class="store-bar">
+    <nav class="ui-tabs ui-tabs--segmented" aria-label="{{ 'Product groups'|t }}">
+        <a href="/store"{% if group == '' %} aria-current="page"{% endif %}>{{ i.icon('grid') }} {{ 'All'|t }}</a>
+        {% for key, g in groups %}<a href="/store?group={{ key }}"{% if group == key %} aria-current="page"{% endif %}>{{ i.icon(g.icon) }} {{ g.label|t }}</a>{% endfor %}
+    </nav>
+    <form method="get" action="/store" class="store-bar__search ui-filters__search" role="search">
+        {% if group %}<input type="hidden" name="group" value="{{ group }}">{% endif %}
+        <label class="sr-only" for="store-search">{{ 'Search products'|t }}</label>
+        {{ i.icon('search') }}<input id="store-search" type="search" name="search" value="{{ search }}" placeholder="{{ 'Search products'|t }}" maxlength="100">
+    </form>
+</div>
 {% if search %}<p class="muted">{{ 'Results for “:term”'|t({term: search}) }} · <a href="/store{{ group ? '?group=' ~ group : '' }}">{{ 'Reset search'|t }}</a></p>{% endif %}
 {% for category, products in grouped %}
-    <h2 class="mt-2">{{ categories[category]|default(category)|t }}</h2>
     {% if category == 'minecraft' and game %}
     {# One game chosen: its header, then its packages and configurators. #}
     <div class="game-header">
@@ -21,10 +34,10 @@
             <p class="small"><a href="/store?group=gameserver">&larr; {{ 'All games'|t }}</a></p>
         </div>
     </div>
-    {% if products is empty %}<div class="card"><div class="empty">{{ 'There are no packages for this game at the moment. Please check back later.'|t }}</div></div>{% endif %}
+    {% if products is empty %}<div class="card">{{ nxe.state({icon: 'gamepad', title: 'There are no packages for this game at the moment. Please check back later.'|t, secondary: {label: 'All games'|t, href: '/store?group=gameserver'}}) }}</div>{% endif %}
     {% elseif category == 'minecraft' and game_cards is not empty %}
     {# Game servers: the customer chooses the game first. #}
-    <p class="muted">{{ 'Choose your game – every game has its own packages and configurator.'|t }}</p>
+    <div class="store-section"><h2>{{ categories[category]|default(category)|t }}</h2><span class="muted small">{{ 'Choose your game – every game has its own packages and configurator.'|t }}</span></div>
     <div class="game-grid">
         {% for c in game_cards %}
         <a class="game-card" href="/store?group=gameserver&amp;game={{ c.game.slug }}">
@@ -38,17 +51,19 @@
         </a>
         {% endfor %}
     </div>
-    {% if products is not empty %}<h3 class="mt-2">{{ 'More game servers'|t }}</h3>{% endif %}
+    {% if products is not empty %}<div class="store-section"><h3>{{ 'More game servers'|t }}</h3></div>{% endif %}
+    {% else %}
+    <div class="store-section"><h2>{{ categories[category]|default(category)|t }}</h2></div>
     {% endif %}
     {% if products is not empty %}
-    <div class="grid grid-3">
+    <div class="store-grid">
         {% for p in products %}
-        <div class="card product-card">
+        <article class="card product-card">
             <div class="card-header"><h3>{{ p.name }}</h3>{% if p.stock is not null and p.stock < 5 %}<span class="badge badge-warning">{{ 'only :n left'|t({n: p.stock}) }}</span>{% endif %}</div>
             <div class="card-body">
                 {% if p.game_name and not game %}<div class="small muted">{{ i.icon('gamepad') }} {{ p.game_name }}</div>{% endif %}
                 <div class="price">{{ p.quote.recurring|money(p.currency) }}</div>
-                <div class="small muted">{{ cycles[p.billing_cycle]|default(p.billing_cycle)|t }} {{ 'incl. tax'|t }}{% if p.setup_fee > 0 %} · {{ 'setup fee'|t }} {{ p.setup_fee|money(p.currency) }}{% endif %}</div>
+                <div class="product-card__cycle">{{ cycles[p.billing_cycle]|default(p.billing_cycle)|t }} {{ 'incl. tax'|t }}{% if p.setup_fee > 0 %} · {{ 'setup fee'|t }} {{ p.setup_fee|money(p.currency) }}{% endif %}</div>
                 {% if p.cycle_count > 1 %}<div class="small">{% if p.max_cycle_bp > 0 %}<span class="badge badge-success badge-sentence">{{ 'Save up to :percent % with a longer billing cycle'|t({percent: p.max_cycle_bp / 100}) }}</span>{% else %}{{ 'Several billing cycles available'|t }}{% endif %}</div>{% endif %}
                 {% if p.description %}<p class="mt-1">{{ p.description }}</p>{% endif %}
                 {% if p.feature_list|length > 0 %}<ul>{% for feature in p.feature_list %}<li>{{ feature }}</li>{% endfor %}</ul>{% endif %}
@@ -66,19 +81,19 @@
             {% else %}
             <div class="card-footer"><a class="btn btn-primary btn-block" href="/store/{{ p.slug }}">{{ 'Configure & order'|t }}</a></div>
             {% endif %}
-        </div>
+        </article>
         {% endfor %}
     </div>
     {% endif %}
     {% if category == 'domain' and more_domains > 0 %}
     <form method="get" action="/store" class="card mt-1" role="search">
-        <div class="card-body filters">
-            <div class="form-row"><label for="f-domain-search">{{ ':count more endings – search for yours'|t({count: more_domains}) }}</label><input id="f-domain-search" type="search" name="search" placeholder=".shop" maxlength="100"></div>
+        <div class="card-body ui-filters filters">
+            <div class="form-row ui-grow"><label for="f-domain-search">{{ ':count more endings – search for yours'|t({count: more_domains}) }}</label><input id="f-domain-search" type="search" name="search" placeholder=".shop" maxlength="100"></div>
             <button class="btn btn-outline" type="submit">{{ 'Search'|t }}</button>
         </div>
     </form>
     {% endif %}
 {% else %}
-    <div class="card"><div class="empty">{{ 'There are currently no products available.'|t }}</div></div>
+    <div class="card">{{ nxe.state({icon: 'box', title: 'There are currently no products available.'|t, text: search ? 'Results for “:term”'|t({term: search}) : '', secondary: search ? {label: 'Reset search'|t, href: '/store' ~ (group ? '?group=' ~ group : '')} : null}) }}</div>
 {% endfor %}
 {% endblock %}

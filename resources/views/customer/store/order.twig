@@ -1,11 +1,21 @@
 {% extends 'layouts/customer.twig' %}
 {% import 'macros/forms.twig' as f %}
+{% import 'macros/ui.twig' as ui %}
+{% import 'macros/icons.twig' as i %}
 {% block title %}{{ product.name }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ asset('css/store.css') }}">{% endblock %}
+{% set breadcrumbs = game ? [{label: 'Order new service'|t, href: '/store'}, {label: game.name, href: '/store?group=gameserver&game=' ~ game.slug}, {label: product.name}] : [{label: 'Order new service'|t, href: '/store'}, {label: product.name}] %}
+{% block page_header %}
+{% set subtitle %}{% if game %}{{ game.name }} · {% endif %}{{ product.description ? (product.description|length > 120 ? product.description|slice(0, 120) ~ '…' : product.description) : 'Prices include the VAT that applies to you.'|t }}{% endset %}
+{% set header_actions %}<a class="btn btn-outline" href="/cart">{{ i.icon('shopping-cart') }} {{ 'Cart'|t }}</a>{% endset %}
+{{ ui.page_header({title: product.name, subtitle: subtitle}, header_actions) }}
+{% endblock %}
 {% block content %}
-<div class="page-header"><div><h1>{{ product.name }}</h1><p class="muted">{% if game %}<a href="/store?group=gameserver&amp;game={{ game.slug }}">&larr; {{ game.name }}</a>{% else %}<a href="/store">&larr; {{ 'All products'|t }}</a>{% endif %} · <a href="/cart">{{ 'Cart'|t }}</a></p></div></div>
-{% if cart_item %}<div class="alert alert-info">{{ 'You are changing an item of your cart.'|t }}</div>{% endif %}
+{% if cart_item %}<div class="alert alert-info" role="status">{{ 'You are changing an item of your cart.'|t }}</div>{% endif %}
 {# Coupon: its own GET form (no CSRF token in the URL); the applied code travels with the order form. #}
 {% set cfg = quote.configuration %}
+<div class="store-order">
+<div class="store-order__main">
 {% if ranges and cfg %}
 {# Configurator: a GET form, so that the price on this page is always calculated by the server. #}
 <form method="get" action="/store/{{ product.slug }}" class="card p-configurator" novalidate>
@@ -81,13 +91,15 @@
         {% if not cart_item %}<p class="small muted">{{ 'In the cart, the coupon is entered once for all items.'|t }}</p>{% endif %}
     </div>
 </form>
-<form method="post" action="{{ cart_item ? '/cart/items/' ~ cart_item.id : '/store/' ~ product.slug }}" novalidate>
+</div>
+{# The order form spans both columns (display: contents): configuration on the left, the sticky summary with the submit on the right. #}
+<form method="post" action="{{ cart_item ? '/cart/items/' ~ cart_item.id : '/store/' ~ product.slug }}" class="store-order__form" novalidate>
     {{ csrf_field() }}
     <input type="hidden" name="product_id" value="{{ product.id }}">
     <input type="hidden" name="cycle" value="{{ cycle }}">
     {% if quote.coupon_code and not cart_item %}<input type="hidden" name="coupon" value="{{ quote.coupon_code }}">{% endif %}
     {% if cfg %}{% for name, value in cfg %}{% if name != 'price' %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}{% endif %}
-    <div class="grid grid-2">
+    <div class="store-order__main">
         <div class="card">
             <div class="card-header"><h2>{{ 'Configuration'|t }}</h2></div>
             <div class="card-body">
@@ -123,24 +135,26 @@
             </div>
             {% endif %}
         </div>
-        <div class="card">
+    </div>
+    <aside class="store-order__aside" aria-label="{{ 'Summary'|t }}">
+        <div class="card store-summary">
             <div class="card-header"><h2>{{ 'Summary'|t }}</h2></div>
             <div class="card-body">
-                <dl class="details">
+                <dl>
                     <dt>{{ 'Price'|t }}</dt><dd>{{ quote.price|money(product.currency) }} {{ cycles[cycle]|default('')|t }}</dd>
                     {% if quote.setup_fee > 0 %}<dt>{{ 'Setup fee'|t }}</dt><dd>{{ quote.setup_fee|money(product.currency) }}</dd>{% endif %}
                     {% if quote.first_extra > 0 %}<dt>{{ 'First year surcharge'|t }}</dt><dd>{{ quote.first_extra|money(product.currency) }}</dd>{% endif %}
-                    {% if quote.promo_discount > 0 %}<dt>{{ quote.sale_name ? quote.sale_name ~ ' ' : '' }}{{ 'Promotion −:percent %'|t({percent: quote.promo_bp / 100}) }}</dt><dd>−{{ quote.promo_discount|money(product.currency) }} <span class="small muted">{{ 'also on renewals'|t }}</span></dd>{% endif %}
-                    {% if quote.first_promo > 0 %}<dt>{{ quote.sale_name ? quote.sale_name ~ ' ' : '' }}{{ 'Promotion −:percent %'|t({percent: quote.first_bp / 100}) }}</dt><dd>−{{ quote.first_promo|money(product.currency) }} <span class="small muted">{{ 'first billing period only'|t }}</span></dd>{% endif %}
-                    {% if quote.group_discount > 0 %}<dt>{{ 'Discount'|t }}</dt><dd>−{{ quote.group_discount|money(product.currency) }}</dd>{% endif %}
-                    {% if quote.first_discount > 0 %}<dt>{{ 'First year discount'|t }}</dt><dd>−{{ quote.first_discount|money(product.currency) }}</dd>{% endif %}
-                    {% if quote.coupon_discount > 0 %}<dt>{{ 'Coupon :code'|t({code: quote.coupon_code}) }}</dt><dd>−{{ quote.coupon_discount|money(product.currency) }} <span class="small muted">{{ 'net'|t }}</span></dd>{% endif %}
+                    {% if quote.promo_discount > 0 %}<dt>{{ quote.sale_name ? quote.sale_name ~ ' ' : '' }}{{ 'Promotion −:percent %'|t({percent: quote.promo_bp / 100}) }}</dt><dd class="is-discount">−{{ quote.promo_discount|money(product.currency) }} <span class="small muted">{{ 'also on renewals'|t }}</span></dd>{% endif %}
+                    {% if quote.first_promo > 0 %}<dt>{{ quote.sale_name ? quote.sale_name ~ ' ' : '' }}{{ 'Promotion −:percent %'|t({percent: quote.first_bp / 100}) }}</dt><dd class="is-discount">−{{ quote.first_promo|money(product.currency) }} <span class="small muted">{{ 'first billing period only'|t }}</span></dd>{% endif %}
+                    {% if quote.group_discount > 0 %}<dt>{{ 'Discount'|t }}</dt><dd class="is-discount">−{{ quote.group_discount|money(product.currency) }}</dd>{% endif %}
+                    {% if quote.first_discount > 0 %}<dt>{{ 'First year discount'|t }}</dt><dd class="is-discount">−{{ quote.first_discount|money(product.currency) }}</dd>{% endif %}
+                    {% if quote.coupon_discount > 0 %}<dt>{{ 'Coupon :code'|t({code: quote.coupon_code}) }}</dt><dd class="is-discount">−{{ quote.coupon_discount|money(product.currency) }} <span class="small muted">{{ 'net'|t }}</span></dd>{% endif %}
                     <dt>{{ 'Tax'|t }} ({{ quote.tax_rate_bp|percent }})</dt><dd>{{ quote.tax|money(product.currency) }}</dd>
-                    <dt><strong>{{ 'Due today'|t }}</strong></dt><dd><strong>{{ quote.total|money(product.currency) }}</strong></dd>
+                    <dt class="is-total"><strong>{{ 'Due today'|t }}</strong></dt><dd class="is-total"><strong>{{ quote.total|money(product.currency) }}</strong></dd>
                     {% if cycle != 'one_time' %}<dt>{{ 'Renews at'|t }}</dt><dd>{{ quote.recurring|money(product.currency) }} {{ cycles[cycle]|t }}</dd>{% endif %}
                     {% if transfer_quote and transfer_quote.total != quote.total %}<dt>{{ 'Due today for a transfer'|t }}</dt><dd>{{ transfer_quote.total|money(product.currency) }} <span class="small muted">{{ 'with auth code'|t }}</span></dd>{% endif %}
                 </dl>
-                {% if addons|length > 0 %}<p class="small muted">{{ 'Chosen add-ons are added to this price.'|t }}</p>{% endif %}
+                {% if addons|length > 0 %}<p class="small muted mt-1">{{ 'Chosen add-ons are added to this price.'|t }}</p>{% endif %}
                 {% if not cart_item %}
                 <div class="form-row mt-2">
                     <label class="checkbox"><input type="checkbox" name="accept_terms" value="1"> <span>{{ 'I accept the'|t }} {% if brand.terms_url %}<a href="{{ brand.terms_url }}" target="_blank" rel="noopener">{{ 'terms and conditions'|t }}</a>{% else %}{{ 'terms and conditions'|t }}{% endif %}.</span></label>
@@ -153,12 +167,13 @@
                 {% if cart_item %}
                     <button class="btn btn-primary btn-block" type="submit">{{ 'Save changes'|t }}</button>
                 {% else %}
-                    <button class="btn btn-primary btn-block" type="submit" formaction="/cart/items">{{ 'Add to cart'|t }}</button>
+                    <button class="btn btn-primary btn-block" type="submit" formaction="/cart/items">{{ i.icon('shopping-cart') }} {{ 'Add to cart'|t }}</button>
                     <button class="btn btn-outline btn-block mt-1" type="submit">{{ 'Order with obligation to pay'|t }}</button>
                     <p class="small muted mt-1">{{ 'Add several products to the cart and order them together, or order this product right away.'|t }}</p>
                 {% endif %}
             </div>
         </div>
-    </div>
+    </aside>
 </form>
+</div>
 {% endblock %}
