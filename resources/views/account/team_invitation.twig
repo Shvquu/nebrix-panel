@@ -1,21 +1,31 @@
 {% extends 'layouts/customer.twig' %}
+{% import 'macros/ui.twig' as ui %}
+{% import 'macros/icons.twig' as i %}
+{% set breadcrumbs = [{label: 'Dashboard'|t, href: '/dashboard'}, {label: 'Team'|t, href: '/account/team'}, {label: 'Team invitation'|t}] %}
 {% block title %}{{ 'Team invitation'|t }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ asset('css/account.css') }}">{% endblock %}
+{% block page_header %}
+{{ ui.page_header({title: 'Team invitation'|t, subtitle: ':owner invites you to their account with these permissions:'|t({owner: owner})}) }}
+{% endblock %}
 {% block content %}
-<div class="page-header"><div><h1>{{ 'Team invitation'|t }}</h1></div></div>
-<div class="card">
-    <div class="card-body">
-        <p>{{ ':owner invites you to their account with these permissions:'|t({owner: owner}) }}</p>
-        <ul>
-            {% for p in invitation.permission_list %}<li>{{ permissions[p]|t }}</li>{% endfor %}
-            <li>{{ invitation.all_services ? 'All services'|t : ':count selected'|t({count: invitation.service_list|length}) }}</li>
+<div class="ui-card acct-invitation">
+    <div class="ui-card__header"><h2 class="acct-card-title">{{ i.icon('users') }} {{ 'Permissions'|t }}</h2></div>
+    <div class="ui-card__body">
+        <ul class="acct-grants">
+            {% for p in invitation.permission_list %}<li>{{ i.icon('check') }} {{ permissions[p]|t }}</li>{% endfor %}
+            <li>{{ i.icon('server') }} {{ invitation.all_services ? 'All services'|t : ':count selected'|t({count: invitation.service_list|length}) }}</li>
         </ul>
+        <p class="acct-form-note">{{ 'You can leave the account again at any time on your team page.'|t }}</p>
+    </div>
+    <div class="ui-card__footer">
         {% if matches %}
         <form method="post" action="/team/invitations/{{ token }}/accept">
             {{ csrf_field() }}
-            <button class="btn btn-primary" type="submit">{{ 'Accept invitation'|t }}</button>
+            <button class="ui-btn ui-btn--primary" type="submit">{{ i.icon('check') }} {{ 'Accept invitation'|t }}</button>
         </form>
+        <a class="ui-btn ui-btn--ghost" href="/dashboard">{{ 'Not now'|t }}</a>
         {% else %}
-        <div class="alert alert-warning">{{ 'This invitation was sent to another e-mail address. Please sign in with that address.'|t }}</div>
+        <div class="ui-alert" data-tone="warning">{{ i.icon('alert-triangle') }}<div class="ui-alert__body">{{ 'This invitation was sent to another e-mail address. Please sign in with that address.'|t }}</div></div>
         {% endif %}
     </div>
 </div>

@@ -64,4 +64,21 @@ return [
     'Optional e-mails' => 'Optionale E-Mails',
     'Receive the newsletter' => 'Newsletter erhalten',
     'Receive review invitations' => 'Bewertungseinladungen erhalten',
+
+    // SSH keys, API tokens, referral & partner program, team invitation
+    'You have reached the maximum of :max keys. Delete a key to add another one.' => 'Sie haben das Maximum von :max Schlüsseln erreicht. Löschen Sie einen Schlüssel, um einen weiteren hinzuzufügen.',
+    'Personal access tokens for the REST API. Send a token as "Authorization: Bearer …".' => 'Persönliche Zugriffstoken für die REST-API. Senden Sie ein Token als „Authorization: Bearer …“.',
+    'Create a token to use the REST API from your own scripts and applications.' => 'Erstellen Sie ein Token, um die REST-API aus eigenen Skripten und Anwendungen zu nutzen.',
+    'Share your personal link – every friend who becomes a paying customer earns you credit.' => 'Teilen Sie Ihren persönlichen Link – jeder Freund, der zahlender Kunde wird, bringt Ihnen Guthaben.',
+    'Store your payout details first.' => 'Hinterlegen Sie zuerst Ihre Auszahlungsdaten.',
+    'Available from :amount payable commissions.' => 'Verfügbar ab :amount auszahlbarer Provisionen.',
+    'stored' => 'hinterlegt',
+    'Commissions appear here as soon as a referred customer pays an invoice.' => 'Provisionen erscheinen hier, sobald ein geworbener Kunde eine Rechnung bezahlt.',
+    'Request a payout once your payable commissions reach the minimum.' => 'Fordern Sie eine Auszahlung an, sobald Ihre auszahlbaren Provisionen das Minimum erreichen.',
+    'You can leave the account again at any time on your team page.' => 'Sie können das Konto jederzeit auf Ihrer Team-Seite wieder verlassen.',
+    'Not now' => 'Jetzt nicht',
+
+    // Notification center, public pages
+    ':n new' => ':n neu',
+    'Back to the panel' => 'Zurück zum Panel',
 ];

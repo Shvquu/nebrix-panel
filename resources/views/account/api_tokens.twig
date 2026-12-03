@@ -1,60 +1,70 @@
 {% extends 'layouts/customer.twig' %}
 {% import 'macros/forms.twig' as f %}
+{% import 'macros/ui.twig' as ui %}
+{% import 'macros/icons.twig' as i %}
+{% set breadcrumbs = [{label: 'Dashboard'|t, href: '/dashboard'}, {label: 'Account'|t, href: '/account/profile'}, {label: 'API access'|t}] %}
 {% block title %}{{ 'API tokens'|t }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ asset('css/account.css') }}">{% endblock %}
+{% block page_header %}
+{% set actions %}<a class="ui-btn" href="/api/v1/openapi.json">{{ i.icon('code') }} {{ 'API documentation'|t }}</a>{% endset %}
+{{ ui.page_header({title: 'API tokens'|t, subtitle: 'Personal access tokens for the REST API. Send a token as "Authorization: Bearer …".'|t}, actions) }}
+{% include 'partials/ui/account_nav.twig' %}
+{% endblock %}
 {% block content %}{% import 'macros/empty.twig' as nxe %}
-<div class="page-header"><div><h1>{{ 'API tokens'|t }}</h1><p class="muted">{{ 'Personal access tokens for the REST API. Send a token as "Authorization: Bearer …". Documentation:'|t }} <a href="/api/v1/openapi.json">/api/v1/openapi.json</a></p></div></div>
-
+<div class="acct-stack">
 {% if unavailable %}
-<div class="alert alert-info">{{ unavailable|t }}</div>
+<div class="ui-alert" data-tone="info">{{ i.icon('info') }}<div class="ui-alert__body">{{ unavailable|t }}</div></div>
 {% endif %}
 
 {% if new_token %}
-<div class="card">
-    <div class="card-header"><h2>{{ 'Your new API token'|t }}</h2></div>
-    <div class="card-body">
-        <div class="alert alert-warning">{{ 'Copy the token now. It is shown only once and cannot be displayed again.'|t }}</div>
-        <pre id="new-api-token" class="mono">{{ new_token }}</pre>
-        <button class="btn btn-sm btn-outline" type="button" data-copy="#new-api-token">{{ 'Copy'|t }}</button>
+<section class="ui-card acct-new-token" aria-labelledby="api-new-token">
+    <div class="ui-card__header"><h2 id="api-new-token" class="acct-card-title">{{ i.icon('key-round') }} {{ 'Your new API token'|t }}</h2></div>
+    <div class="ui-card__body">
+        <div class="ui-alert" data-tone="warning" role="alert">{{ i.icon('alert-triangle') }}<div class="ui-alert__body">{{ 'Copy the token now. It is shown only once and cannot be displayed again.'|t }}</div></div>
+        <pre id="new-api-token" class="acct-codes mono">{{ new_token }}</pre>
+        <button class="ui-btn ui-btn--sm" type="button" data-copy="#new-api-token" data-copied="{{ 'Copied'|t }}">{{ i.icon('copy') }} {{ 'Copy'|t }}</button>
     </div>
-</div>
+</section>
 {% endif %}
 
-<div class="card">
-    <div class="card-header"><h2>{{ 'Your tokens'|t }}</h2></div>
-    <div class="table-wrap">
-        <table class="table">
-            <thead><tr><th>{{ 'Name'|t }}</th><th>{{ 'Token'|t }}</th><th>{{ 'Permissions'|t }}</th><th>{{ 'Last used'|t }}</th><th>{{ 'Expires'|t }}</th><th>{{ 'Status'|t }}</th><th></th></tr></thead>
+<div class="acct-grid acct-grid--aside">
+<section class="ui-card" aria-labelledby="api-tokens">
+    <div class="ui-card__header"><h2 id="api-tokens" class="acct-card-title">{{ i.icon('code') }} {{ 'Your tokens'|t }}</h2><span class="ui-badge" data-tone="neutral">{{ tokens|length }}</span></div>
+    {% if tokens is empty %}
+    <div class="ui-card__body">{{ nxe.state({icon: 'code', title: 'You have not created any API tokens yet.'|t, text: 'Create a token to use the REST API from your own scripts and applications.'|t}) }}</div>
+    {% else %}
+    <div class="ui-table-wrap">
+        <table class="ui-table ui-table--stack table">
+            <caption class="sr-only">{{ 'Your tokens'|t }}</caption>
+            <thead><tr><th scope="col">{{ 'Name'|t }}</th><th scope="col">{{ 'Permissions'|t }}</th><th scope="col" data-priority="3">{{ 'Last used'|t }}</th><th scope="col" data-priority="3">{{ 'Expires'|t }}</th><th scope="col"><span class="sr-only">{{ 'Actions'|t }}</span></th></tr></thead>
             <tbody>
             {% for token in tokens %}
                 {% set active = token.revokedAt is null and token.expiresAt > now %}
                 <tr>
-                    <td>{{ token.name }}{% if token.allowedIps|length > 0 %}<div class="small muted">{{ 'Only from'|t }}: {{ token.allowedIps|join(', ') }}</div>{% endif %}</td>
-                    <td class="mono">{{ token.maskedToken }}</td>
-                    <td class="small">{{ token.scopes|join(', ') }}</td>
-                    <td>{{ token.lastUsedAt ? token.lastUsedAt|dt : '–' }}{% if token.lastUsedIp %}<div class="small muted mono">{{ token.lastUsedIp }}</div>{% endif %}</td>
-                    <td>{{ token.expiresAt|dt }}</td>
-                    <td>{% if token.revokedAt %}<span class="badge badge-neutral">{{ 'revoked'|t }}</span>{% elseif not active %}<span class="badge badge-neutral">{{ 'expired'|t }}</span>{% else %}<span class="badge badge-success">{{ 'active'|t }}</span>{% endif %}</td>
-                    <td>
+                    <td data-label="{{ 'Name'|t }}"><div class="acct-scopes"><strong>{{ token.name }}</strong> {% if token.revokedAt %}<span class="ui-badge" data-tone="neutral">{{ 'revoked'|t }}</span>{% elseif not active %}<span class="ui-badge" data-tone="neutral">{{ 'expired'|t }}</span>{% else %}<span class="ui-badge" data-tone="success">{{ 'active'|t }}</span>{% endif %}</div><div class="ui-text-xs ui-text-2"><code>{{ token.maskedToken }}</code></div>{% if token.allowedIps|length > 0 %}<div class="ui-text-xs ui-text-2">{{ 'Only from'|t }}: {{ token.allowedIps|join(', ') }}</div>{% endif %}</td>
+                    <td data-label="{{ 'Permissions'|t }}"><div class="acct-scopes">{% for scope in token.scopes %}<span class="ui-badge" data-tone="neutral">{{ scope }}</span>{% endfor %}</div></td>
+                    <td data-label="{{ 'Last used'|t }}">{{ token.lastUsedAt ? token.lastUsedAt|dt : '–' }}{% if token.lastUsedIp %}<div class="ui-text-xs ui-text-2 mono">{{ token.lastUsedIp }}</div>{% endif %}</td>
+                    <td data-label="{{ 'Expires'|t }}">{{ token.expiresAt|dt }}</td>
+                    <td class="actions">
                         {% if active %}
-                        <form method="post" action="/account/api-tokens/{{ token.id }}/revoke" data-confirm="{{ 'Revoke this token? Applications using it stop working immediately.'|t }}">
+                        <form method="post" action="/account/api-tokens/{{ token.id }}/revoke" data-confirm="{{ 'Revoke this token? Applications using it stop working immediately.'|t }}" data-confirm-tone="danger" data-confirm-ok="{{ 'Revoke'|t }}">
                             {{ csrf_field() }}
-                            <button class="btn btn-sm btn-danger" type="submit">{{ 'Revoke'|t }}</button>
+                            <button class="ui-btn ui-btn--sm ui-btn--danger" type="submit">{{ 'Revoke'|t }}</button>
                         </form>
                         {% endif %}
                     </td>
                 </tr>
-            {% else %}
-                {{ nxe.row(7, {icon: 'code', title: 'You have not created any API tokens yet.'|t}) }}
             {% endfor %}
             </tbody>
         </table>
     </div>
-</div>
+    {% endif %}
+</section>
 
 {% if not unavailable %}
-<div class="card">
-    <div class="card-header"><h2>{{ 'Create a token'|t }}</h2></div>
-    <div class="card-body">
+<aside class="ui-card" aria-labelledby="api-create">
+    <div class="ui-card__header"><h2 id="api-create" class="acct-card-title">{{ i.icon('plus') }} {{ 'Create a token'|t }}</h2></div>
+    <div class="ui-card__body">
         <form method="post" action="/account/api-tokens" novalidate>
             {{ csrf_field() }}
             {{ f.input('name', 'Name', '', 'text', {required: true, maxlength: 100, help: 'For example the application or server that uses the token.'}) }}
@@ -65,9 +75,11 @@
             {{ f.select('days', 'Valid for', lifetimes, '90') }}
             {{ f.textarea('allowed_ips', 'Allowed IP addresses (optional)', '', {rows: 2, help: 'One address or CIDR range per line, e.g. 203.0.113.10 or 2001:db8::/48. Empty = any address.'}) }}
             {{ f.input('password', 'Confirm with your password', '', 'password', {required: true, autocomplete: 'current-password'}) }}
-            <button class="btn btn-primary" type="submit">{{ 'Create token'|t }}</button>
+            <button class="ui-btn ui-btn--primary" type="submit">{{ i.icon('plus') }} {{ 'Create token'|t }}</button>
         </form>
     </div>
-</div>
+</aside>
 {% endif %}
+</div>
+</div>
 {% endblock %}

@@ -1,6 +1,8 @@
 /* Nebrix – account pages (profile, settings, security, team, notifications, keys, tokens,
    referrals, partner, two-factor setup, team invitation). Tokens from ui.css; no inline styles. */
 .acct-nav { margin: -.25rem 0 1.25rem; }
+@media (min-width: 1024px) { .acct-nav { flex-wrap: wrap; overflow: visible; } }
+.acct-col-name { min-width: 11rem; }
 .acct-stack { display: grid; gap: 1.25rem; }
 .acct-stack > .ui-card, .acct-stack > .card { margin: 0; }
 .acct-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; align-items: start; }
@@ -64,3 +66,21 @@
   .acct-event { grid-template-columns: minmax(0, 1fr); grid-template-areas: "label" "help" "controls"; padding: .85rem 1rem; }
   .acct-event__controls { padding-top: .4rem; }
 }
+/* SSH keys, API tokens, referral & partner, invitation */
+.acct-fingerprint { overflow-wrap: anywhere; font-size: var(--ui-text-xs); }
+.acct-scopes { display: flex; flex-wrap: wrap; gap: .3rem; }
+.acct-new-token .acct-codes { margin: .75rem 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.acct-kpis { margin-bottom: 0; }
+.acct-kpi--wide { grid-column: span 2; }
+.acct-sharelink { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
+.acct-sharelink__url { font-size: var(--ui-text-sm); font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.ui-kpi__value.acct-sharelink { font-size: var(--ui-text-base); font-weight: 600; letter-spacing: 0; }
+.acct-grants { list-style: none; margin: 0 0 .75rem; padding: 0; display: grid; gap: .45rem; }
+.acct-grants li { display: flex; align-items: center; gap: .5rem; }
+.acct-grants .icon { color: var(--ui-success); flex-shrink: 0; }
+.acct-invitation { max-width: 640px; }
+.acct-invitation .ui-card__footer { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.acct-invitation .ui-card__footer form { display: inline; }
+.ui-card__footer form .acct-form-note { display: inline-block; margin: 0 0 0 .75rem; vertical-align: middle; }
+@media (max-width: 1100px) { .acct-kpi--wide { grid-column: 1 / -1; } }
+.acct-scopes > strong { margin-right: .15rem; }

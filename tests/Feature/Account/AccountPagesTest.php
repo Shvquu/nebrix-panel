@@ -67,6 +67,66 @@ final class AccountPagesTest extends FeatureTestCase
         self::assertStringContainsString('Safari unter iPhone', $this->get('/account/security')->body());
     }
 
+    public function testKeyTokenReferralAndPartnerPagesUseTheSharedComponents(): void
+    {
+        $settings = $this->app->container()->get(SettingsRepository::class);
+        foreach (['referral.enabled', 'partner.enabled', 'api.enabled', 'api.customer_tokens'] as $key) {
+            $settings->set($key, true);
+        }
+        $user = $this->createUser();
+        $this->actingAs($user);
+
+        $keys = $this->get('/account/ssh-keys')->body();
+        self::assertStringContainsString('You have not added any SSH keys yet.', $keys);
+        self::assertStringContainsString('action="/account/ssh-keys" novalidate', $keys, 'Add form in the aside.');
+        $this->post('/account/ssh-keys', ['name' => 'Laptop', 'public_key' => 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGxJq2w8m1Ry2ZkK0d2y8tG3yQwKkKq3Yd3p4q2F9jHd erika@laptop']);
+        $keys = $this->get('/account/ssh-keys')->body();
+        self::assertStringContainsString('<table class="ui-table ui-table--stack table">', $keys);
+        self::assertStringContainsString('<td data-label="Name"><strong>Laptop</strong>', $keys);
+        self::assertStringContainsString('data-confirm="Delete this SSH key? Servers that already have it keep it." data-confirm-tone="danger"', $keys);
+
+        $tokens = $this->get('/account/api-tokens')->body();
+        self::assertStringContainsString('You have not created any API tokens yet.', $tokens);
+        self::assertStringContainsString('href="/api/v1/openapi.json"', $tokens);
+        self::assertStringContainsString('name="password"', $tokens, 'Creating a token still asks for the password.');
+
+        $referrals = $this->get('/account/referrals')->body();
+        self::assertStringContainsString('<div class="ui-kpis acct-kpis">', $referrals);
+        self::assertStringContainsString('data-copy="#referral-link"', $referrals);
+        self::assertStringContainsString('<ol class="ui-steps">', $referrals);
+        self::assertStringContainsString('Nobody has registered through your link yet.', $referrals);
+        self::assertStringNotContainsString('p-stats', $referrals, 'Legacy stat cards replaced.');
+
+        $partner = $this->get('/account/partner')->body();
+        self::assertStringContainsString('action="/account/partner/join"', $partner);
+        self::assertStringContainsString('<ol class="ui-steps">', $partner);
+        self::assertStringNotContainsString('ui-kpi', $partner, 'No balances before joining.');
+    }
+
+    public function testNotificationCenterAndPublicPagesLinkBackToThePanel(): void
+    {
+        $settings = $this->app->container()->get(SettingsRepository::class);
+        $settings->set('support.help_center_enabled', true);
+        $user = $this->createUser();
+        $now = $this->clock()->nowString();
+        $this->db->insert('nx_user_notifications', ['user_id' => $user->id, 'audience' => 'customer', 'type' => 'ticket_reply', 'title_key' => 'New reply to ticket #:id', 'params' => '{"id":7}', 'link' => '/tickets/7', 'read_at' => null, 'created_at' => $now]);
+        $this->db->insert('nx_user_notifications', ['user_id' => $user->id, 'audience' => 'customer', 'type' => 'invoice_created', 'title_key' => 'New invoice :number', 'params' => '{"number":"INV-1"}', 'link' => null, 'read_at' => $now, 'created_at' => $now]);
+
+        self::assertStringNotContainsString('Back to the panel', $this->get('/status')->body());
+        $this->actingAs($user);
+        $page = $this->get('/notifications')->body();
+        self::assertStringContainsString('<ul class="ui-list nx-notices">', $page);
+        self::assertSame(1, substr_count($page, 'class="ui-list__item nx-notice is-unread"'));
+        self::assertStringContainsString('class="ui-list__title nx-notice-title">New reply to ticket #7</button>', $page, 'Opening is still a POST form button.');
+        self::assertStringContainsString('<span class="ui-list__title nx-notice-title">New invoice INV-1</span>', $page, 'Entries without a link are plain text.');
+        self::assertStringContainsString('action="/notifications/read-all"', $page);
+        self::assertStringContainsString('<span class="ui-badge" data-tone="info">1 new</span>', $page);
+        self::assertStringContainsString('href="/account/notifications"', $page);
+
+        self::assertStringContainsString('href="/dashboard">Back to the panel</a>', $this->get('/status')->body());
+        self::assertStringContainsString('Back to the panel', $this->get('/help')->body());
+    }
+
     public function testTwoFactorSetupPageUsesTheStepsAndBreadcrumbs(): void
     {
         $this->actingAs($this->createUser(Role::CUSTOMER));
