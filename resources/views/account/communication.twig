@@ -1,34 +1,54 @@
 {% extends 'layouts/customer.twig' %}
+{% import 'macros/forms.twig' as f %}
+{% import 'macros/ui.twig' as ui %}
+{% import 'macros/icons.twig' as i %}
+{% set breadcrumbs = [{label: 'Dashboard'|t, href: '/dashboard'}, {label: 'Account'|t, href: '/account/profile'}, {label: 'Newsletter & reviews'|t}] %}
 {% block title %}{{ 'E-mail preferences'|t }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ asset('css/account.css') }}">{% endblock %}
+{% block page_header %}
+{{ ui.page_header({title: 'Newsletter & reviews'|t, subtitle: 'Decide which optional e-mails you would like to receive. E-mails about your contracts, invoices and security are always sent.'|t}) }}
+{% include 'partials/ui/account_nav.twig' %}
+{% endblock %}
 {% block content %}
-<div class="page-header"><div><h1>{{ 'E-mail preferences'|t }}</h1><p class="muted">{{ 'Decide which optional e-mails you would like to receive. E-mails about your contracts, invoices and security are always sent.'|t }}</p></div></div>
+<div class="acct-grid acct-grid--aside">
 <form method="post" action="/account/communication" novalidate>
     {{ csrf_field() }}
-    <div class="card">
-        <div class="card-body">
-            {% if not newsletter_available and not reviews_available %}<p class="muted">{{ 'There are no optional e-mails at the moment.'|t }}</p>{% endif %}
+    <div class="ui-card">
+        <div class="ui-card__header"><h2 class="acct-card-title">{{ i.icon('sparkles') }} {{ 'Optional e-mails'|t }}</h2></div>
+        {% if not newsletter_available and not reviews_available %}
+        <div class="ui-card__body"><p class="acct-form-note">{{ 'There are no optional e-mails at the moment.'|t }}</p></div>
+        {% else %}
+        <div class="acct-events">
             {% if newsletter_available %}
             <input type="hidden" name="newsletter_shown" value="1">
-            <div class="form-row">
-                <label class="checkbox">
-                    <input type="checkbox" name="newsletter" value="1"{% if subscription and subscription.status == 'confirmed' %} checked{% endif %}>
-                    <span><strong>{{ 'Newsletter'|t }}</strong><span class="help d-block">{{ newsletter_text }}</span>
-                    {% if subscription and subscription.status == 'confirmed' %}<span class="help d-block">{{ 'Subscribed since :date.'|t({date: subscription.confirmed_at|dt}) }}</span>{% elseif subscription and subscription.status == 'pending' %}<span class="help d-block">{{ 'Waiting for your confirmation – please use the link in the e-mail we sent you.'|t }}</span>{% endif %}</span>
-                </label>
-            </div>
+            <fieldset class="acct-event">
+                <legend class="acct-event__label">{{ 'Newsletter'|t }}</legend>
+                <p class="acct-event__help">{{ newsletter_text }}
+                {% if subscription and subscription.status == 'confirmed' %}<br><span class="ui-badge" data-tone="success">{{ 'Subscribed since :date.'|t({date: subscription.confirmed_at|dt}) }}</span>{% elseif subscription and subscription.status == 'pending' %}<br><span class="ui-badge" data-tone="warning">{{ 'Waiting for your confirmation – please use the link in the e-mail we sent you.'|t }}</span>{% endif %}</p>
+                <div class="acct-event__controls">{{ f.switch('newsletter', 'Receive the newsletter', subscription and subscription.status == 'confirmed') }}</div>
+            </fieldset>
             {% endif %}
             {% if reviews_available %}
             <input type="hidden" name="reviews_shown" value="1">
-            <div class="form-row">
-                <label class="checkbox">
-                    <input type="checkbox" name="review_invitations" value="1"{% if consent %} checked{% endif %}>
-                    <span><strong>{{ 'Review invitations'|t }}</strong><span class="help d-block">{{ review_text }}</span>
-                    {% if consent %}<span class="help d-block">{{ 'Agreed on :date.'|t({date: consent.granted_at|dt}) }}</span>{% endif %}</span>
-                </label>
-            </div>
+            <fieldset class="acct-event">
+                <legend class="acct-event__label">{{ 'Review invitations'|t }}</legend>
+                <p class="acct-event__help">{{ review_text }}{% if consent %}<br><span class="ui-badge" data-tone="success">{{ 'Agreed on :date.'|t({date: consent.granted_at|dt}) }}</span>{% endif %}</p>
+                <div class="acct-event__controls">{{ f.switch('review_invitations', 'Receive review invitations', consent ? true : false) }}</div>
+            </fieldset>
             {% endif %}
         </div>
-        {% if newsletter_available or reviews_available %}<div class="card-footer"><button class="btn btn-primary" type="submit">{{ 'Save'|t }}</button></div>{% endif %}
+        <div class="ui-card__footer ui-actions"><button class="ui-btn ui-btn--primary" type="submit">{{ 'Save'|t }}</button></div>
+        {% endif %}
     </div>
 </form>
+<aside class="acct-stack">
+    <div class="ui-card">
+        <div class="ui-card__header"><h2 class="acct-card-title">{{ i.icon('mail') }} {{ 'More e-mail settings'|t }}</h2></div>
+        <div class="ui-card__body acct-linkcards acct-linkcards--column">
+            <a class="ui-card ui-linkcard" href="/account/notifications"><span class="ui-linkcard__icon">{{ i.icon('bell') }}</span><span class="ui-linkcard__body"><strong>{{ 'E-mail settings'|t }}</strong><span>{{ 'Which events you are told about by e-mail or Discord.'|t }}</span></span>{{ i.icon('chevron-right') }}</a>
+            <a class="ui-card ui-linkcard" href="/notifications"><span class="ui-linkcard__icon">{{ i.icon('bell') }}</span><span class="ui-linkcard__body"><strong>{{ 'Notification center'|t }}</strong><span>{{ 'They appear here even if you switched the e-mail off.'|t }}</span></span>{{ i.icon('chevron-right') }}</a>
+        </div>
+    </div>
+</aside>
+</div>
 {% endblock %}

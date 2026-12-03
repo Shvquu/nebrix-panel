@@ -94,13 +94,17 @@ final class BillingAutomationTest extends FeatureTestCase
         self::assertSame('unpaid', $this->renewalStatus($otherService));
     }
 
-    public function testProfileSwitchControlsAutomaticPayment(): void
+    public function testSettingsSwitchControlsAutomaticPayment(): void
     {
         $customer = $this->createUser();
         $this->actingAs($customer);
-        $this->post('/account/profile', ['first_name' => 'Ada', 'last_name' => 'Lovelace', 'language' => 'en']);
+        // The switch lives on Account › Settings; an unchecked switch is not sent.
+        $this->post('/account/settings', ['language' => 'en', 'theme' => 'system']);
         self::assertSame(0, (int) $this->db->fetchValue('SELECT auto_pay_credit FROM nx_users WHERE id = ?', [$customer->id]));
-        $this->post('/account/profile', ['first_name' => 'Ada', 'last_name' => 'Lovelace', 'language' => 'en', 'auto_pay_credit' => '1']);
+        $this->post('/account/settings', ['language' => 'en', 'theme' => 'system', 'auto_pay_credit' => '1']);
+        self::assertSame(1, (int) $this->db->fetchValue('SELECT auto_pay_credit FROM nx_users WHERE id = ?', [$customer->id]));
+        // Saving the profile (which no longer carries the field) keeps the preference.
+        $this->post('/account/profile', ['first_name' => 'Ada', 'last_name' => 'Lovelace']);
         self::assertSame(1, (int) $this->db->fetchValue('SELECT auto_pay_credit FROM nx_users WHERE id = ?', [$customer->id]));
     }
 

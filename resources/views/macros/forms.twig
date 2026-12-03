@@ -114,3 +114,60 @@
         {% endif %}
     {% endfor %}
 {% endmacro %}
+
+{#
+  Switch: a checkbox styled as a toggle (role="switch"). attrs: value (default "1" – pass the
+  option value for array fields such as email[]), id, help, disabled, hide_label (label for
+  screen readers only, e.g. when the row already names the setting).
+#}
+{% macro switch(name, label, checked = false, attrs = {}) %}
+    {% set value = attrs.value|default('1') %}
+    {% set id = attrs.id|default('f-' ~ (name ~ (attrs.value is defined ? '-' ~ value : ''))|replace({'[]': '', '[': '-', ']': '', '.': '-'})) %}
+    {% set old_value = attrs.value is defined ? null : old(name, null) %}
+    {% set is_checked = old_value is not null ? old_value in ['1', 'on', 'true', true] : checked %}
+    <div class="form-row ui-field--switch">
+        <label class="ui-switch" for="{{ id }}">
+            <input id="{{ id }}" type="checkbox" role="switch" name="{{ name }}" value="{{ value }}"{% if is_checked %} checked{% endif %}{% if attrs.disabled|default(false) %} disabled{% endif %}{% if attrs.help is defined %} aria-describedby="{{ id }}-help"{% endif %}>
+            <span class="ui-switch__track" aria-hidden="true"></span>
+            <span class="ui-switch__label{{ attrs.hide_label|default(false) ? ' sr-only' : '' }}">{{ label|t }}</span>
+        </label>
+        {% if attrs.help is defined %}<div class="help" id="{{ id }}-help">{{ attrs.help|t }}</div>{% endif %}
+        {% if error(name) %}<div class="field-error">{{ error(name)|t }}</div>{% endif %}
+    </div>
+{% endmacro %}
+
+{#
+  Radio cards: one card per option, options = {value: 'Label'} (translated here like select
+  options). attrs: help, required, descriptions {value: translated text}, icons {value: icon name}.
+#}
+{% macro radio_cards(name, label, options, selected = null, attrs = {}) %}
+    {% import 'macros/icons.twig' as i %}
+    {% set err = error(name) %}
+    {% set current = old(name, selected) %}
+    <fieldset class="form-row ui-fieldset ui-fieldset--plain">
+        <legend>{{ label|t }}</legend>
+        <div class="ui-radio-cards">
+        {% for value, text in options %}
+            <label class="ui-radio-card">
+                <input type="radio" name="{{ name }}" value="{{ value }}"{% if current is not null and (current ~ '') == (value ~ '') %} checked{% endif %}{% if attrs.required|default(false) %} required{% endif %}>
+                <span class="ui-radio-card__body">
+                    {% if attrs.icons[value] is defined %}{{ i.icon(attrs.icons[value]) }}{% endif %}
+                    <span class="ui-radio-card__label">{{ text|t }}</span>
+                    {% if attrs.descriptions[value] is defined %}<span class="help">{{ attrs.descriptions[value] }}</span>{% endif %}
+                </span>
+            </label>
+        {% endfor %}
+        </div>
+        {% if attrs.help is defined %}<div class="help">{{ attrs.help|t }}</div>{% endif %}
+        {% if err %}<div class="field-error">{{ err|t }}</div>{% endif %}
+    </fieldset>
+{% endmacro %}
+
+{# Fieldset with a legend (translated here); the body is passed as a {% set %} block, an optional help text follows it. #}
+{% macro fieldset(legend, body, help = '', attrs = {}) %}
+    <fieldset class="ui-fieldset{{ attrs.class|default('') ? ' ' ~ attrs.class : '' }}">
+        <legend>{{ legend|t }}</legend>
+        {% if help %}<p class="help ui-fieldset__help">{{ help|t }}</p>{% endif %}
+        {{ body }}
+    </fieldset>
+{% endmacro %}

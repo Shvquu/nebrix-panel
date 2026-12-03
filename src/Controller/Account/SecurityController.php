@@ -7,6 +7,7 @@ namespace Nebrix\Controller\Account;
 use Nebrix\Auth\AuthService;
 use Nebrix\Auth\LoginHistory;
 use Nebrix\Auth\TwoFactorService;
+use Nebrix\Auth\UserAgentSummary;
 use Nebrix\Http\Controller;
 use Nebrix\Http\Request;
 use Nebrix\Http\Response;
@@ -36,18 +37,21 @@ final class SecurityController extends Controller
         $user = $this->user($request);
         $currentHash = SessionStore::hashId($request->session()->id());
 
+        // Sessions and sign-ins carry a parsed device summary ("Chrome on Windows"); the raw string stays for the title attribute.
         $sessions = array_map(static function (array $row) use ($currentHash): array {
             $row['is_current'] = $row['id'] === $currentHash;
+            $row['device'] = UserAgentSummary::describe($row['user_agent']);
             unset($row['id']);
 
             return $row;
         }, $this->sessions->listForUser($user->id));
+        $logins = array_map(static fn (array $row): array => $row + ['device' => UserAgentSummary::describe(is_string($row['user_agent'] ?? null) ? $row['user_agent'] : null)], $this->history->forUser($user->id, 10));
 
         $codes = $request->session()->pull(self::NEW_RECOVERY_CODES);
 
         return $this->render($request, 'account/security.twig', [
             'sessions' => $sessions,
-            'logins' => $this->history->forUser($user->id, 10),
+            'logins' => $logins,
             'recovery_remaining' => $this->twoFactor->remainingRecoveryCodes($user),
             'new_recovery_codes' => is_array($codes) ? $codes : [],
         ]);

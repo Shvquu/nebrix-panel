@@ -1,26 +1,50 @@
 {% extends 'layouts/customer.twig' %}
 {% import 'macros/forms.twig' as f %}
+{% import 'macros/ui.twig' as ui %}
+{% import 'macros/icons.twig' as i %}
+{% set breadcrumbs = [{label: 'Dashboard'|t, href: '/dashboard'}, {label: 'Support tickets'|t, href: '/tickets'}, {label: 'New ticket'|t}] %}
 {% block title %}{{ 'New ticket'|t }}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="{{ asset('css/support.css') }}">{% endblock %}
+{% block page_header %}
+{{ ui.page_header({title: 'New support ticket'|t, subtitle: 'Describe your request as precisely as possible – our team usually answers within one business day.'|t}) }}
+{% endblock %}
 {% block content %}
-<div class="page-header"><div><h1>{{ 'New support ticket'|t }}</h1><p class="muted"><a href="/tickets">&larr; {{ 'Support tickets'|t }}</a>{% if setting('support.help_center_enabled') %} · <a href="/help">{{ 'Help center'|t }}</a>{% endif %}</p></div></div>
+<div class="tickets-create">
 <form method="post" action="/tickets" novalidate{% if uploads.enabled %} enctype="multipart/form-data"{% endif %}>
     {{ csrf_field() }}
-    <div class="card"><div class="card-body">
-        {{ f.input('subject', 'Subject', prefill.subject, 'text', {required: true, maxlength: 200, autocomplete: 'off', 'data-help-suggest': suggestions ? '/help/suggest' : ''}) }}
-        {% if suggestions %}
-        <div class="help-suggestions hidden" data-help-suggestions aria-live="polite">
-            <p class="small"><strong>{{ 'These help articles might answer your question:'|t }}</strong></p>
-            <ul></ul>
+    <div class="ui-card">
+        <div class="ui-card__body">
+            {{ f.input('subject', 'Subject', prefill.subject, 'text', {required: true, maxlength: 200, autocomplete: 'off', 'data-help-suggest': suggestions ? '/help/suggest' : ''}) }}
+            {% if suggestions %}
+            <div class="help-suggestions hidden" data-help-suggestions aria-live="polite">
+                <p class="small"><strong>{{ 'These help articles might answer your question:'|t }}</strong></p>
+                <ul></ul>
+            </div>
+            {% endif %}
+            <div class="ui-form-grid">
+                {{ f.select('service_id', 'Related service', services, preselect, {placeholder: '– none –'}) }}
+                {{ f.select('priority', 'Priority', {low: 'Low', normal: 'Normal', high: 'High'}, 'normal') }}
+            </div>
+            {{ f.textarea('message', 'Message', prefill.message, {rows: 8, required: true, help: 'Never send passwords in tickets. Our staff will never ask for them.'}) }}
+            {% include 'customer/tickets/_upload.twig' %}
         </div>
-        {% endif %}
-        <div class="form-grid">
-            {{ f.select('service_id', 'Related service', services, preselect, {placeholder: '– none –'}) }}
-            {{ f.select('priority', 'Priority', {low: 'Low', normal: 'Normal', high: 'High'}, 'normal') }}
+        <div class="ui-card__footer ui-actions">
+            <button class="ui-btn ui-btn--primary" type="submit">{{ i.icon('arrow-right') }} {{ 'Submit'|t }}</button>
+            <a class="ui-btn ui-btn--ghost" href="/tickets">{{ 'Cancel'|t }}</a>
         </div>
-        {{ f.textarea('message', 'Message', prefill.message, {rows: 8, help: 'Never send passwords in tickets. Our staff will never ask for them.'}) }}
-        {% include 'customer/tickets/_upload.twig' %}
-    </div><div class="card-footer"><button class="btn btn-primary" type="submit">{{ 'Submit'|t }}</button></div></div>
+    </div>
 </form>
+<aside class="ui-card tickets-aside" aria-labelledby="tickets-tips">
+    <div class="ui-card__header"><h2 id="tickets-tips" class="acct-card-title">{{ i.icon('info') }} {{ 'Tips for a quick answer'|t }}</h2></div>
+    <div class="ui-card__body">
+        <ul class="tickets-tips">
+            <li>{{ 'Choose the service the request is about, so we can look at the right server.'|t }}</li>
+            <li>{{ 'Include error messages, times and what you already tried.'|t }}</li>
+            <li>{{ 'Use “High” only for outages – it helps us prioritise.'|t }}</li>
+        </ul>
+        {% if setting('support.help_center_enabled') %}<p class="ui-text-2 ui-text-sm">{{ 'Many questions are already answered in our help center.'|t }} <a href="/help">{{ 'Open the help center'|t }}</a></p>{% endif %}
+    </div>
+</aside>
+</div>
 <script src="{{ asset('js/support.js') }}" defer></script>
 {% endblock %}

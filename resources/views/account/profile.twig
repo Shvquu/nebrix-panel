@@ -1,30 +1,69 @@
 {% extends 'layouts/customer.twig' %}
 {% import 'macros/forms.twig' as f %}
+{% import 'macros/ui.twig' as ui %}
+{% import 'macros/icons.twig' as i %}
+{% set breadcrumbs = [{label: 'Dashboard'|t, href: '/dashboard'}, {label: 'Account'|t, href: '/account/profile'}, {label: 'Profile'|t}] %}
 {% block title %}{{ 'Profile'|t }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ asset('css/account.css') }}">{% endblock %}
+{% block page_header %}
+{{ ui.page_header({title: 'Profile'|t, subtitle: 'Your contact and billing details. They are printed on invoices.'|t}) }}
+{% include 'partials/ui/account_nav.twig' %}
+{% endblock %}
 {% block content %}
-<div class="page-header"><div><h1>{{ 'Profile'|t }}</h1><p class="muted">{{ 'Your contact and billing details. They are printed on invoices.'|t }}</p></div></div>
+<div class="acct-grid acct-grid--aside">
 <form method="post" action="/account/profile" novalidate>
     {{ csrf_field() }}
-    <div class="card">
-        <div class="card-body">
-            <div class="form-grid">
-                {{ f.input('first_name', 'First name', profile.first_name, 'text', {required: true}) }}
-                {{ f.input('last_name', 'Last name', profile.last_name, 'text', {required: true}) }}
-                {{ f.input('company', 'Company', profile.company) }}
-                {{ f.input('vat_id', 'VAT ID', profile.vat_id) }}
-                {{ f.input('address_line1', 'Address', profile.address_line1) }}
-                {{ f.input('address_line2', 'Address line 2', profile.address_line2) }}
-                {{ f.input('postcode', 'Postcode', profile.postcode) }}
-                {{ f.input('city', 'City', profile.city) }}
-                {{ f.input('country', 'Country (ISO code, e.g. DE)', profile.country, 'text', {maxlength: 2}) }}
-                {% if profile.vat_id %}<div class="form-row"><label>{{ 'VAT ID status'|t }}</label><div>{% if vat_status == 'verified' %}<span class="badge badge-success">{{ 'verified'|t }}</span>{% elseif vat_status == 'name_mismatch' %}<span class="badge badge-warning">{{ 'registered to a different name'|t }}</span>{% elseif vat_status == 'company_missing' %}<span class="badge badge-warning">{{ 'company name missing'|t }}</span>{% elseif vat_status == 'invalid' %}<span class="badge badge-danger">{{ 'not valid'|t }}</span>{% else %}<span class="badge badge-neutral">{{ 'not checked yet'|t }}</span>{% endif %}{% if profile.vat_id_name and vat_status != 'invalid' %} <span class="small muted">{{ 'Registered name'|t }}: {{ profile.vat_id_name }}</span>{% endif %}</div></div>{% endif %}
-                {{ f.input('phone', 'Phone', profile.phone, 'tel') }}
-                {{ f.select('language', 'Language', languages, profile.language|default('en')) }}
-                {{ f.checkbox('auto_pay_credit', 'Pay renewals automatically from my credit balance', profile.auto_pay_credit is defined ? profile.auto_pay_credit == 1 : true, {help: 'Renewal invoices are settled from your account credit as soon as it covers them.'}) }}
-                <div class="form-row"><label>{{ 'E-mail address'|t }}</label><input type="email" value="{{ profile.email }}" disabled><div class="help">{{ 'Contact support to change your e-mail address.'|t }}</div></div>
+    <div class="ui-card">
+        <div class="ui-card__body">
+            {% set personal %}
+            <div class="ui-form-grid">
+                {{ f.input('first_name', 'First name', profile.first_name, 'text', {required: true, autocomplete: 'given-name'}) }}
+                {{ f.input('last_name', 'Last name', profile.last_name, 'text', {required: true, autocomplete: 'family-name'}) }}
+                {{ f.input('phone', 'Phone', profile.phone, 'tel', {autocomplete: 'tel'}) }}
+                <div class="form-row"><label for="f-email">{{ 'E-mail address'|t }}</label><input id="f-email" type="email" value="{{ profile.email }}" disabled aria-describedby="f-email-help"><div class="help" id="f-email-help">{{ 'Contact support to change your e-mail address.'|t }}</div></div>
             </div>
+            {% endset %}
+            {{ f.fieldset('Personal data', personal) }}
+            {% set address %}
+            <div class="ui-form-grid">
+                {{ f.input('address_line1', 'Address', profile.address_line1, 'text', {autocomplete: 'address-line1'}) }}
+                {{ f.input('address_line2', 'Address line 2', profile.address_line2, 'text', {autocomplete: 'address-line2'}) }}
+                {{ f.input('postcode', 'Postcode', profile.postcode, 'text', {autocomplete: 'postal-code'}) }}
+                {{ f.input('city', 'City', profile.city, 'text', {autocomplete: 'address-level2'}) }}
+                {{ f.input('country', 'Country (ISO code, e.g. DE)', profile.country, 'text', {maxlength: 2, autocomplete: 'country', help: 'The country determines the VAT on your invoices.'}) }}
+            </div>
+            {% endset %}
+            {{ f.fieldset('Billing address', address) }}
+            {% set business %}
+            <div class="ui-form-grid">
+                {{ f.input('company', 'Company', profile.company, 'text', {autocomplete: 'organization'}) }}
+                {{ f.input('vat_id', 'VAT ID', profile.vat_id, 'text', {autocomplete: 'off'}) }}
+                {% if profile.vat_id %}<div class="form-row"><span class="ui-label">{{ 'VAT ID status'|t }}</span><div>{% if vat_status == 'verified' %}<span class="ui-badge" data-tone="success">{{ 'verified'|t }}</span>{% elseif vat_status == 'name_mismatch' %}<span class="ui-badge" data-tone="warning">{{ 'registered to a different name'|t }}</span>{% elseif vat_status == 'company_missing' %}<span class="ui-badge" data-tone="warning">{{ 'company name missing'|t }}</span>{% elseif vat_status == 'invalid' %}<span class="ui-badge" data-tone="danger">{{ 'not valid'|t }}</span>{% else %}<span class="ui-badge" data-tone="neutral">{{ 'not checked yet'|t }}</span>{% endif %}{% if profile.vat_id_name and vat_status != 'invalid' %} <span class="ui-text-xs ui-text-2">{{ 'Registered name'|t }}: {{ profile.vat_id_name }}</span>{% endif %}</div></div>{% endif %}
+            </div>
+            {% endset %}
+            {{ f.fieldset('Business customers', business, 'Business customers receive e-invoices; they need the full address and the company name.') }}
         </div>
-        <div class="card-footer"><button class="btn btn-primary" type="submit">{{ 'Save profile'|t }}</button></div>
+        <div class="ui-card__footer ui-actions"><button class="ui-btn ui-btn--primary" type="submit">{{ 'Save profile'|t }}</button></div>
     </div>
 </form>
+<aside class="acct-stack">
+    <div class="ui-card">
+        <div class="ui-card__header"><h2 class="acct-card-title">{{ i.icon('circle-user') }} {{ 'Your account'|t }}</h2></div>
+        <div class="ui-card__body">
+            <dl class="acct-facts">
+                <div><dt>{{ 'Customer number'|t }}</dt><dd class="mono">C{{ auth_user.id }}</dd></div>
+                <div><dt>{{ 'Customer since'|t }}</dt><dd>{{ profile.created_at|d }}</dd></div>
+                <div><dt>{{ 'Status'|t }}</dt><dd><span class="ui-badge badge {{ auth_user.status|status_class }}">{{ auth_user.status|humanize|t }}</span></dd></div>
+            </dl>
+        </div>
+    </div>
+    <div class="ui-card">
+        <div class="ui-card__header"><h2 class="acct-card-title">{{ i.icon('settings') }} {{ 'Looking for a setting?'|t }}</h2></div>
+        <div class="ui-card__body acct-linkcards acct-linkcards--column">
+            <a class="ui-card ui-linkcard" href="/account/settings"><span class="ui-linkcard__icon">{{ i.icon('sliders-horizontal') }}</span><span class="ui-linkcard__body"><strong>{{ 'Settings'|t }}</strong><span>{{ 'Language, appearance and automatic payment from credit.'|t }}</span></span>{{ i.icon('chevron-right') }}</a>
+            <a class="ui-card ui-linkcard" href="/account/security"><span class="ui-linkcard__icon">{{ i.icon('lock') }}</span><span class="ui-linkcard__body"><strong>{{ 'Security'|t }}</strong><span>{{ 'Password, two-factor authentication and sessions.'|t }}</span></span>{{ i.icon('chevron-right') }}</a>
+        </div>
+    </div>
+</aside>
+</div>
 {% endblock %}

@@ -32,8 +32,19 @@ final class TicketController extends Controller
     public function index(Request $request): Response
     {
         $this->ensureEnabled();
+        $user = $this->user($request);
+        // Status chips and the subject search are server-side query filters (q, status).
+        $status = $request->query('status');
+        $status = is_string($status) && in_array($status, TicketRepository::STATUSES, true) ? $status : null;
+        $query = $request->query('q');
+        $query = is_string($query) ? mb_substr(trim($query), 0, 100) : '';
 
-        return $this->render($request, 'customer/tickets/index.twig', ['tickets' => $this->tickets->forUser($this->user($request)->id)]);
+        return $this->render($request, 'customer/tickets/index.twig', [
+            'tickets' => $this->tickets->forUser($user->id, $status, $query),
+            'counts' => $this->tickets->countsForUser($user->id),
+            'status' => $status,
+            'q' => $query,
+        ]);
     }
 
     public function create(Request $request): Response

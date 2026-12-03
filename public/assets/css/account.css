@@ -1,0 +1,86 @@
+/* Nebrix – account pages (profile, settings, security, team, notifications, keys, tokens,
+   referrals, partner, two-factor setup, team invitation). Tokens from ui.css; no inline styles. */
+.acct-nav { margin: -.25rem 0 1.25rem; }
+@media (min-width: 1024px) { .acct-nav { flex-wrap: wrap; overflow: visible; } }
+.acct-col-name { min-width: 11rem; }
+.acct-stack { display: grid; gap: 1.25rem; }
+.acct-stack > .ui-card, .acct-stack > .card { margin: 0; }
+.acct-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; align-items: start; }
+.acct-grid > .ui-card, .acct-grid > .card { margin: 0; }
+.acct-grid--aside { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+@media (max-width: 900px) { .acct-grid, .acct-grid--aside { grid-template-columns: minmax(0, 1fr); } }
+.acct-card-title { display: flex; align-items: center; gap: .6rem; min-width: 0; }
+.acct-card-title .icon { width: 18px; height: 18px; color: var(--ui-text-muted); flex-shrink: 0; }
+.acct-form-note { font-size: var(--ui-text-sm); color: var(--ui-text-2); margin: 0 0 1rem; }
+.acct-linkcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: .75rem; }
+.acct-linkcards--column { grid-template-columns: minmax(0, 1fr); }
+.acct-linkcards .ui-linkcard { margin: 0; box-shadow: none; }
+.acct-facts { display: grid; gap: .6rem; margin: 0; }
+.acct-facts > div { display: flex; justify-content: space-between; gap: 1rem; align-items: center; font-size: var(--ui-text-sm); }
+.acct-facts dt { color: var(--ui-text-muted); }
+.acct-facts dd { margin: 0; font-weight: 600; text-align: right; }
+.acct-stack form { margin: 0; }
+.acct-stack .ui-card__footer { border-radius: 0 0 var(--ui-radius-lg) var(--ui-radius-lg); }
+.ui-fieldset + .ui-fieldset { margin-top: 1.25rem; }
+.ui-fieldset .ui-form-grid > :last-child, .ui-fieldset .form-row:last-child { margin-bottom: .75rem; }
+.acct-device { font-weight: 500; cursor: help; }
+.acct-codes { margin: 0 0 .75rem; padding: .85rem 1rem; border-radius: var(--ui-radius-md); background: var(--ui-bg-2); border: 1px solid var(--ui-border); font-family: var(--ui-mono); font-size: var(--ui-text-sm); line-height: 1.7; }
+.acct-divider { border: 0; border-top: 1px solid var(--ui-border); margin: 1.25rem 0; }
+.acct-qr { margin: .5rem 0; }
+.acct-qr img { border-radius: var(--ui-radius-md); background: #fff; padding: 8px; border: 1px solid var(--ui-border); max-width: 100%; height: auto; }
+.acct-2fa code { font-family: var(--ui-mono); font-size: var(--ui-text-sm); overflow-wrap: anywhere; }
+.ui-card__body.acct-grid { padding: 1.25rem; }
+/* team */
+.acct-members { list-style: none; margin: 0; padding: 0; }
+.acct-member { padding: 1rem 1.25rem; border-top: 1px solid var(--ui-border); display: grid; gap: .75rem; }
+.acct-member:first-child { border-top: 0; }
+.acct-member__head { display: flex; align-items: center; gap: .75rem; }
+.acct-member__who { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.acct-member__who strong, .acct-member__who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acct-member__facts { display: grid; gap: .35rem; margin: 0; font-size: var(--ui-text-sm); }
+.acct-member__facts > div { display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: center; }
+.acct-member__facts dt { color: var(--ui-text-muted); min-width: 7rem; }
+.acct-member__facts dd { margin: 0; display: flex; flex-wrap: wrap; gap: .3rem; min-width: 0; }
+.acct-member__facts .ui-badge { white-space: normal; text-align: left; max-width: 100%; }
+.acct-member, .acct-member__actions .ui-details, .acct-checks .checkbox { min-width: 0; }
+.acct-checks .checkbox span { overflow-wrap: anywhere; }
+.acct-member__actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: flex-start; }
+.acct-member__actions .ui-details { flex: 0 1 auto; min-width: 0; }
+.acct-member__actions .ui-details > summary { display: inline-flex; }
+.acct-member__actions .ui-details[open] { flex: 1 1 100%; padding: 1rem; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-md); background: var(--ui-bg-2); }
+.acct-member__edit { display: grid; gap: .5rem; }
+.acct-member__edit > .ui-btn { justify-self: start; }
+.acct-checks { display: grid; gap: .45rem; }
+.acct-checks .checkbox { margin: 0; font-size: var(--ui-text-sm); }
+/* per-event notification rows */
+.acct-events { display: grid; }
+.acct-event { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label controls" "help controls"; gap: .15rem 1.5rem; align-items: center; margin: 0; padding: .9rem 1.25rem; border: 0; border-top: 1px solid var(--ui-border); }
+.acct-event:first-child { border-top: 0; }
+.acct-event__label { grid-area: label; padding: 0; float: left; width: 100%; font-weight: 600; font-size: var(--ui-text-sm); }
+.acct-event__help { grid-area: help; margin: 0; font-size: var(--ui-text-xs); color: var(--ui-text-muted); }
+.acct-event__controls { grid-area: controls; display: flex; flex-direction: column; gap: .5rem; align-items: flex-start; }
+.acct-event__controls .form-row { margin: 0; }
+.acct-event__controls .ui-switch__label { font-size: var(--ui-text-sm); }
+.ui-switch.is-disabled { cursor: not-allowed; }
+@media (max-width: 700px) {
+  .acct-event { grid-template-columns: minmax(0, 1fr); grid-template-areas: "label" "help" "controls"; padding: .85rem 1rem; }
+  .acct-event__controls { padding-top: .4rem; }
+}
+/* SSH keys, API tokens, referral & partner, invitation */
+.acct-fingerprint { overflow-wrap: anywhere; font-size: var(--ui-text-xs); }
+.acct-scopes { display: flex; flex-wrap: wrap; gap: .3rem; }
+.acct-new-token .acct-codes { margin: .75rem 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.acct-kpis { margin-bottom: 0; }
+.acct-kpi--wide { grid-column: span 2; }
+.acct-sharelink { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
+.acct-sharelink__url { font-size: var(--ui-text-sm); font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.ui-kpi__value.acct-sharelink { font-size: var(--ui-text-base); font-weight: 600; letter-spacing: 0; }
+.acct-grants { list-style: none; margin: 0 0 .75rem; padding: 0; display: grid; gap: .45rem; }
+.acct-grants li { display: flex; align-items: center; gap: .5rem; }
+.acct-grants .icon { color: var(--ui-success); flex-shrink: 0; }
+.acct-invitation { max-width: 640px; }
+.acct-invitation .ui-card__footer { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.acct-invitation .ui-card__footer form { display: inline; }
+.ui-card__footer form .acct-form-note { display: inline-block; margin: 0 0 0 .75rem; vertical-align: middle; }
+@media (max-width: 1100px) { .acct-kpi--wide { grid-column: 1 / -1; } }
+.acct-scopes > strong { margin-right: .15rem; }

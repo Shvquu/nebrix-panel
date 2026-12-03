@@ -32,7 +32,7 @@ final class ShellMarkupTest extends FeatureTestCase
         self::assertStringNotContainsString('id="nav-order"', $page, 'The store groups live in the top bar menu, not in the sidebar.');
         self::assertMatchesRegularExpression('#<a class="ui-nav__link is-active" href="/services" aria-current="page" data-tooltip="My services">#', $page);
         self::assertStringContainsString('<a class="ui-nav__link" href="/wallet" data-tooltip="Wallet">', $page);
-        self::assertStringContainsString('href="/account/profile#settings"', $page);
+        self::assertStringContainsString('href="/account/settings"', $page);
         self::assertStringContainsString('href="/cancel-contract"', $page);
         self::assertStringContainsString('href="/withdraw-contract"', $page);
         self::assertStringContainsString('<button type="button" class="ui-sidebar__collapse" data-sidebar-collapse aria-controls="portal-sidebar" aria-expanded="true"', $page);

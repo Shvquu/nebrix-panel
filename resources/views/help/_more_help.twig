@@ -8,5 +8,6 @@
     <div class="site-actions">
         {% if assistant_enabled|default(false) %}<a class="site-btn site-btn-ghost" href="/help/assistant">{{ i.icon('chat') }} {{ 'Ask the AI assistant'|t }}</a>{% endif %}
         {% if setting('system.tickets_enabled') %}<a class="site-btn site-btn-primary" href="/tickets/create">{{ i.icon('support') }} {{ 'Open a support ticket'|t }}</a>{% endif %}
+        {% if auth_user %}<a class="site-btn site-btn-ghost" href="/dashboard">{{ i.icon('arrow-left') }} {{ 'Back to the panel'|t }}</a>{% endif %}
     </div>
 </div>

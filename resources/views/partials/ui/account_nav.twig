@@ -1,0 +1,12 @@
+{#
+  Sub-navigation of the account pages: the ACCOUNT group of CustomerNavigation
+  (src/Shell/CustomerNavigation.php) rendered as link tabs under the page header.
+  Entries follow the same conditions as the sidebar; the current page carries
+  aria-current="page". Included from {% block page_header %} of the account templates.
+#}
+{% set account_group = customer_nav()|filter(g => g.key == 'account')|first %}
+{% if account_group %}
+<nav class="ui-tabs ui-tabs--scroll acct-nav" aria-label="{{ 'Account'|t }}">
+    {% for item in account_group.items %}<a href="{{ item.href }}"{% if item.active %} class="is-active" aria-current="page"{% endif %}>{{ item.label|t }}</a>{% endfor %}
+</nav>
+{% endif %}

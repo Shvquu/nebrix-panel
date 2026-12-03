@@ -1,96 +1,124 @@
 {% extends 'layouts/customer.twig' %}
 {% import 'macros/forms.twig' as f %}
+{% import 'macros/ui.twig' as ui %}
 {% import 'macros/icons.twig' as i %}
+{% set breadcrumbs = [{label: 'Dashboard'|t, href: '/dashboard'}, {label: 'Account'|t, href: '/account/profile'}, {label: 'Partner program'|t}] %}
 {% block title %}{{ 'Partner program'|t }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ asset('css/account.css') }}">{% endblock %}
+{% block page_header %}
+{{ ui.page_header({title: 'Partner program'|t, subtitle: 'Recommend us and receive :rate % of the net amount of every invoice your referred customers pay in the first :months months – paid out by bank transfer.'|t({rate: (rate / 100)|number_format(2, ',', '.'), months: months}), badge: partner is not null and partner.status != 'active' ? 'suspended'|t : '', badge_tone: 'warning'}) }}
+{% include 'partials/ui/account_nav.twig' %}
+{% endblock %}
 {% block content %}{% import 'macros/empty.twig' as nxe %}
 {% set statuses = {pending: 'In the holding period', payable: 'Payable', requested: 'Payout requested', paid: 'Paid out', reversed: 'Reversed'} %}
 {% set payout_statuses = {requested: 'Requested', approved: 'Approved', paid: 'Paid out', rejected: 'Rejected'} %}
-<div class="page-header"><div><h1>{{ 'Partner program'|t }}</h1><p class="muted">{{ 'Recommend us and receive :rate % of the net amount of every invoice your referred customers pay in the first :months months – paid out by bank transfer.'|t({rate: (rate / 100)|number_format(2, ',', '.'), months: months}) }}</p></div></div>
-
+<div class="acct-stack">
 {% if partner is null %}
-<div class="card">
-    <div class="card-header"><h2>{{ 'Become a partner'|t }}</h2></div>
-    <div class="card-body">
-        <ol class="p-steps">
-            <li>{{ 'Share your personal referral link. Customers who register through it are assigned to you.'|t }}</li>
-            <li>{{ 'For invoices they pay with real money (not account credit) you earn the commission. After :days days without a refund or chargeback it becomes payable.'|t({days: holding_days}) }}</li>
-            <li>{{ 'From :amount you can request a payout to your bank account.'|t({amount: minimum|money(currency)}) }}</li>
-        </ol>
-        <p class="small muted">{{ 'Commissions are a service you provide to us: you invoice them (or agree to a credit note procedure) and are responsible for VAT and income tax yourself. Refunded, cancelled or charged-back invoices reverse their commission.'|t }}</p>
-        <form method="post" action="/account/partner/join" novalidate>
-            {{ csrf_field() }}
-            <div class="form-row">
-                <label class="checkbox"><input type="checkbox" name="accept_terms" value="1"><span>{% if terms_url %}{{ 'I accept the'|t }} <a href="{{ terms_url }}" target="_blank" rel="noopener">{{ 'partner terms'|t }}</a>.{% else %}{{ 'I accept the partner terms.'|t }}{% endif %}</span></label>
-                {% if error('accept_terms') %}<div class="field-error">{{ error('accept_terms')|t }}</div>{% endif %}
-            </div>
-            <div class="form-actions"><button class="btn btn-primary" type="submit">{{ 'Join the partner program'|t }}</button></div>
-        </form>
-    </div>
+<div class="acct-grid acct-grid--aside">
+    <section class="ui-card" aria-labelledby="partner-join">
+        <div class="ui-card__header"><h2 id="partner-join" class="acct-card-title">{{ i.icon('coins') }} {{ 'Become a partner'|t }}</h2></div>
+        <div class="ui-card__body">
+            <form method="post" action="/account/partner/join" novalidate>
+                {{ csrf_field() }}
+                <div class="form-row">
+                    <label class="checkbox"><input type="checkbox" name="accept_terms" value="1"><span>{% if terms_url %}{{ 'I accept the'|t }} <a href="{{ terms_url }}" target="_blank" rel="noopener">{{ 'partner terms'|t }}</a>.{% else %}{{ 'I accept the partner terms.'|t }}{% endif %}</span></label>
+                    {% if error('accept_terms') %}<div class="field-error">{{ error('accept_terms')|t }}</div>{% endif %}
+                </div>
+                <p class="acct-form-note">{{ 'Commissions are a service you provide to us: you invoice them (or agree to a credit note procedure) and are responsible for VAT and income tax yourself. Refunded, cancelled or charged-back invoices reverse their commission.'|t }}</p>
+                <button class="ui-btn ui-btn--primary" type="submit">{{ i.icon('check') }} {{ 'Join the partner program'|t }}</button>
+            </form>
+        </div>
+    </section>
+    <aside class="ui-card" aria-labelledby="partner-how">
+        <div class="ui-card__header"><h2 id="partner-how" class="acct-card-title">{{ i.icon('info') }} {{ 'How it works'|t }}</h2></div>
+        <div class="ui-card__body">
+            <ol class="ui-steps">
+                <li>{{ 'Share your personal referral link. Customers who register through it are assigned to you.'|t }}</li>
+                <li>{{ 'For invoices they pay with real money (not account credit) you earn the commission. After :days days without a refund or chargeback it becomes payable.'|t({days: holding_days}) }}</li>
+                <li>{{ 'From :amount you can request a payout to your bank account.'|t({amount: minimum|money(currency)}) }}</li>
+            </ol>
+        </div>
+    </aside>
 </div>
 {% else %}
-{% if partner.status != 'active' %}<div class="alert alert-warning">{{ 'Your partner account is suspended. No new commissions are earned and no payouts can be requested. Please contact us.'|t }}</div>{% endif %}
-<div class="p-stats p-stats-4">
-    <div class="p-card p-stat"><span class="p-stat-icon">{{ i.icon('clock') }}</span><div class="p-stat-body"><div class="p-stat-label">{{ 'In the holding period'|t }}</div><div class="p-stat-value">{{ balance.pending|money(currency) }}</div></div></div>
-    <div class="p-card p-stat"><span class="p-stat-icon">{{ i.icon('coins') }}</span><div class="p-stat-body"><div class="p-stat-label">{{ 'Payable'|t }}</div><div class="p-stat-value">{{ balance.payable|money(currency) }}</div><div class="p-stat-hint">{{ 'Minimum payout: :amount'|t({amount: minimum|money(currency)}) }}</div></div></div>
-    <div class="p-card p-stat"><span class="p-stat-icon">{{ i.icon('transactions') }}</span><div class="p-stat-body"><div class="p-stat-label">{{ 'Payout requested'|t }}</div><div class="p-stat-value">{{ balance.requested|money(currency) }}</div></div></div>
-    <div class="p-card p-stat"><span class="p-stat-icon">{{ i.icon('wallet') }}</span><div class="p-stat-body"><div class="p-stat-label">{{ 'Paid out'|t }}</div><div class="p-stat-value">{{ balance.paid|money(currency) }}</div></div></div>
+{% if partner.status != 'active' %}<div class="ui-alert" data-tone="warning" role="alert">{{ i.icon('alert-triangle') }}<div class="ui-alert__body">{{ 'Your partner account is suspended. No new commissions are earned and no payouts can be requested. Please contact us.'|t }}</div></div>{% endif %}
+
+<div class="ui-kpis acct-kpis">
+    <div class="ui-card ui-kpi"><span class="ui-kpi__icon">{{ i.icon('clock') }}</span><span class="ui-kpi__label">{{ 'In the holding period'|t }}</span><span class="ui-kpi__value">{{ balance.pending|money(currency) }}</span></div>
+    <div class="ui-card ui-kpi" data-tone="success"><span class="ui-kpi__icon">{{ i.icon('coins') }}</span><span class="ui-kpi__label">{{ 'Payable'|t }}</span><span class="ui-kpi__value">{{ balance.payable|money(currency) }}</span><span class="ui-kpi__hint">{{ 'Minimum payout: :amount'|t({amount: minimum|money(currency)}) }}</span></div>
+    <div class="ui-card ui-kpi"><span class="ui-kpi__icon">{{ i.icon('transactions') }}</span><span class="ui-kpi__label">{{ 'Payout requested'|t }}</span><span class="ui-kpi__value">{{ balance.requested|money(currency) }}</span></div>
+    <div class="ui-card ui-kpi"><span class="ui-kpi__icon">{{ i.icon('wallet') }}</span><span class="ui-kpi__label">{{ 'Paid out'|t }}</span><span class="ui-kpi__value">{{ balance.paid|money(currency) }}</span></div>
 </div>
 
-<div class="grid grid-2 mt-2">
-    <div class="card">
-        <div class="card-header"><h2>{{ 'Your partner link'|t }}</h2></div>
-        <div class="card-body">
-            <p><span id="partner-link" class="mono p-ref-link">{{ link }}</span> <button type="button" class="p-mini-btn" data-copy="#partner-link" data-copied="{{ 'Copied'|t }}" aria-label="{{ 'Copy'|t }}">{{ i.icon('copy') }}</button></p>
-            <p class="small muted">{{ 'Consent given on :date (terms version :version).'|t({date: partner.consented_at|d, version: partner.terms_version}) }}</p>
-            {% if partner.status == 'active' %}
+<div class="acct-grid">
+    <section class="ui-card" aria-labelledby="partner-link">
+        <div class="ui-card__header"><h2 id="partner-link" class="acct-card-title">{{ i.icon('link') }} {{ 'Your partner link'|t }}</h2></div>
+        <div class="ui-card__body">
+            <div class="acct-sharelink"><code id="partner-link-url" class="acct-sharelink__url">{{ link }}</code> <button type="button" class="ui-btn ui-btn--sm" data-copy="#partner-link-url" data-copied="{{ 'Copied'|t }}">{{ i.icon('copy') }} {{ 'Copy'|t }}</button></div>
+            <p class="acct-form-note">{{ 'Consent given on :date (terms version :version).'|t({date: partner.consented_at|d, version: partner.terms_version}) }}</p>
+            <p class="acct-form-note">{{ i.icon('download') }} <a href="/account/partner/statement?year={{ years|first }}">{{ 'Download statement'|t }} {{ years|first }}</a>{% for y in years|slice(1) %} · <a href="/account/partner/statement?year={{ y }}">{{ y }}</a>{% endfor %}</p>
+        </div>
+        {% if partner.status == 'active' %}
+        <div class="ui-card__footer">
             <form method="post" action="/account/partner/payout" data-confirm="{{ 'Request a payout of all payable commissions?'|t }}">
                 {{ csrf_field() }}
-                <button class="btn btn-primary" type="submit"{% if balance.payable < minimum or partner.iban_last4 is null %} disabled{% endif %}>{{ 'Request payout'|t }}</button>
+                <button class="ui-btn ui-btn--primary" type="submit"{% if balance.payable < minimum or partner.iban_last4 is null %} disabled{% endif %}>{{ i.icon('wallet') }} {{ 'Request payout'|t }}</button>
+                {% if partner.iban_last4 is null %}<span class="acct-form-note">{{ 'Store your payout details first.'|t }}</span>{% elseif balance.payable < minimum %}<span class="acct-form-note">{{ 'Available from :amount payable commissions.'|t({amount: minimum|money(currency)}) }}</span>{% endif %}
             </form>
-            {% endif %}
-            <p class="mt-1"><a href="/account/partner/statement?year={{ years|first }}">{{ 'Download statement'|t }} {{ years|first }}</a>{% for y in years|slice(1) %} · <a href="/account/partner/statement?year={{ y }}">{{ y }}</a>{% endfor %}</p>
         </div>
-    </div>
-    <div class="card">
-        <div class="card-header"><h2>{{ 'Payout details'|t }}</h2></div>
-        <div class="card-body">
-            {% if partner.iban_last4 %}<p>{{ 'Stored account'|t }}: <span class="mono">**** {{ partner.iban_last4 }}</span>{% if partner.details_updated_at %} <span class="small muted">({{ partner.details_updated_at|d }})</span>{% endif %}</p>{% endif %}
+        {% endif %}
+    </section>
+    <section class="ui-card" aria-labelledby="partner-details">
+        <div class="ui-card__header"><h2 id="partner-details" class="acct-card-title">{{ i.icon('wallet') }} {{ 'Payout details'|t }}</h2>{% if partner.iban_last4 %}<span class="ui-badge" data-tone="success">{{ 'stored'|t }}</span>{% endif %}</div>
+        <div class="ui-card__body">
+            {% if partner.iban_last4 %}<p>{{ 'Stored account'|t }}: <code>**** {{ partner.iban_last4 }}</code>{% if partner.details_updated_at %} <span class="ui-text-xs ui-text-2">({{ partner.details_updated_at|d }})</span>{% endif %}</p>{% endif %}
             <form method="post" action="/account/partner/details" novalidate>
                 {{ csrf_field() }}
                 {{ f.input('holder', 'Account holder', '', 'text', {required: true, maxlength: 70, autocomplete: 'name'}) }}
                 {{ f.input('iban', 'IBAN', '', 'text', {required: true, maxlength: 42, autocomplete: 'off', spellcheck: 'false'}) }}
                 {{ f.input('bic', 'BIC (optional)', '', 'text', {maxlength: 11, autocomplete: 'off'}) }}
-                <p class="small muted">{{ 'Stored encrypted and only shown as the last four characters. A payout always goes to the account stored when it was requested.'|t }}</p>
-                <div class="form-actions"><button class="btn btn-outline" type="submit">{{ 'Save payout details'|t }}</button></div>
+                <p class="acct-form-note">{{ 'Stored encrypted and only shown as the last four characters. A payout always goes to the account stored when it was requested.'|t }}</p>
+                <button class="ui-btn" type="submit">{{ 'Save payout details'|t }}</button>
             </form>
         </div>
-    </div>
+    </section>
 </div>
 
-<div class="card mt-2">
-    <div class="card-header"><h2>{{ 'Commissions'|t }}</h2></div>
-    <div class="table-wrap"><table class="table">
-        <thead><tr><th>{{ 'Date'|t }}</th><th class="text-right">{{ 'Net invoice amount'|t }}</th><th class="text-right">{{ 'Rate'|t }}</th><th class="text-right">{{ 'Commission'|t }}</th><th>{{ 'Status'|t }}</th></tr></thead>
+<section class="ui-card" aria-labelledby="partner-commissions">
+    <div class="ui-card__header"><h2 id="partner-commissions" class="acct-card-title">{{ i.icon('coins') }} {{ 'Commissions'|t }}</h2></div>
+    {% if commissions is empty %}
+    <div class="ui-card__body">{{ nxe.state({icon: 'coins', title: 'No commissions yet.'|t, text: 'Commissions appear here as soon as a referred customer pays an invoice.'|t}) }}</div>
+    {% else %}
+    <div class="ui-table-wrap"><table class="ui-table ui-table--stack table">
+        <caption class="sr-only">{{ 'Commissions'|t }}</caption>
+        <thead><tr><th scope="col">{{ 'Date'|t }}</th><th scope="col" class="text-right" data-priority="3">{{ 'Net invoice amount'|t }}</th><th scope="col" class="text-right" data-priority="3">{{ 'Rate'|t }}</th><th scope="col" class="text-right">{{ 'Commission'|t }}</th><th scope="col">{{ 'Status'|t }}</th></tr></thead>
         <tbody>
         {% for c in commissions %}
-            <tr><td>{{ c.created_at|d }}</td><td class="text-right">{{ c.kind == 'accrual' ? c.basis|money(c.currency) : '–' }}</td><td class="text-right">{{ c.kind == 'accrual' ? c.rate_bp|percent : '–' }}</td><td class="text-right">{{ c.amount|money(c.currency) }}</td>
-                <td><span class="badge {{ c.status == 'payable' ? 'badge-success' : (c.status == 'reversed' ? 'badge-danger' : 'badge-neutral') }}">{{ statuses[c.status]|default(c.status)|t }}</span>{% if c.status == 'pending' %}<div class="small muted">{{ 'from'|t }} {{ c.payable_at|d }}</div>{% endif %}{% if c.note %}<div class="small muted">{{ c.note|t }}</div>{% endif %}</td></tr>
-        {% else %}{{ nxe.row(5, {icon: 'coins', title: 'No commissions yet.'|t}) }}{% endfor %}
+            <tr><td data-label="{{ 'Date'|t }}">{{ c.created_at|d }}</td><td data-label="{{ 'Net invoice amount'|t }}" class="text-right">{{ c.kind == 'accrual' ? c.basis|money(c.currency) : '–' }}</td><td data-label="{{ 'Rate'|t }}" class="text-right">{{ c.kind == 'accrual' ? c.rate_bp|percent : '–' }}</td><td data-label="{{ 'Commission'|t }}" class="text-right">{{ c.amount|money(c.currency) }}</td>
+                <td data-label="{{ 'Status'|t }}"><span class="ui-badge" data-tone="{{ c.status == 'payable' ? 'success' : (c.status == 'reversed' ? 'danger' : 'neutral') }}">{{ statuses[c.status]|default(c.status)|t }}</span>{% if c.status == 'pending' %}<div class="ui-text-xs ui-text-2">{{ 'from'|t }} {{ c.payable_at|d }}</div>{% endif %}{% if c.note %}<div class="ui-text-xs ui-text-2">{{ c.note|t }}</div>{% endif %}</td></tr>
+        {% endfor %}
         </tbody>
     </table></div>
-</div>
+    {% endif %}
+</section>
 
-<div class="card mt-2">
-    <div class="card-header"><h2>{{ 'Payouts'|t }}</h2></div>
-    <div class="table-wrap"><table class="table">
-        <thead><tr><th>{{ 'Requested'|t }}</th><th>{{ 'Reference'|t }}</th><th class="text-right">{{ 'Amount'|t }}</th><th>{{ 'Account'|t }}</th><th>{{ 'Status'|t }}</th></tr></thead>
+<section class="ui-card" aria-labelledby="partner-payouts">
+    <div class="ui-card__header"><h2 id="partner-payouts" class="acct-card-title">{{ i.icon('wallet') }} {{ 'Payouts'|t }}</h2></div>
+    {% if payouts is empty %}
+    <div class="ui-card__body">{{ nxe.state({icon: 'coins', title: 'No payouts yet.'|t, text: 'Request a payout once your payable commissions reach the minimum.'|t}) }}</div>
+    {% else %}
+    <div class="ui-table-wrap"><table class="ui-table ui-table--stack table">
+        <caption class="sr-only">{{ 'Payouts'|t }}</caption>
+        <thead><tr><th scope="col">{{ 'Requested'|t }}</th><th scope="col" data-priority="3">{{ 'Reference'|t }}</th><th scope="col" class="text-right">{{ 'Amount'|t }}</th><th scope="col" data-priority="3">{{ 'Account'|t }}</th><th scope="col">{{ 'Status'|t }}</th></tr></thead>
         <tbody>
         {% for p in payouts %}
-            <tr><td>{{ p.requested_at|d }}</td><td class="mono">{{ p.reference }}</td><td class="text-right">{{ p.amount|money(p.currency) }}</td><td class="mono">**** {{ p.iban_last4 }}</td>
-                <td><span class="badge {{ p.status == 'paid' ? 'badge-success' : (p.status == 'rejected' ? 'badge-danger' : 'badge-warning') }}">{{ payout_statuses[p.status]|default(p.status)|t }}</span>{% if p.paid_at %}<div class="small muted">{{ p.paid_at|d }}</div>{% endif %}{% if p.status == 'rejected' and p.note %}<div class="small muted">{{ p.note|t }}</div>{% endif %}</td></tr>
-        {% else %}{{ nxe.row(5, {icon: 'coins', title: 'No payouts yet.'|t}) }}{% endfor %}
+            <tr><td data-label="{{ 'Requested'|t }}">{{ p.requested_at|d }}</td><td data-label="{{ 'Reference'|t }}"><code>{{ p.reference }}</code></td><td data-label="{{ 'Amount'|t }}" class="text-right">{{ p.amount|money(p.currency) }}</td><td data-label="{{ 'Account'|t }}"><code>**** {{ p.iban_last4 }}</code></td>
+                <td data-label="{{ 'Status'|t }}"><span class="ui-badge" data-tone="{{ p.status == 'paid' ? 'success' : (p.status == 'rejected' ? 'danger' : 'warning') }}">{{ payout_statuses[p.status]|default(p.status)|t }}</span>{% if p.paid_at %}<div class="ui-text-xs ui-text-2">{{ p.paid_at|d }}</div>{% endif %}{% if p.status == 'rejected' and p.note %}<div class="ui-text-xs ui-text-2">{{ p.note|t }}</div>{% endif %}</td></tr>
+        {% endfor %}
         </tbody>
     </table></div>
-</div>
+    {% endif %}
+</section>
 {% endif %}
+</div>
 {% endblock %}

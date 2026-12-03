@@ -98,11 +98,42 @@ class TicketRepository
     }
 
     /**
+     * The customer's tickets, latest activity first, optionally narrowed to one
+     * status and to subjects containing a search term (matched anywhere; the
+     * LIKE wildcards of the term are escaped).
+     *
      * @return list<array<string, mixed>>
      */
-    public function forUser(int $userId): array
+    public function forUser(int $userId, ?string $status = null, string $search = ''): array
     {
-        return $this->db->fetchAll('SELECT * FROM `nx_tickets` WHERE `user_id` = ? ORDER BY `updated_at` DESC LIMIT 200', [$userId]);
+        $sql = 'SELECT t.*, s.`name` AS service_name FROM `nx_tickets` t LEFT JOIN `nx_services` s ON s.`id` = t.`service_id` WHERE t.`user_id` = ?';
+        $params = [$userId];
+        if ($status !== null && in_array($status, self::STATUSES, true)) {
+            $sql .= ' AND t.`status` = ?';
+            $params[] = $status;
+        }
+        $search = trim($search);
+        if ($search !== '') {
+            $sql .= " AND t.`subject` LIKE ? ESCAPE '\\\\'";
+            $params[] = '%' . addcslashes(mb_substr($search, 0, 100), '\\%_') . '%';
+        }
+
+        return $this->db->fetchAll($sql . ' ORDER BY t.`updated_at` DESC LIMIT 200', $params);
+    }
+
+    /**
+     * Number of the customer's tickets per status (every status, 0 included).
+     *
+     * @return array<string, int>
+     */
+    public function countsForUser(int $userId): array
+    {
+        $counts = array_fill_keys(self::STATUSES, 0);
+        foreach ($this->db->fetchAll('SELECT `status`, COUNT(*) AS `n` FROM `nx_tickets` WHERE `user_id` = ? GROUP BY `status`', [$userId]) as $row) {
+            $counts[(string) $row['status']] = (int) $row['n'];
+        }
+
+        return $counts;
     }
 
     public function setStatus(int $id, string $status): void

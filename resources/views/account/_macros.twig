@@ -1,0 +1,15 @@
+{#
+  Helpers of the account pages. Import with {% import 'account/_macros.twig' as acct %}.
+  acct.device(summary, raw) – "Chrome on Windows" from Nebrix\Auth\UserAgentSummary::describe();
+  the raw User-Agent string is kept in the title attribute.
+#}
+{% macro device(d, raw) %}
+<span class="acct-device"{% if raw %} title="{{ raw }}"{% endif %}>
+{%- if d.kind == 'bot' %}{{ 'Automated client'|t }}
+{%- elseif d.browser and d.os %}{{ ':browser on :os'|t({browser: d.browser, os: d.os}) }}
+{%- elseif d.browser %}{{ d.browser }}
+{%- elseif d.os %}{{ d.os }}
+{%- else %}{{ 'Unknown device'|t }}
+{%- endif -%}
+</span>
+{%- endmacro %}

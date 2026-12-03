@@ -14,8 +14,9 @@ use Nebrix\Catalog\ProductCategory;
  * is still present (tests/Unit/Shell/CustomerNavigationTest.php).
  *
  * "Wallet" leads to the wallet page (/wallet, phase 5.4); the credit top-up
- * on the invoice page (/invoices#top-up) keeps working for old links. Until
- * phase 5 adds the settings page, "Settings" points to the profile page.
+ * on the invoice page (/invoices#top-up) keeps working for old links.
+ * "Settings" is the account settings page (language, theme, auto-pay)
+ * since phase 5.8.
  */
 final class CustomerNavigation extends Navigation
 {
@@ -43,7 +44,7 @@ final class CustomerNavigation extends Navigation
             ]],
             ['key' => 'account', 'label' => 'Account', 'items' => [
                 ['label' => 'Profile', 'href' => '/account/profile', 'icon' => 'user'],
-                ['label' => 'Settings', 'href' => '/account/profile#settings', 'icon' => 'settings', 'match' => 'none'],
+                ['label' => 'Settings', 'href' => '/account/settings', 'icon' => 'settings'],
                 ['label' => 'Security', 'href' => '/account/security', 'icon' => 'shield-check'],
                 ['label' => 'Team', 'href' => '/account/team', 'icon' => 'users'],
                 ['label' => 'Notifications', 'href' => '/notifications', 'icon' => 'bell'],

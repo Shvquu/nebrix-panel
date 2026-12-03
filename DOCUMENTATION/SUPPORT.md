@@ -30,6 +30,13 @@ A chat for **signed-in customers** at `/help/assistant` that answers questions f
 
 ## Tickets
 
+### Customer pages (redesign phase 5.7)
+
+* **`/tickets`** – status chips (All, Waiting for support, Answered, Awaiting our reply, Closed) with counts from `TicketRepository::countsForUser()` and a server-side subject search (`?q=`, up to 100 characters, `LIKE` with escaped wildcards, own tickets only); both are plain links/forms (`?status=`, `?q=`), so the list works without JavaScript. The table stacks on small screens; the empty state distinguishes "no tickets yet" (link to the new-ticket page) from "nothing matches the filter" (link that clears the filter).
+* **`/tickets/create`** – form card (subject with the help-center suggestions, service, priority, message, attachments) next to a tips card; everything else (validation, upload limits, rate limit) is unchanged.
+* **`/tickets/{id}`** – page header with the status badge and the facts (number, priority, service, opened, last update), the conversation as bubbles (staff replies marked **Support** with their source: panel, e-mail reply), the attachments as download chips, the reply composer with the upload field at the bottom (`#reply`), the rating card for closed tickets (`#rating`, radio scale 1–5 plus comment). **Close ticket** asks for confirmation (`data-confirm` on the form: a dialog when JavaScript runs, `window.confirm` otherwise); replying to a closed ticket reopens it as before.
+* Templates: `resources/views/customer/tickets/{index,create,show,_upload,_attachments,_macros}.twig`; styles in `public/assets/css/support.css`; German texts in `resources/lang/de/support.php`; tests in `tests/Feature/Support/TicketListTest.php` (filters only show own tickets, conversation markup, confirmation attribute, composer).
+
 ### Attachments
 
 * Customers (new ticket and reply) and staff (reply) can attach files. Allowed are **PNG, JPEG, GIF and WebP images, PDF documents and plain text files (e.g. logs)**, detected from the file content (`finfo` plus an image header / `%PDF-` check / no NUL bytes) – never from the name or the type sent by the browser. Scripts, HTML, SVG, archives and office documents are refused. A text file named `.pdf` is stored as text.
@@ -101,7 +108,7 @@ Accepted replies are added as customer reply (source `email`, shown as *via e-ma
 
 ### Customer preferences
 
-**Account → Notifications** lets customers choose which e-mails they receive:
+**Account → E-mail settings** (`/account/notifications`; one row per event with a switch per channel, mandatory e-mails shown as a disabled switch with "always sent") lets customers choose which e-mails they receive:
 
 | Event | E-mail templates | Can be switched off |
 |---|---|---|

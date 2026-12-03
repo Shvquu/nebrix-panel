@@ -38,13 +38,16 @@ final class TranslationCoverageTest extends TestCase
             }
             $source = (string) file_get_contents($file);
             preg_match_all("/'((?:[^'\\\\]|\\\\.)+)'\\s*\\|\\s*t\\b/", $source, $filters);
-            preg_match_all("/f\\.(?:input|select|textarea|checkbox|secret|multiselect)\\(\\s*'[^']*'\\s*,\\s*'((?:[^'\\\\]|\\\\.)+)'/", $source, $labels);
+            preg_match_all("/f\\.(?:input|select|textarea|checkbox|secret|multiselect|switch|radio_cards)\\(\\s*'[^']*'\\s*,\\s*'((?:[^'\\\\]|\\\\.)+)'/", $source, $labels);
+            // f.fieldset('Legend', body, 'Help') – the macro translates the legend (the help is covered by the help: rule below).
+            preg_match_all("/f\\.fieldset\\(\\s*'((?:[^'\\\\]|\\\\.)+)'/", $source, $legends);
+            $labels[1] = [...$labels[1], ...$legends[1]];
             preg_match_all("/help:\\s*'((?:[^'\\\\]|\\\\.)+)'/", $source, $helps);
             foreach ([...$filters[1], ...$labels[1], ...$helps[1]] as $text) {
                 $texts[stripslashes($text)] = basename($file);
             }
-            // Inline options of f.select(name, label, {value: 'Text', …}) – the macro translates them.
-            preg_match_all("/f\\.select\\(\\s*'[^']*'\\s*,\\s*'[^']*'\\s*,\\s*\\{([^{}]*)\\}/", $source, $selects);
+            // Inline options of f.select / f.radio_cards(name, label, {value: 'Text', …}) – the macros translate them.
+            preg_match_all("/f\\.(?:select|radio_cards)\\(\\s*'[^']*'\\s*,\\s*'[^']*'\\s*,\\s*\\{([^{}]*)\\}/", $source, $selects);
             foreach ($selects[1] as $options) {
                 preg_match_all("/:\\s*'((?:[^'\\\\]|\\\\.)+)'/", $options, $optionTexts);
                 foreach ($optionTexts[1] as $text) {

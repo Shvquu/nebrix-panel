@@ -529,3 +529,59 @@ input[type=checkbox], input[type=radio] { accent-color: var(--ui-accent); width:
 .ui-card--aside > .ui-card__body > form:last-child { margin-bottom: 0; }
 @media (prefers-reduced-motion: reduce) { .ui-disclosure > summary .icon { transition: none; } }
 /* === end finance === */
+/* === account & support === */
+/* Link tabs that scroll horizontally instead of wrapping (account sub-navigation). */
+.ui-tabs--scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.ui-tabs--scroll::-webkit-scrollbar { display: none; }
+.ui-tabs--scroll a, .ui-tabs--scroll button { white-space: nowrap; flex-shrink: 0; }
+/* Switch rows and radio cards (macros/forms.twig f.switch / f.radio_cards) */
+.ui-switch__label { font-weight: 500; }
+.ui-field--switch .ui-switch { align-items: center; }
+.ui-field--switch .help { margin-left: calc(38px + .6rem); }
+.ui-switch input:disabled + .ui-switch__track { opacity: .5; cursor: not-allowed; }
+.ui-radio-card__body { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.ui-radio-card__body .icon { width: 18px; height: 18px; color: var(--ui-text-muted); }
+.ui-radio-card:has(input:checked) .ui-radio-card__body .icon { color: var(--ui-link); }
+.ui-radio-card__body .help { margin-top: 0; }
+.ui-fieldset--plain { border: 0; padding: 0; }
+.ui-fieldset--plain > legend { padding: 0; margin-bottom: .35rem; }
+.ui-fieldset__help { margin: -.25rem 0 .75rem; }
+/* Lists (notification center, activity): rows with an icon tile, a body and a trailing action */
+.ui-list { list-style: none; margin: 0; padding: 0; }
+.ui-list__item { display: flex; align-items: center; gap: .9rem; padding: .85rem 1.25rem; border-top: 1px solid var(--ui-border); }
+.ui-list__item:first-child { border-top: 0; }
+.ui-list__icon { width: 38px; height: 38px; border-radius: var(--ui-radius-md); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; background: var(--ui-neutral-bg); color: var(--ui-text-muted); }
+.ui-list__item.is-unread .ui-list__icon { background: var(--ui-accent-bg); color: var(--ui-link); }
+.ui-list__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
+.ui-list__body form { margin: 0; }
+.ui-list__title { padding: 0; border: 0; background: none; font: inherit; color: var(--ui-text); text-align: left; cursor: pointer; overflow-wrap: anywhere; text-decoration: none; }
+.ui-list__title:hover { color: var(--ui-link); text-decoration: underline; }
+.ui-list__item.is-unread .ui-list__title { font-weight: 700; }
+.ui-list__meta { display: flex; align-items: center; gap: .4rem; font-size: var(--ui-text-xs); color: var(--ui-text-muted); flex-wrap: wrap; }
+.ui-list__action { margin: 0; flex-shrink: 0; }
+@media (max-width: 600px) { .ui-list__item { padding: .75rem 1rem; flex-wrap: wrap; } .ui-list__action { flex: 0 0 100%; margin-left: calc(38px + .9rem); } }
+/* Confirmation dialog (partials/ui/confirm.twig) */
+.ui-dialog--confirm .ui-dialog__body p { margin: 0; font-size: var(--ui-text-base); }
+@media (max-width: 640px) { .ui-dialog--confirm { width: min(420px, calc(100vw - 2rem)); height: auto; max-height: 85vh; margin: auto; border-radius: var(--ui-radius-xl); border: 1px solid var(--ui-border); } }
+/* Numbered steps (two-factor setup, referral and partner programs) */
+.ui-steps { list-style: none; counter-reset: ui-step; margin: 0 0 .75rem; padding: 0; display: grid; gap: .75rem; }
+.ui-steps li { position: relative; padding-left: 2.4rem; min-height: 28px; counter-increment: ui-step; }
+.ui-steps li::before { content: counter(ui-step); position: absolute; left: 0; top: -.1rem; width: 28px; height: 28px; border-radius: 50%; background: var(--ui-accent-bg); color: var(--ui-link); font-weight: 700; font-size: var(--ui-text-sm); display: inline-flex; align-items: center; justify-content: center; }
+/* Disclosure with a button-like summary (inline edit forms) */
+.ui-details > summary { list-style: none; cursor: pointer; display: inline-flex; }
+.ui-details > summary::-webkit-details-marker { display: none; }
+.ui-details[open] > summary { margin-bottom: .75rem; }
+/* Link cards: the whole card is a link (settings page shortcuts) */
+.ui-linkcard { display: flex; align-items: center; gap: .9rem; padding: 1rem 1.15rem; color: var(--ui-text); }
+.ui-linkcard:hover { text-decoration: none; border-color: var(--ui-accent); }
+.ui-linkcard__icon { width: 40px; height: 40px; border-radius: var(--ui-radius-md); display: inline-flex; align-items: center; justify-content: center; background: var(--ui-accent-bg); color: var(--ui-link); flex-shrink: 0; }
+.ui-linkcard__body { flex: 1; min-width: 0; }
+.ui-linkcard__body strong { display: block; }
+.ui-linkcard__body span { font-size: var(--ui-text-sm); color: var(--ui-text-2); }
+.ui-linkcard > .icon:last-child { color: var(--ui-text-muted); flex-shrink: 0; }
+/* Key/value facts in one line (ticket meta, token details) */
+.ui-meta { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin: 0; font-size: var(--ui-text-sm); color: var(--ui-text-2); }
+.ui-meta > div { display: inline-flex; gap: .35rem; align-items: center; }
+.ui-meta dt { color: var(--ui-text-muted); }
+.ui-meta dd { margin: 0; color: var(--ui-text); }
+/* === end account & support === */

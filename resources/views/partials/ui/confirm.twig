@@ -1,0 +1,19 @@
+{#
+  Shared confirmation dialog (public/assets/js/ui/confirm.js). Every <form data-confirm="…">
+  is intercepted and confirmed here instead of window.confirm(); optional attributes:
+  data-confirm-title, data-confirm-ok (button text), data-confirm-tone="danger".
+  Scripts call window.NebrixConfirm.ask(text, {title, ok, tone}) → Promise<boolean>.
+  Without JavaScript (or without <dialog>.showModal) the forms submit directly.
+#}
+{% import 'macros/icons.twig' as i %}
+<dialog class="ui-dialog ui-dialog--sm ui-dialog--confirm" data-confirm-dialog aria-labelledby="ui-confirm-title" aria-describedby="ui-confirm-text">
+    <div class="ui-dialog__head">
+        <h2 id="ui-confirm-title" data-confirm-title data-default="{{ 'Please confirm'|t }}">{{ 'Please confirm'|t }}</h2>
+        <button type="button" class="ui-iconbtn ui-iconbtn--plain ui-iconbtn--sm" data-confirm-cancel aria-label="{{ 'Close'|t }}">{{ i.icon('x') }}</button>
+    </div>
+    <div class="ui-dialog__body"><p id="ui-confirm-text" data-confirm-text></p></div>
+    <div class="ui-dialog__foot">
+        <button type="button" class="ui-btn" data-confirm-cancel data-confirm-focus>{{ 'Cancel'|t }}</button>
+        <button type="button" class="ui-btn ui-btn--primary" data-confirm-ok data-default="{{ 'Confirm'|t }}">{{ 'Confirm'|t }}</button>
+    </div>
+</dialog>
