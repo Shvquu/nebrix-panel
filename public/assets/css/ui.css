@@ -575,7 +575,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--ui-accent); width:
 .ui-list__item.is-unread .ui-list__title { font-weight: 700; }
 .ui-list__meta { display: flex; align-items: center; gap: .4rem; font-size: var(--ui-text-xs); color: var(--ui-text-muted); flex-wrap: wrap; }
 .ui-list__action { margin: 0; flex-shrink: 0; }
-@media (max-width: 600px) { .ui-list__item { padding: .75rem 1rem; flex-wrap: wrap; } .ui-list__action { flex: 0 0 100%; margin-left: calc(38px + .9rem); } }
+@media (max-width: 600px) { .ui-list__item { padding: .75rem 1rem; flex-wrap: wrap; } .ui-list__action { flex: 0 0 calc(100% - 38px - .9rem); margin-left: calc(38px + .9rem); } }
 /* Numbered steps (two-factor setup, referral and partner programs) */
 .ui-steps { list-style: none; counter-reset: ui-step; margin: 0 0 .75rem; padding: 0; display: grid; gap: .75rem; }
 .ui-steps li { position: relative; padding-left: 2.4rem; min-height: 28px; counter-increment: ui-step; }

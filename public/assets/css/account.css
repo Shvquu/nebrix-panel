@@ -3,7 +3,7 @@
 .acct-nav { margin: -.25rem 0 1.25rem; }
 @media (min-width: 1024px) { .acct-nav { flex-wrap: wrap; overflow: visible; } }
 .acct-col-name { min-width: 11rem; }
-.acct-stack { display: grid; gap: 1.25rem; }
+.acct-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 .acct-stack > .ui-card, .acct-stack > .card { margin: 0; }
 .acct-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; align-items: start; }
 .acct-grid > .ui-card, .acct-grid > .card { margin: 0; }
@@ -32,7 +32,7 @@
 .ui-card__body.acct-grid { padding: 1.25rem; }
 /* team */
 .acct-members { list-style: none; margin: 0; padding: 0; }
-.acct-member { padding: 1rem 1.25rem; border-top: 1px solid var(--ui-border); display: grid; gap: .75rem; }
+.acct-member { padding: 1rem 1.25rem; border-top: 1px solid var(--ui-border); display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
 .acct-member:first-child { border-top: 0; }
 .acct-member__head { display: flex; align-items: center; gap: .75rem; }
 .acct-member__who { display: flex; flex-direction: column; min-width: 0; flex: 1; }
