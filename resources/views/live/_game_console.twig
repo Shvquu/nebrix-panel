@@ -1,5 +1,7 @@
-{# Game server console (Pterodactyl/Wings through the console proxy). Parameters: service, session_url, back_url, can_command. #}
-<div class="page-header"><div><h1>{{ 'Server console'|t }} – {{ service.name }}</h1><p class="muted"><a href="{{ back_url }}">&larr; {{ 'Back to the service'|t }}</a></p></div></div>
+{# Game server console (Pterodactyl/Wings through the console proxy). Parameters: service, session_url, back_url (null when the page renders breadcrumbs), can_command. #}
+{% import 'macros/ui.twig' as ui %}
+{% set subtitle %}{{ service.name }}{% if back_url|default(null) %} · <a href="{{ back_url }}">&larr; {{ 'Back to the service'|t }}</a>{% endif %}{% endset %}
+{{ ui.page_header({title: 'Server console'|t, subtitle: subtitle}) }}
 <div class="card game-console" data-game-console data-session-url="{{ session_url }}" data-csrf="{{ csrf_token() }}" data-can-command="{{ can_command ? '1' : '0' }}"
      data-text-connecting="{{ 'Connecting …'|t }}" data-text-connected="{{ 'Connected'|t }}" data-text-disconnected="{{ 'Disconnected'|t }}" data-text-disconnect="{{ 'Disconnect'|t }}" data-text-failed="{{ 'The console could not be opened. Please try again.'|t }}"
      data-text-reconnecting="{{ 'Connection lost – reconnecting …'|t }}" data-text-read-only="{{ 'You can only read the log of this server.'|t }}" data-text-invalid="{{ 'The command was not sent (one line, at most 500 characters).'|t }}"

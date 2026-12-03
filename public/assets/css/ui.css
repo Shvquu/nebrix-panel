@@ -576,9 +576,6 @@ input[type=checkbox], input[type=radio] { accent-color: var(--ui-accent); width:
 .ui-list__meta { display: flex; align-items: center; gap: .4rem; font-size: var(--ui-text-xs); color: var(--ui-text-muted); flex-wrap: wrap; }
 .ui-list__action { margin: 0; flex-shrink: 0; }
 @media (max-width: 600px) { .ui-list__item { padding: .75rem 1rem; flex-wrap: wrap; } .ui-list__action { flex: 0 0 100%; margin-left: calc(38px + .9rem); } }
-/* Confirmation dialog (partials/ui/confirm.twig) */
-.ui-dialog--confirm .ui-dialog__body p { margin: 0; font-size: var(--ui-text-base); }
-@media (max-width: 640px) { .ui-dialog--confirm { width: min(420px, calc(100vw - 2rem)); height: auto; max-height: 85vh; margin: auto; border-radius: var(--ui-radius-xl); border: 1px solid var(--ui-border); } }
 /* Numbered steps (two-factor setup, referral and partner programs) */
 .ui-steps { list-style: none; counter-reset: ui-step; margin: 0 0 .75rem; padding: 0; display: grid; gap: .75rem; }
 .ui-steps li { position: relative; padding-left: 2.4rem; min-height: 28px; counter-increment: ui-step; }
@@ -601,3 +598,65 @@ input[type=checkbox], input[type=radio] { accent-color: var(--ui-accent); width:
 .ui-meta dt { color: var(--ui-text-muted); }
 .ui-meta dd { margin: 0; color: var(--ui-text); }
 /* === end account & support === */
+/* === service detail & store === */
+/* Confirmation dialog (partials/ui/confirm.twig, ui/confirm.js). */
+.ui-dialog--confirm .ui-dialog__head { align-items: flex-start; gap: .85rem; border-bottom: 0; padding-bottom: .25rem; }
+.ui-dialog__tone { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex-shrink: 0; border-radius: var(--ui-radius-md); background: var(--ui-accent-bg); color: var(--ui-link); }
+.ui-dialog__tone .icon { width: 22px; height: 22px; }
+.ui-dialog[data-tone="danger"] .ui-dialog__tone { background: var(--ui-danger-bg); color: var(--ui-danger); }
+.ui-dialog--confirm .ui-dialog__head h2 { flex: 1; padding-top: .5rem; }
+.ui-dialog--confirm .ui-dialog__body { padding-top: .5rem; }
+.ui-dialog--confirm .ui-dialog__body p { margin: 0; color: var(--ui-text-2); white-space: pre-line; }
+@media (max-width: 640px) { .ui-dialog--confirm { height: auto; max-height: 100dvh; margin: auto 0 0; border-radius: var(--ui-radius-xl) var(--ui-radius-xl) 0 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .ui-dialog[open] { animation: ui-dialog-in var(--ui-dur-base) var(--ui-ease) both; }
+  @keyframes ui-dialog-in { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+}
+
+/* Page header: title row with a live status badge and power dot (service pages). */
+.ui-page-title .badge, .ui-page-title .ui-badge { font-size: var(--ui-text-xs); }
+.ui-page-title .live-dot { margin-left: 0; }
+.ui-page-header__meta { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; margin: 0; color: var(--ui-text-2); font-size: var(--ui-text-sm); }
+
+/* Action bar: provisioner actions of a service as one toolbar (partials/service_actions.twig). */
+.ui-actionbar { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; padding: .85rem 1.25rem; margin-bottom: 1.25rem; }
+.ui-actionbar__label { display: inline-flex; align-items: center; gap: .4rem; font-size: var(--ui-text-xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ui-text-muted); white-space: nowrap; }
+.ui-actionbar__label .icon { width: 16px; height: 16px; }
+.ui-actionbar__group { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.ui-actionbar__group form { margin: 0; }
+.ui-actionbar__more { margin-left: auto; display: flex; flex-wrap: wrap; gap: .5rem; }
+.ui-actionbar__forms { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+.ui-disclosure { border: 1px solid var(--ui-border); border-radius: var(--ui-radius-lg); background: var(--ui-card); box-shadow: var(--ui-shadow-sm); }
+.ui-disclosure > summary { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .85rem 1.1rem; cursor: pointer; font-weight: 600; font-size: var(--ui-text-sm); list-style: none; border-radius: var(--ui-radius-lg); }
+.ui-disclosure > summary::-webkit-details-marker { display: none; }
+.ui-disclosure > summary::after { content: ""; width: 16px; height: 16px; flex-shrink: 0; background: currentColor; opacity: .6; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat; }
+.ui-disclosure[open] > summary { border-bottom: 1px solid var(--ui-border); border-radius: var(--ui-radius-lg) var(--ui-radius-lg) 0 0; }
+.ui-disclosure[open] > summary::after { transform: rotate(180deg); }
+.ui-disclosure > summary:focus-visible { outline-offset: -2px; }
+.ui-disclosure__body { padding: 1rem 1.1rem; }
+.ui-disclosure__body > :last-child { margin-bottom: 0; }
+.ui-disclosure--danger { border-color: color-mix(in srgb, var(--ui-danger) 35%, var(--ui-border)); }
+
+/* JavaScript tabs (ui/tabs.js): <nav class="ui-tabs" data-ui-tabs> with <a role="tab" href="#panel">;
+   without JavaScript the links jump to the sections, which all stay visible. */
+.ui-tabs[data-ui-tabs] { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.ui-tabs[data-ui-tabs]::-webkit-scrollbar { display: none; }
+.ui-tabs[data-ui-tabs] [role="tab"] { white-space: nowrap; }
+.ui-tabs[data-ui-tabs] [role="tab"] .icon { width: 16px; height: 16px; }
+.ui-tabpanel[hidden] { display: none; }
+.ui-tabpanel:focus { outline: none; }
+
+/* Key facts of a service (definition list on a card) */
+.ui-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .85rem 1.25rem; margin: 0; }
+.ui-facts > div { min-width: 0; }
+.ui-facts dt { font-size: var(--ui-text-xs); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ui-text-muted); margin-bottom: .15rem; }
+.ui-facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.ui-facts dd.mono { font-weight: 500; font-size: var(--ui-text-sm); }
+
+/* Link list card (tools of a service, sub-pages) */
+.ui-linklist { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .6rem; }
+.ui-linklist a { display: flex; align-items: center; gap: .7rem; min-height: 56px; padding: .6rem .85rem; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-md); background: var(--ui-card); color: var(--ui-text); font-weight: 600; font-size: var(--ui-text-sm); }
+.ui-linklist a:hover { text-decoration: none; border-color: var(--ui-accent); background: var(--ui-accent-bg); }
+.ui-linklist .icon { width: 20px; height: 20px; color: var(--ui-link); flex-shrink: 0; }
+.ui-linklist small { display: block; font-weight: 400; color: var(--ui-text-muted); font-size: var(--ui-text-xs); }
+/* === end service detail & store === */

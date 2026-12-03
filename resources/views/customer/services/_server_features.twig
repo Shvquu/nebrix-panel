@@ -1,19 +1,20 @@
 {# Self-service links and additional addresses on the customer service page. Parameters: service, features. #}
+{% import 'macros/icons.twig' as i %}
 {% if features.dns or features.snapshots or features.graphs or features.rdns or features.additional_ips|length > 0 %}
 <div class="card">
     <div class="card-header"><h2>{{ service.category == 'domain' ? 'DNS'|t : 'Server tools'|t }}</h2></div>
     <div class="card-body">
-        <div class="gap">
-            {% if features.dns %}<a class="btn btn-outline" href="/services/{{ service.id }}/dns">{{ 'Manage DNS records'|t }}</a>{% endif %}
-            {% if features.graphs %}<a class="btn btn-outline" href="/services/{{ service.id }}/graphs">{{ 'Resource graphs'|t }}</a>{% endif %}
-            {% if features.snapshots %}<a class="btn btn-outline" href="/services/{{ service.id }}/snapshots">{{ 'Snapshots'|t }}</a>{% endif %}
-            {% if features.rdns %}<a class="btn btn-outline" href="/services/{{ service.id }}/rdns">{{ 'Reverse DNS'|t }}</a>{% endif %}
-        </div>
+        <ul class="ui-linklist">
+            {% if features.dns %}<li><a href="/services/{{ service.id }}/dns">{{ i.icon('globe') }}<span>{{ 'Manage DNS records'|t }}</span></a></li>{% endif %}
+            {% if features.graphs %}<li><a href="/services/{{ service.id }}/graphs">{{ i.icon('activity') }}<span>{{ 'Resource graphs'|t }}</span></a></li>{% endif %}
+            {% if features.snapshots %}<li><a href="/services/{{ service.id }}/snapshots">{{ i.icon('database') }}<span>{{ 'Snapshots'|t }}</span></a></li>{% endif %}
+            {% if features.rdns %}<li><a href="/services/{{ service.id }}/rdns">{{ i.icon('network') }}<span>{{ 'Reverse DNS'|t }}</span></a></li>{% endif %}
+        </ul>
         {% if features.additional_ips|length > 0 %}
         <h3 class="mt-2">{{ 'Additional IPv4 addresses'|t }}</h3>
-        <div class="table-wrap"><table class="table">
-            <thead><tr><th>{{ 'Address'|t }}</th><th>{{ 'Netmask'|t }}</th><th>{{ 'Gateway'|t }}</th><th>{{ 'Interface'|t }}</th></tr></thead>
-            <tbody>{% for a in features.additional_ips %}<tr><td class="mono">{{ a.address }}</td><td class="mono">{{ a.netmask }}</td><td class="mono">{{ a.gateway }}</td><td class="mono">{{ a.guest_interface }}</td></tr>{% endfor %}</tbody>
+        <div class="table-wrap"><table class="table ui-table ui-table--stack">
+            <thead><tr><th scope="col">{{ 'Address'|t }}</th><th scope="col">{{ 'Netmask'|t }}</th><th scope="col" data-priority="2">{{ 'Gateway'|t }}</th><th scope="col" data-priority="2">{{ 'Interface'|t }}</th></tr></thead>
+            <tbody>{% for a in features.additional_ips %}<tr><td class="mono" data-label="{{ 'Address'|t }}">{{ a.address }}</td><td class="mono" data-label="{{ 'Netmask'|t }}">{{ a.netmask }}</td><td class="mono" data-label="{{ 'Gateway'|t }}" data-priority="2">{{ a.gateway }}</td><td class="mono" data-label="{{ 'Interface'|t }}" data-priority="2">{{ a.guest_interface }}</td></tr>{% endfor %}</tbody>
         </table></div>
         <p class="small muted">{{ 'Each additional address is configured on its own network interface without a gateway. Virtual machines (KVM) apply it through cloud-init after the next restart.'|t }}</p>
         {% endif %}

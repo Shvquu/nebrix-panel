@@ -1,0 +1,79 @@
+/*
+ * Nebrix – public status page (layouts/status.twig, status/*.twig). Loaded by the
+ * status layout only; the page structure is unchanged, colours and surfaces come
+ * from the ui.css tokens (light + dark). State colours: success = operational,
+ * info = maintenance, warning = degraded / partial outage, danger = major outage.
+ */
+
+.status-body { background: var(--ui-bg); }
+.st-page { max-width: 920px; margin: 0 auto; padding: 1.5rem 16px 2.5rem; display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+
+/* ------------------------------------------------------------ header */
+.st-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
+.st-brand { display: inline-flex; align-items: center; gap: .55rem; font-weight: 700; font-size: var(--ui-text-md); color: var(--ui-text); min-width: 0; }
+.st-brand:hover { text-decoration: none; }
+.st-brand img { max-height: 36px; max-width: 160px; }
+.st-brand-sub { padding: .15rem .6rem; border-radius: var(--ui-radius-pill); background: var(--ui-accent-bg); color: var(--ui-link); font-size: var(--ui-text-xs); font-weight: 600; }
+.st-main { flex: 1; display: flex; flex-direction: column; gap: 1.25rem; }
+
+/* ------------------------------------------------------------ hero */
+.st-hero { position: relative; overflow: hidden; border-radius: var(--ui-radius-xl); padding: 1.75rem 1.5rem; color: var(--ui-on-accent); display: grid; grid-template-columns: auto 1fr; column-gap: 1rem; align-items: center;
+  background: var(--ui-gradient); box-shadow: var(--ui-shadow-md); --st-state: var(--ui-success); }
+.st-hero::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 90% 10%, rgba(255, 255, 255, .18), transparent 45%); }
+.st-hero > * { position: relative; }
+.st-hero h1 { margin: 0; font-size: var(--ui-text-xl); color: var(--ui-on-accent); letter-spacing: -.01em; }
+.st-hero p { grid-column: 2; margin: .2rem 0 0; color: color-mix(in srgb, var(--ui-on-accent) 78%, transparent); font-size: var(--ui-text-sm); }
+.st-hero-dot { grid-row: span 2; width: 18px; height: 18px; border-radius: 50%; background: var(--st-state); box-shadow: 0 0 0 6px color-mix(in srgb, var(--st-state) 30%, transparent), 0 0 0 1px rgba(255, 255, 255, .6) inset; }
+.st-operational { --st-state: var(--ui-dark-success); }
+.st-maintenance { --st-state: var(--ui-dark-info); }
+.st-degraded { --st-state: var(--ui-dark-warning); }
+.st-partial_outage { --st-state: color-mix(in srgb, var(--ui-dark-warning) 55%, var(--ui-dark-danger)); }
+.st-major_outage { --st-state: var(--ui-dark-danger); }
+
+/* ------------------------------------------------------------ components */
+.st-section { display: flex; flex-direction: column; gap: .9rem; }
+.st-section-title, .st-group-title { font-size: var(--ui-text-md); margin: .25rem 0 0; }
+.st-group { background: var(--ui-card); border: 1px solid var(--ui-border); border-radius: var(--ui-radius-lg); box-shadow: var(--ui-shadow-sm); overflow: hidden; }
+.st-group-title { padding: .85rem 1.1rem 0; }
+.st-components { list-style: none; margin: 0; padding: .35rem 0; }
+.st-component { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .75rem 1.1rem; border-top: 1px solid var(--ui-border); }
+.st-component:first-child { border-top: 0; }
+.st-state { display: inline-flex; align-items: center; gap: .45rem; font-size: var(--ui-text-sm); font-weight: 600; white-space: nowrap; color: var(--st-state, var(--ui-success)); }
+.st-dot { width: 10px; height: 10px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+.st-state-operational { --st-state: var(--ui-success); }
+.st-state-maintenance { --st-state: var(--ui-info); }
+.st-state-degraded { --st-state: var(--ui-warning); }
+.st-state-partial_outage { --st-state: color-mix(in srgb, var(--ui-warning) 55%, var(--ui-danger)); }
+.st-state-major_outage { --st-state: var(--ui-danger); }
+
+/* ------------------------------------------------------------ incidents */
+.st-incident { background: var(--ui-card); border: 1px solid var(--ui-border); border-left: 4px solid var(--ui-warning); border-radius: var(--ui-radius-lg); box-shadow: var(--ui-shadow-sm); padding: 1rem 1.2rem; }
+.st-incident-maintenance { border-left-color: var(--ui-info); }
+.st-impact-major { border-left-color: color-mix(in srgb, var(--ui-warning) 55%, var(--ui-danger)); }
+.st-impact-critical { border-left-color: var(--ui-danger); }
+.st-incident h2, .st-incident h3 { margin: .45rem 0 .2rem; font-size: var(--ui-text-md); }
+.st-incident header p { margin: .15rem 0; }
+.st-timeline { list-style: none; margin: .75rem 0 0; padding: 0 0 0 1rem; border-left: 2px solid var(--ui-border); display: grid; gap: .65rem; }
+.st-timeline li p { margin: .2rem 0 0; }
+.st-past { background: var(--ui-card); border: 1px solid var(--ui-border); border-radius: var(--ui-radius-md); padding: .7rem 1rem; }
+.st-past summary { cursor: pointer; display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; border-radius: var(--ui-radius-sm); }
+.st-past summary:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 3px; }
+.st-past[open] summary { margin-bottom: .5rem; }
+
+/* ------------------------------------------------------------ subscribe, footer */
+.st-subscribe { max-width: 34rem; }
+.st-subscribe form .btn + .btn { margin-left: .5rem; }
+.st-subscribe-link { text-align: center; margin: 2rem 0; }
+.st-footer { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; margin-top: 2rem; font-size: var(--ui-text-sm); color: var(--ui-text-muted); }
+.st-footer a { color: var(--ui-text-muted); }
+.st-footer a:hover { color: var(--ui-text); }
+
+@media (max-width: 600px) {
+  .st-hero { padding: 1.25rem 1.1rem; }
+  .st-hero h1 { font-size: var(--ui-text-lg); }
+  .st-component { flex-direction: column; align-items: flex-start; gap: .35rem; }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .st-hero::before { display: none; }
+}

@@ -37,31 +37,9 @@
   .site-game-hero-media { order: -1; }
 }
 
-/* ------------------------------------------------------------------ customer store and administration */
-.game-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
-.game-card { display: flex; flex-direction: column; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); color: inherit; text-decoration: none; transition: border-color .15s ease, transform .15s ease; }
-.game-card:hover { border-color: var(--brand-primary); transform: translateY(-2px); }
-.game-card:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
-.game-card-media { aspect-ratio: 16 / 9; background: var(--surface-2); display: grid; place-items: center; color: var(--brand-primary); }
-.game-card-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.game-card-media .icon { width: 40px; height: 40px; }
-.game-card-body { display: flex; flex-direction: column; gap: .25rem; flex: 1; padding: .9rem 1rem 1rem; }
-.game-card-body h3 { margin: 0; font-size: 1.05rem; }
-.game-card-body p { flex: 1; margin: 0; color: var(--text-muted); font-size: .88rem; }
-.game-card-price { margin-top: .5rem; font-size: .9rem; color: var(--text-muted); }
-.game-card-price strong { color: var(--text); font-size: 1.05rem; }
-.game-card.is-sold-out .game-card-media img { filter: grayscale(.85); opacity: .7; }
-.game-header { display: flex; gap: 1.25rem; align-items: center; margin-bottom: 1rem; }
-.game-header img { width: 200px; max-width: 40%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--border); }
-.game-header h2 { margin: 0 0 .25rem; }
-.game-header p { margin: 0; color: var(--text-muted); }
 .game-thumb { display: block; width: 72px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); }
 .game-thumb-cell { width: 88px; }
 .game-notes { white-space: pre-line; }
-@media (max-width: 640px) {
-  .game-header { flex-direction: column; align-items: flex-start; }
-  .game-header img { max-width: 100%; width: 100%; }
-}
 
 /* Responsive images (picture() helper): the <picture> wrapper does not change the layout of its <img>. */
 picture { display: contents; }

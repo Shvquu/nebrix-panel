@@ -10,8 +10,9 @@
   document.addEventListener('submit', function (event) {
     var form = event.target;
     if (!(form instanceof HTMLFormElement)) { return; }
+    // ui/confirm.js shows the question in the accessible dialog when it is loaded.
     var message = form.getAttribute('data-confirm');
-    if (message && !window.confirm(message)) {
+    if (message && !window.NebrixConfirm && !window.confirm(message)) {
       event.preventDefault();
       return;
     }

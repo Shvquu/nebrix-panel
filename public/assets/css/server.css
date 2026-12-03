@@ -1,29 +1,12 @@
 /* Server self-service: resource graphs, template choice, snapshots, DNS. */
 
+/* Series colours and grid follow the theme tokens (ui.css); the period switch is a segmented .ui-tabs. */
 .server-graphs {
-  --series-1: #257de0;
-  --series-2: #f47230;
-  --graph-grid: #e9ebf2;
+  --series-1: var(--ui-accent-2);
+  --series-2: var(--ui-warning-solid);
+  --graph-grid: var(--ui-border);
 }
-@media (prefers-color-scheme: dark) {
-  :root:where(:not([data-theme="light"])) .server-graphs {
-    --series-1: #338ced;
-    --series-2: #e76624;
-    --graph-grid: #1f2a44;
-  }
-}
-:root[data-theme="dark"] .server-graphs {
-  --series-1: #338ced;
-  --series-2: #e76624;
-  --graph-grid: #1f2a44;
-}
-
-.server-graphs .tabs .tab {
-  background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: .6rem 1rem;
-  color: var(--text-muted); font: inherit; font-weight: 600; font-size: .9rem; cursor: pointer;
-}
-.server-graphs .tabs .tab:hover { color: var(--text); }
-.server-graphs .tabs .tab.is-active { color: var(--brand-primary); border-bottom-color: var(--brand-primary); }
+.server-graphs .ui-tabs { display: inline-flex; margin-bottom: .75rem; }
 
 .graph { min-height: 120px; }
 .graph-svg { display: block; width: 100%; height: auto; overflow: visible; }

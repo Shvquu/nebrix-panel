@@ -1,5 +1,6 @@
 {% extends 'layouts/customer.twig' %}
 {% block title %}{{ 'Resource graphs'|t }} · {{ service.name }}{% endblock %}
+{% set breadcrumbs = [{label: 'My services'|t, href: '/services'}, {label: service.name, href: '/services/' ~ service.id}, {label: 'Resource graphs'|t}] %}
 {% block content %}
-{% include 'partials/server_graphs.twig' with {service: service, data_url: data_url, back_url: back_url, timeframes: timeframes} only %}
+{% include 'partials/server_graphs.twig' with {service: service, data_url: data_url, back_url: null, timeframes: timeframes} only %}
 {% endblock %}

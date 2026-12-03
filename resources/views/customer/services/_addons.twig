@@ -1,26 +1,27 @@
 {# Add-ons and billing cycle of a service (included in customer/services/show.twig). #}
+{% import 'macros/empty.twig' as nxe %}
 {% set cycle_labels = {'monthly': 'Monthly', 'quarterly': 'Quarterly', 'semiannually': 'Every 6 months', 'annually': 'Annually', 'one_time': 'One-time'} %}
 {% if addons is defined and addons and (addons.booked is not empty or addons.offers is not empty) %}
-<div class="card mt-2 p-service-addons">
+<div class="card p-service-addons">
     <div class="card-header"><h2>{{ 'Add-ons'|t }}</h2></div>
-    <div class="table-wrap"><table class="table">
-        <thead><tr><th>{{ 'Add-on'|t }}</th><th>{{ 'Status'|t }}</th><th class="text-right">{{ 'Price'|t }}</th><th></th></tr></thead>
+    <div class="table-wrap"><table class="table ui-table ui-table--stack">
+        <thead><tr><th scope="col">{{ 'Add-on'|t }}</th><th scope="col">{{ 'Status'|t }}</th><th scope="col" class="text-right">{{ 'Price'|t }}</th><th scope="col"><span class="sr-only">{{ 'Actions'|t }}</span></th></tr></thead>
         <tbody>
         {% for a in addons.booked %}
             <tr>
-                <td><strong>{{ a.name }}</strong> × {{ a.quantity }}
+                <td data-label="{{ 'Add-on'|t }}"><strong>{{ a.name }}</strong> × {{ a.quantity }}
                     {% for key, value in a.details %}{% if value is not same as(null) and value != '' %}<div class="small mono">{{ key == 'info' ? '' : key ~ ': ' }}{{ value }}</div>{% endif %}{% endfor %}
                     {% if a.cancel_at %}<div class="small muted">{{ 'Cancelled – ends on :date'|t({date: a.cancel_at|d}) }}</div>{% endif %}
                 </td>
-                <td><span class="badge {{ a.status|status_class }}">{{ a.status|humanize|t }}</span></td>
-                <td class="text-right nowrap">{{ a.recurring_amount|money(a.currency) }} {{ 'net'|t }} / {{ cycle_labels[service.billingCycle]|default(service.billingCycle)|t }}</td>
+                <td data-label="{{ 'Status'|t }}"><span class="badge {{ a.status|status_class }}">{{ a.status|humanize|t }}</span></td>
+                <td class="text-right nowrap" data-label="{{ 'Price'|t }}">{{ a.recurring_amount|money(a.currency) }} {{ 'net'|t }} / {{ cycle_labels[service.billingCycle]|default(service.billingCycle)|t }}</td>
                 <td class="actions">
                     {% if may_manage and a.cancel_at is empty and a.status in ['pending_payment', 'pending', 'active', 'failed'] %}<a class="btn btn-sm btn-outline" href="/services/{{ service.id }}/addons/{{ a.id }}/cancel">{{ a.status == 'pending_payment' ? 'Withdraw booking'|t : 'Cancel'|t }}</a>{% endif %}
                     {% if may_manage and a.cancel_at and a.status in ['pending', 'active', 'failed'] and a.cancel_at > now %}<form method="post" action="/services/{{ service.id }}/addons/{{ a.id }}/cancel/withdraw" class="inline">{{ csrf_field() }}<button class="btn btn-sm btn-outline" type="submit">{{ 'Take back cancellation'|t }}</button></form>{% endif %}
                 </td>
             </tr>
         {% else %}
-            <tr><td colspan="4" class="empty">{{ 'No add-ons booked yet.'|t }}</td></tr>
+            {{ nxe.row(4, {icon: 'plus', title: 'No add-ons booked yet'|t}) }}
         {% endfor %}
         </tbody>
     </table></div>
@@ -54,7 +55,7 @@
 </div>
 {% endif %}
 {% if cycle_change is defined and cycle_change %}
-<div class="card mt-2 p-service-cycle">
+<div class="card p-service-cycle">
     <div class="card-header"><h2>{{ 'Billing cycle'|t }}</h2></div>
     <div class="card-body">
         {% if cycle_change.pending %}

@@ -1,23 +1,28 @@
 {% extends 'layouts/customer.twig' %}
 {% import 'macros/forms.twig' as f %}
+{% import 'macros/ui.twig' as ui %}
+{% import 'macros/empty.twig' as nxe %}
 {% block title %}{{ 'Snapshots'|t }} · {{ service.name }}{% endblock %}
+{% set breadcrumbs = [{label: 'My services'|t, href: '/services'}, {label: service.name, href: '/services/' ~ service.id}, {label: 'Snapshots'|t}] %}
+{% block page_header %}
+{% set header_actions %}{% if not blocker and not error and snapshots|length < max %}<a class="btn btn-primary" href="#snapshot-form">{{ 'Create a snapshot'|t }}</a>{% endif %}{% endset %}
+{{ ui.page_header({title: 'Snapshots'|t, subtitle: service.name}, header_actions|trim ? header_actions : null) }}
+{% endblock %}
 {% block content %}
-<div class="page-header"><div><h1>{{ 'Snapshots'|t }}</h1><p class="muted">{{ service.name }} · <a href="/services/{{ service.id }}">&larr; {{ 'Back to the service'|t }}</a></p></div></div>
-
 <div class="alert alert-info">{{ 'A snapshot saves the state of the server\'s disks. Rolling back restores that state and discards every change made since. Snapshots are not a replacement for backups: they are stored on the same storage as the server.'|t }}</div>
 {% if error %}<div class="alert alert-warning">{{ error|t }}</div>{% endif %}
 {% if blocker %}<div class="alert alert-warning">{{ blocker|t }}</div>{% endif %}
 
 <div class="card">
     <div class="card-header"><h2>{{ 'Snapshots'|t }}</h2><span class="muted small">{{ ':count of :max'|t({count: snapshots|length, max: max}) }}</span></div>
-    <div class="table-wrap"><table class="table">
-        <thead><tr><th>{{ 'Name'|t }}</th><th>{{ 'Description'|t }}</th><th>{{ 'Created'|t }}</th><th></th></tr></thead>
+    <div class="table-wrap"><table class="table ui-table ui-table--stack">
+        <thead><tr><th scope="col">{{ 'Name'|t }}</th><th scope="col" data-priority="2">{{ 'Description'|t }}</th><th scope="col">{{ 'Created'|t }}</th><th scope="col"><span class="sr-only">{{ 'Actions'|t }}</span></th></tr></thead>
         <tbody>
         {% for s in snapshots %}
             <tr>
-                <td class="mono">{{ s.name }}</td>
-                <td class="small">{{ s.description }}</td>
-                <td>{{ s.snaptime > 0 ? s.snaptime|date('Y-m-d H:i') ~ ' UTC' : '–' }}</td>
+                <td class="mono" data-label="{{ 'Name'|t }}">{{ s.name }}</td>
+                <td class="small" data-label="{{ 'Description'|t }}" data-priority="2">{{ s.description }}</td>
+                <td data-label="{{ 'Created'|t }}">{{ s.snaptime > 0 ? s.snaptime|date('Y-m-d H:i') ~ ' UTC' : '–' }}</td>
                 <td class="actions">{% if not blocker and not error %}
                     {% if s.restorable|default(true) %}
                     <form method="post" action="/services/{{ service.id }}/snapshots/rollback" class="inline" data-confirm="{{ 'Roll the server back to this snapshot? The current state of the server is overwritten; all changes since the snapshot are lost.'|t }}">
@@ -35,14 +40,14 @@
                 {% endif %}</td>
             </tr>
         {% else %}
-            <tr><td colspan="4" class="muted">{{ 'There are no snapshots yet.'|t }}</td></tr>
+            {{ nxe.row(4, {icon: 'database', title: 'No snapshots yet'|t, text: 'The first snapshot saves the current state of the disks.'|t}) }}
         {% endfor %}
         </tbody>
     </table></div>
 </div>
 
 {% if not blocker and not error and snapshots|length < max %}
-<div class="card">
+<div class="card" id="snapshot-form">
     <div class="card-header"><h2>{{ 'Create a snapshot'|t }}</h2></div>
     <div class="card-body">
         <form method="post" action="/services/{{ service.id }}/snapshots" novalidate>
@@ -60,14 +65,14 @@
 {% if tasks|length > 0 %}
 <div class="card">
     <div class="card-header"><h2>{{ 'Recent tasks'|t }}</h2></div>
-    <div class="table-wrap"><table class="table">
-        <thead><tr><th>{{ 'Requested'|t }}</th><th>{{ 'Action'|t }}</th><th>{{ 'Snapshot'|t }}</th><th>{{ 'Status'|t }}</th></tr></thead>
+    <div class="table-wrap"><table class="table ui-table ui-table--stack">
+        <thead><tr><th scope="col">{{ 'Requested'|t }}</th><th scope="col">{{ 'Action'|t }}</th><th scope="col" data-priority="2">{{ 'Snapshot'|t }}</th><th scope="col">{{ 'Status'|t }}</th></tr></thead>
         <tbody>{% for t in tasks %}
             <tr>
-                <td>{{ t.created_at|dt }}</td>
-                <td>{{ {'create': 'Create', 'rollback': 'Roll back', 'delete': 'Delete'}[t.action]|default(t.action)|t }}</td>
-                <td class="mono">{{ t.snapshot }}</td>
-                <td><span class="badge {{ t.status == 'done' ? 'badge-success' : (t.status == 'failed' ? 'badge-danger' : 'badge-info') }}">{{ {'queued': 'queued', 'running': 'running', 'done': 'done', 'failed': 'failed'}[t.status]|default(t.status)|t }}</span>{% if t.needs_review|default(0) %}<div class="small muted">{{ 'The server stays stopped until our support team has checked its configuration.'|t }}</div>{% elseif t.status == 'failed' %}<div class="small muted">{{ 'The task failed. Please try again or contact support.'|t }}</div>{% endif %}</td>
+                <td data-label="{{ 'Requested'|t }}">{{ t.created_at|dt }}</td>
+                <td data-label="{{ 'Action'|t }}">{{ {'create': 'Create', 'rollback': 'Roll back', 'delete': 'Delete'}[t.action]|default(t.action)|t }}</td>
+                <td class="mono" data-label="{{ 'Snapshot'|t }}" data-priority="2">{{ t.snapshot }}</td>
+                <td data-label="{{ 'Status'|t }}"><span class="badge {{ t.status == 'done' ? 'badge-success' : (t.status == 'failed' ? 'badge-danger' : 'badge-info') }}">{{ {'queued': 'queued', 'running': 'running', 'done': 'done', 'failed': 'failed'}[t.status]|default(t.status)|t }}</span>{% if t.needs_review|default(0) %}<div class="small muted">{{ 'The server stays stopped until our support team has checked its configuration.'|t }}</div>{% elseif t.status == 'failed' %}<div class="small muted">{{ 'The task failed. Please try again or contact support.'|t }}</div>{% endif %}</td>
             </tr>
         {% endfor %}</tbody>
     </table></div>

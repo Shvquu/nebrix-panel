@@ -1,0 +1,47 @@
+/*
+ * Nebrix – sign-in, registration, password and contract pages (layouts/auth.twig).
+ * Loaded by the auth layout only; the split layout is unchanged, everything is
+ * drawn with the ui.css tokens (light + dark).
+ */
+
+.auth { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); background: var(--ui-bg); }
+
+/* ------------------------------------------------------------ brand panel */
+.auth-aside { position: relative; overflow: hidden; isolation: isolate; background: var(--ui-gradient); color: var(--ui-on-accent); padding: 3rem; display: flex; flex-direction: column; justify-content: space-between; gap: 2rem; }
+.auth-aside::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(circle at 85% 15%, rgba(255, 255, 255, .18), transparent 45%), radial-gradient(circle at 10% 90%, rgba(0, 0, 0, .22), transparent 50%); }
+.auth-aside .sidebar-brand { color: var(--ui-on-accent); }
+.auth-aside .brand-mark { background: rgba(255, 255, 255, .18); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
+.auth-aside h2 { font-size: var(--ui-text-2xl); line-height: 1.15; margin: 2rem 0 .5rem; color: var(--ui-on-accent); letter-spacing: -.02em; }
+.auth-aside p { color: color-mix(in srgb, var(--ui-on-accent) 80%, transparent); max-width: 460px; font-size: var(--ui-text-md); margin: 0; }
+.legal-links { display: flex; gap: .35rem 1rem; font-size: var(--ui-text-sm); flex-wrap: wrap; }
+.legal-links a { color: color-mix(in srgb, var(--ui-on-accent) 78%, transparent); border-radius: var(--ui-radius-sm); }
+.legal-links a:hover, .legal-links a:focus-visible { color: var(--ui-on-accent); text-decoration: underline; }
+.legal-links a:focus-visible { outline: 2px solid var(--ui-on-accent); outline-offset: 2px; }
+
+/* ------------------------------------------------------------ form panel */
+.auth-main { display: flex; align-items: center; justify-content: center; padding: 2rem 16px; }
+.auth-card { width: 100%; max-width: 440px; background: var(--ui-card); border: 1px solid var(--ui-border); border-radius: var(--ui-radius-xl); box-shadow: var(--ui-shadow-md); padding: 2rem; }
+.auth-card h1 { font-size: var(--ui-text-xl); margin-bottom: .35rem; }
+.auth-card h1 + .muted { margin-top: 0; margin-bottom: 1.25rem; }
+.auth-card form { margin-top: 1rem; }
+.auth-card .btn-block { margin-top: .5rem; }
+.auth-card .mt-2 { margin-top: .75rem; }
+.auth-card .alert { margin-bottom: 1rem; }
+.auth-card dl.details { margin-top: 1rem; }
+.auth-links { display: flex; justify-content: space-between; gap: .5rem 1rem; flex-wrap: wrap; font-size: var(--ui-text-sm); margin-top: 1.25rem; }
+.auth-links a { color: var(--ui-link); font-weight: 500; }
+.auth-card__brand { display: none; align-items: center; gap: .6rem; font-weight: 700; margin-bottom: 1.25rem; color: var(--ui-text); }
+.auth-card__brand img { max-height: 28px; max-width: 150px; }
+
+@media (max-width: 900px) {
+  .auth { grid-template-columns: 1fr; align-content: start; }
+  .auth-aside { display: none; }
+  .auth-main { padding: 1.25rem 16px 2rem; align-items: flex-start; }
+  .auth-card { padding: 1.5rem 1.25rem; }
+  .auth-card__brand { display: flex; }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .auth-aside::before { display: none; }
+}

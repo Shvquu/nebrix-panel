@@ -8,6 +8,7 @@
     <script src="{{ asset('js/ui/shell.js') }}" defer></script>
     <script src="{{ asset('js/ui/menu.js') }}" defer></script>
     <script src="{{ asset('js/ui/tooltip.js') }}" defer></script>
+    <script src="{{ asset('js/ui/confirm.js') }}" defer></script>
     <script src="{{ asset('js/shell/palette.js') }}" defer></script>
     <script src="{{ asset('js/shell/navigation.js') }}" defer></script>
     <script src="{{ asset('js/shell/notifications.js') }}" defer></script>
@@ -44,5 +45,6 @@
     fallback: can('customers.view') ? {label: 'Search all customers for “:query”'|t, href: '/admin/customers?search=:query'} : null,
     placeholder: 'Search customers, services, invoices …'|t
 } %}
+{% include 'partials/ui/confirm.twig' %}
 {% include 'partials/ui/icon_templates.twig' %}
 {% endblock %}
