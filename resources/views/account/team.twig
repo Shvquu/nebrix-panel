@@ -1,97 +1,125 @@
 {% extends 'layouts/customer.twig' %}
 {% import 'macros/forms.twig' as f %}
+{% import 'macros/ui.twig' as ui %}
+{% import 'macros/icons.twig' as i %}
+{% set breadcrumbs = [{label: 'Dashboard'|t, href: '/dashboard'}, {label: 'Account'|t, href: '/account/profile'}, {label: 'Team'|t}] %}
 {% block title %}{{ 'Team'|t }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ asset('css/account.css') }}">{% endblock %}
+{% block page_header %}
+{{ ui.page_header({title: 'Team'|t, subtitle: 'Give colleagues access to your services without sharing your password. Cancellations, orders, payment methods and account settings stay with you.'|t}) }}
+{% include 'partials/ui/account_nav.twig' %}
+{% endblock %}
 {% block content %}{% import 'macros/empty.twig' as nxe %}
-<div class="page-header"><div><h1>{{ 'Team'|t }}</h1><p class="muted">{{ 'Give colleagues access to your services without sharing your password. Cancellations, orders, payment methods and account settings stay with you.'|t }}</p></div></div>
-
-<div class="card">
-    <div class="card-header"><h2>{{ 'Team members'|t }}</h2></div>
-    <div class="table-wrap">
-        <table class="table">
-            <thead><tr><th>{{ 'Member'|t }}</th><th>{{ 'Permissions'|t }}</th><th>{{ 'Services'|t }}</th><th>{{ 'Status'|t }}</th><th></th></tr></thead>
-            <tbody>
+<div class="acct-grid acct-grid--aside">
+<div class="acct-stack">
+    <section class="ui-card" aria-labelledby="team-members">
+        <div class="ui-card__header"><h2 id="team-members" class="acct-card-title">{{ i.icon('users') }} {{ 'Team members'|t }}</h2><span class="ui-badge" data-tone="neutral">{{ members|length }}</span></div>
+        {% if members is empty %}
+        <div class="ui-card__body">{{ nxe.state({icon: 'users', title: 'You have not invited anyone yet.'|t, text: 'Invite colleagues below and choose which services they may see and manage.'|t}) }}</div>
+        {% else %}
+        <ul class="acct-members">
             {% for m in members %}
-                <tr>
-                    <td>{% if m.member_id %}{{ (m.first_name ~ ' ' ~ m.last_name)|trim ?: m.member_email }}<div class="small muted">{{ m.member_email }}</div>{% else %}{{ m.email }}{% endif %}</td>
-                    <td class="small">{% for p in m.permission_list %}{{ permissions[p]|t }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
-                    <td class="small">{% if m.all_services %}{{ 'All services'|t }}{% else %}{{ ':count selected'|t({count: m.service_list|length}) }}{% endif %}</td>
-                    <td>{% if m.status == 'active' %}<span class="badge badge-success">{{ 'active'|t }}</span>{% else %}<span class="badge badge-info">{{ 'invited'|t }}</span>{% endif %}</td>
-                    <td class="actions">
-                        <details>
-                            <summary class="btn btn-sm btn-outline">{{ 'Edit'|t }}</summary>
-                            <form method="post" action="/account/team/{{ m.id }}/update" class="mt-1">
-                                {{ csrf_field() }}
+            {% set name = m.member_id ? ((m.first_name ~ ' ' ~ m.last_name)|trim ?: m.member_email) : m.email %}
+            <li class="acct-member">
+                <div class="acct-member__head">
+                    <span class="ui-avatar" aria-hidden="true">{{ name|first|upper }}</span>
+                    <div class="acct-member__who"><strong>{{ name }}</strong>{% if m.member_id %}<span class="ui-text-xs ui-text-2">{{ m.member_email }}</span>{% endif %}</div>
+                    {% if m.status == 'active' %}<span class="ui-badge" data-tone="success">{{ 'active'|t }}</span>{% else %}<span class="ui-badge" data-tone="info">{{ 'invited'|t }}</span>{% endif %}
+                </div>
+                <dl class="acct-member__facts">
+                    <div><dt>{{ 'Permissions'|t }}</dt><dd>{% for p in m.permission_list %}<span class="ui-badge" data-tone="neutral">{{ permissions[p]|t }}</span> {% else %}–{% endfor %}</dd></div>
+                    <div><dt>{{ 'Services'|t }}</dt><dd>{% if m.all_services %}{{ 'All services'|t }}{% else %}{{ ':count selected'|t({count: m.service_list|length}) }}{% endif %}</dd></div>
+                </dl>
+                <div class="acct-member__actions">
+                    <details class="ui-details">
+                        <summary class="ui-btn ui-btn--sm">{{ i.icon('pencil') }} {{ 'Edit'|t }}</summary>
+                        <form method="post" action="/account/team/{{ m.id }}/update" class="acct-member__edit">
+                            {{ csrf_field() }}
+                            <fieldset class="ui-fieldset ui-fieldset--plain">
+                                <legend>{{ 'Permissions'|t }}</legend>
+                                <div class="acct-checks">
                                 {% for key, label in permissions %}
                                 <label class="checkbox"><input type="checkbox" name="permissions[]" value="{{ key }}"{% if key in m.permission_list %} checked{% endif %}><span>{{ label|t }}</span></label>
                                 {% endfor %}
+                                </div>
+                            </fieldset>
+                            <fieldset class="ui-fieldset ui-fieldset--plain">
+                                <legend>{{ 'Services'|t }}</legend>
+                                <div class="acct-checks">
                                 <label class="checkbox"><input type="checkbox" name="all_services" value="1"{% if m.all_services %} checked{% endif %}><span>{{ 'All services, including future ones'|t }}</span></label>
                                 {% for s in services %}
                                 <label class="checkbox"><input type="checkbox" name="services[]" value="{{ s.id }}"{% if s.id in m.service_list %} checked{% endif %}><span>{{ s.name }}</span></label>
                                 {% endfor %}
-                                <button class="btn btn-sm btn-primary" type="submit">{{ 'Save'|t }}</button>
-                            </form>
-                        </details>
-                        <form method="post" action="/account/team/{{ m.id }}/remove" class="inline" data-confirm="{{ 'Remove this team member? Access ends immediately.'|t }}">
-                            {{ csrf_field() }}
-                            <button class="btn btn-sm btn-danger" type="submit">{{ 'Remove'|t }}</button>
+                                </div>
+                            </fieldset>
+                            <button class="ui-btn ui-btn--sm ui-btn--primary" type="submit">{{ 'Save'|t }}</button>
                         </form>
-                    </td>
-                </tr>
-            {% else %}
-                {{ nxe.row(5, {icon: 'users', title: 'You have not invited anyone yet.'|t, text: 'Invite colleagues below and choose which services they may see and manage.'|t}) }}
+                    </details>
+                    <form method="post" action="/account/team/{{ m.id }}/remove" class="inline" data-confirm="{{ 'Remove this team member? Access ends immediately.'|t }}" data-confirm-tone="danger" data-confirm-ok="{{ 'Remove'|t }}">
+                        {{ csrf_field() }}
+                        <button class="ui-btn ui-btn--sm ui-btn--danger" type="submit">{{ i.icon('trash') }} {{ 'Remove'|t }}</button>
+                    </form>
+                </div>
+            </li>
             {% endfor %}
-            </tbody>
-        </table>
-    </div>
+        </ul>
+        {% endif %}
+    </section>
+
+    {% if memberships is not empty %}
+    <section class="ui-card" aria-labelledby="team-memberships">
+        <div class="ui-card__header"><h2 id="team-memberships" class="acct-card-title">{{ i.icon('log-in') }} {{ 'Accounts I am a member of'|t }}</h2></div>
+        <div class="ui-table-wrap">
+            <table class="ui-table ui-table--stack table">
+                <caption class="sr-only">{{ 'Accounts I am a member of'|t }}</caption>
+                <thead><tr><th scope="col">{{ 'Account'|t }}</th><th scope="col">{{ 'Permissions'|t }}</th><th scope="col"><span class="sr-only">{{ 'Actions'|t }}</span></th></tr></thead>
+                <tbody>
+                {% for m in memberships %}
+                    <tr>
+                        <td data-label="{{ 'Account'|t }}">{{ m.company ?: (m.first_name ~ ' ' ~ m.last_name)|trim ?: m.owner_email }}</td>
+                        <td data-label="{{ 'Permissions'|t }}">{% for p in m.permission_list %}<span class="ui-badge" data-tone="neutral">{{ permissions[p]|t }}</span> {% endfor %}</td>
+                        <td class="actions">
+                            <form method="post" action="/account/team/memberships/{{ m.id }}/leave" data-confirm="{{ 'Leave this account? You lose access to its services.'|t }}" data-confirm-tone="danger" data-confirm-ok="{{ 'Leave'|t }}">
+                                {{ csrf_field() }}
+                                <button class="ui-btn ui-btn--sm" type="submit">{{ i.icon('log-out') }} {{ 'Leave'|t }}</button>
+                            </form>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {% endif %}
 </div>
 
-<div class="card">
-    <div class="card-header"><h2>{{ 'Invite a team member'|t }}</h2></div>
-    <div class="card-body">
+<aside class="ui-card" aria-labelledby="team-invite">
+    <div class="ui-card__header"><h2 id="team-invite" class="acct-card-title">{{ i.icon('plus') }} {{ 'Invite a team member'|t }}</h2></div>
+    <div class="ui-card__body">
         <form method="post" action="/account/team" novalidate>
             {{ csrf_field() }}
-            {{ f.input('email', 'E-mail address', '', 'email', {required: true, maxlength: 190, help: 'The person signs in with their own account (or registers with this address) and accepts the invitation.'}) }}
-            <div class="form-row">
-                <label>{{ 'Permissions'|t }}</label>
+            {{ f.input('email', 'E-mail address', '', 'email', {required: true, maxlength: 190, autocomplete: 'off', help: 'The person signs in with their own account (or registers with this address) and accepts the invitation.'}) }}
+            <fieldset class="ui-fieldset ui-fieldset--plain form-row">
+                <legend>{{ 'Permissions'|t }}</legend>
+                <div class="acct-checks">
                 {% for key, label in permissions %}
                 <label class="checkbox"><input type="checkbox" name="permissions[]" value="{{ key }}"{% if key == 'services.view' %} checked{% endif %}><span>{{ label|t }}</span></label>
                 {% endfor %}
-            </div>
-            <div class="form-row">
-                <label>{{ 'Services'|t }}</label>
+                </div>
+            </fieldset>
+            <fieldset class="ui-fieldset ui-fieldset--plain form-row">
+                <legend>{{ 'Services'|t }}</legend>
+                <div class="acct-checks">
                 <label class="checkbox"><input type="checkbox" name="all_services" value="1" checked><span>{{ 'All services, including future ones'|t }}</span></label>
                 {% for s in services %}
-                <label class="checkbox"><input type="checkbox" name="services[]" value="{{ s.id }}"><span>{{ s.name }} <span class="small muted">{{ s.category|humanize|t }}</span></span></label>
+                <label class="checkbox"><input type="checkbox" name="services[]" value="{{ s.id }}"><span>{{ s.name }} <span class="ui-text-xs ui-text-2">{{ s.category|humanize|t }}</span></span></label>
                 {% endfor %}
+                </div>
                 <div class="help">{{ 'Untick "All services" to share only the services you select.'|t }}</div>
-            </div>
-            <button class="btn btn-primary" type="submit">{{ 'Send invitation'|t }}</button>
+            </fieldset>
+            <button class="ui-btn ui-btn--primary" type="submit">{{ i.icon('mail') }} {{ 'Send invitation'|t }}</button>
         </form>
     </div>
+</aside>
 </div>
-
-{% if memberships is not empty %}
-<div class="card">
-    <div class="card-header"><h2>{{ 'Accounts I am a member of'|t }}</h2></div>
-    <div class="table-wrap">
-        <table class="table">
-            <thead><tr><th>{{ 'Account'|t }}</th><th>{{ 'Permissions'|t }}</th><th></th></tr></thead>
-            <tbody>
-            {% for m in memberships %}
-                <tr>
-                    <td>{{ m.company ?: (m.first_name ~ ' ' ~ m.last_name)|trim ?: m.owner_email }}</td>
-                    <td class="small">{% for p in m.permission_list %}{{ permissions[p]|t }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
-                    <td class="actions">
-                        <form method="post" action="/account/team/memberships/{{ m.id }}/leave" data-confirm="{{ 'Leave this account? You lose access to its services.'|t }}">
-                            {{ csrf_field() }}
-                            <button class="btn btn-sm btn-outline" type="submit">{{ 'Leave'|t }}</button>
-                        </form>
-                    </td>
-                </tr>
-            {% endfor %}
-            </tbody>
-        </table>
-    </div>
-</div>
-{% endif %}
 {% endblock %}

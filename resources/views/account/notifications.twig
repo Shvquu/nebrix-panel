@@ -1,36 +1,55 @@
 {% extends 'layouts/customer.twig' %}
-{% block title %}{{ 'Notifications'|t }}{% endblock %}
+{% import 'macros/forms.twig' as f %}
+{% import 'macros/ui.twig' as ui %}
+{% import 'macros/icons.twig' as i %}
+{% set breadcrumbs = [{label: 'Dashboard'|t, href: '/dashboard'}, {label: 'Account'|t, href: '/account/profile'}, {label: 'E-mail settings'|t}] %}
+{% block title %}{{ 'E-mail settings'|t }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ asset('css/account.css') }}">{% endblock %}
+{% block page_header %}
+{{ ui.page_header({title: 'E-mail settings'|t, subtitle: 'Choose which messages you receive by e-mail.'|t}) }}
+{% include 'partials/ui/account_nav.twig' %}
+{% endblock %}
 {% block content %}
-<div class="page-header"><div><h1>{{ 'Notifications'|t }}</h1><p class="muted">{{ 'Choose which messages you receive by e-mail.'|t }}</p></div></div>
+<div class="acct-grid acct-grid--aside">
 <form method="post" action="/account/notifications" novalidate>
     {{ csrf_field() }}
-    <div class="card">
-        <div class="table-wrap"><table class="table">
-            <thead><tr><th>{{ 'Event'|t }}</th><th>{{ 'E-mail'|t }}</th>{% if discord_available %}<th>{{ 'Discord direct message'|t }}</th>{% endif %}</tr></thead>
-            <tbody>
+    <div class="ui-card">
+        <div class="ui-card__header"><h2 class="acct-card-title">{{ i.icon('bell') }} {{ 'Notifications'|t }}</h2></div>
+        <div class="acct-events">
             {% for key, event in events %}
-                <tr>
-                    <td><strong>{{ event.label|t }}</strong><div class="small muted">{{ event.help|t }}</div></td>
-                    <td>
-                        {% if event.mandatory %}
-                            <label class="checkbox"><input type="checkbox" checked disabled> <span class="badge badge-neutral">{{ 'always sent'|t }}</span></label>
-                        {% else %}
-                            <label class="checkbox"><input type="checkbox" name="email[]" value="{{ key }}"{% if choices[key].email %} checked{% endif %}> <span class="sr-only">{{ event.label|t }}</span></label>
-                        {% endif %}
-                    </td>
-                    {% if discord_available %}
-                    <td><label class="checkbox"><input type="checkbox" name="discord[]" value="{{ key }}"{% if choices[key].discord %} checked{% endif %}{% if not discord_linked %} disabled{% endif %}> <span class="sr-only">{{ event.label|t }}</span></label></td>
+            <fieldset class="acct-event">
+                <legend class="acct-event__label">{{ event.label|t }}</legend>
+                <p class="acct-event__help">{{ event.help|t }}</p>
+                <div class="acct-event__controls">
+                    {% if event.mandatory %}
+                        <label class="ui-switch is-disabled"><input type="checkbox" role="switch" checked disabled><span class="ui-switch__track" aria-hidden="true"></span><span class="ui-switch__label">{{ 'E-mail'|t }} <span class="ui-badge" data-tone="neutral">{{ 'always sent'|t }}</span></span></label>
+                    {% else %}
+                        {{ f.switch('email[]', 'E-mail', choices[key].email, {value: key}) }}
                     {% endif %}
-                </tr>
+                    {% if discord_available %}
+                        {{ f.switch('discord[]', 'Discord direct message', choices[key].discord, {value: key, disabled: not discord_linked}) }}
+                    {% endif %}
+                </div>
+            </fieldset>
             {% endfor %}
-            </tbody>
-        </table></div>
-        <div class="card-body">
-            <p class="small muted">{{ 'Some e-mails are always sent because they are legally required or protect your account: invoices, payment reminders, security notices (e.g. password changes and sign-in alerts), account e-mails (verification, password reset) and confirmations of contract declarations such as cancellations.'|t }}</p>
-            {% if discord_available and not discord_linked %}<p class="small muted">{{ 'Link your Discord account on the dashboard to receive direct messages.'|t }}</p>{% endif %}
-            {% if discord_available and discord_linked %}<p class="small muted">{{ 'Discord only delivers direct messages while you are on our Discord server and accept direct messages from its members.'|t }}</p>{% endif %}
         </div>
-        <div class="card-footer"><button class="btn btn-primary" type="submit">{{ 'Save'|t }}</button></div>
+        <div class="ui-card__body">
+            <p class="acct-form-note">{{ 'Some e-mails are always sent because they are legally required or protect your account: invoices, payment reminders, security notices (e.g. password changes and sign-in alerts), account e-mails (verification, password reset) and confirmations of contract declarations such as cancellations.'|t }}</p>
+            {% if discord_available and not discord_linked %}<p class="acct-form-note">{{ 'Link your Discord account on the dashboard to receive direct messages.'|t }}</p>{% endif %}
+            {% if discord_available and discord_linked %}<p class="acct-form-note">{{ 'Discord only delivers direct messages while you are on our Discord server and accept direct messages from its members.'|t }}</p>{% endif %}
+        </div>
+        <div class="ui-card__footer ui-actions"><button class="ui-btn ui-btn--primary" type="submit">{{ 'Save'|t }}</button></div>
     </div>
 </form>
+<aside class="acct-stack">
+    <div class="ui-card">
+        <div class="ui-card__header"><h2 class="acct-card-title">{{ i.icon('mail') }} {{ 'More e-mail settings'|t }}</h2></div>
+        <div class="ui-card__body acct-linkcards acct-linkcards--column">
+            {% if setting('newsletter.enabled') or setting('reviews.enabled') %}<a class="ui-card ui-linkcard" href="/account/communication"><span class="ui-linkcard__icon">{{ i.icon('sparkles') }}</span><span class="ui-linkcard__body"><strong>{{ 'Newsletter & reviews'|t }}</strong><span>{{ 'Optional e-mails such as the newsletter and review invitations.'|t }}</span></span>{{ i.icon('chevron-right') }}</a>{% endif %}
+            <a class="ui-card ui-linkcard" href="/notifications"><span class="ui-linkcard__icon">{{ i.icon('bell') }}</span><span class="ui-linkcard__body"><strong>{{ 'Notification center'|t }}</strong><span>{{ 'They appear here even if you switched the e-mail off.'|t }}</span></span>{{ i.icon('chevron-right') }}</a>
+            <a class="ui-card ui-linkcard" href="/account/profile"><span class="ui-linkcard__icon">{{ i.icon('user') }}</span><span class="ui-linkcard__body"><strong>{{ 'E-mail address'|t }}</strong><span>{{ auth_user.email }}</span></span>{{ i.icon('chevron-right') }}</a>
+        </div>
+    </div>
+</aside>
+</div>
 {% endblock %}

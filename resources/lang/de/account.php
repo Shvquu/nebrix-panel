@@ -56,4 +56,12 @@ return [
     'Scan the QR code we show you and confirm with the 6-digit code.' => 'Scannen Sie den angezeigten QR-Code und bestätigen Sie mit dem 6-stelligen Code.',
     'Store the recovery codes in a safe place.' => 'Bewahren Sie die Wiederherstellungscodes an einem sicheren Ort auf.',
     ':n sessions' => ':n Sitzungen',
+
+    // Team, e-mail settings, newsletter & reviews
+    'Team members' => 'Teammitglieder',
+    'Actions' => 'Aktionen',
+    'More e-mail settings' => 'Weitere E-Mail-Einstellungen',
+    'Optional e-mails' => 'Optionale E-Mails',
+    'Receive the newsletter' => 'Newsletter erhalten',
+    'Receive review invitations' => 'Bewertungseinladungen erhalten',
 ];
