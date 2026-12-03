@@ -122,8 +122,6 @@ dl.details dd { margin: 0; word-break: break-word; }
 .p-mini-btn .icon { width: 16px; height: 16px; }
 
 
-.p-empty { display: flex; align-items: center; justify-content: space-between; gap: 1rem 2rem; padding: 1.4rem 1.6rem; flex-wrap: wrap; }
-.p-empty-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
 
 .p-services { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1rem; }
 .p-service { display: block; padding: 1rem 1.15rem; color: var(--text); transition: transform .15s ease, border-color .15s ease; }

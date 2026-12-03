@@ -48,9 +48,14 @@ class ServiceCards
      * The service list of a user: own and shared services, filtered by a
      * search text and a tag (both optional).
      *
-     * @return array{services: list<Service>, shared: list<array{service: Service, owner: string, permissions: list<string>}>, cards: list<array<string, mixed>>, shared_cards: list<array<string, mixed>>, tags: list<string>, q: string, tag: string, total: int, label_colors: array<string, string>}
+     * The service list: own and shared services as cards, filtered by
+     * search text, tag, category (ServiceCategories key) and status
+     * (STATUS_FILTERS key). The filters work on the loaded cards, so they
+     * add no statement.
+     *
+     * @return array{services: list<Service>, shared: list<array{service: Service, owner: string, permissions: list<string>}>, cards: list<array<string, mixed>>, shared_cards: list<array<string, mixed>>, tags: list<string>, q: string, tag: string, category: string, status: string, categories: list<array{key: string, label: string, count: int}>, statuses: list<array{key: string, label: string, count: int}>, filtered: bool, total: int, label_colors: array<string, string>}
      */
-    public function listing(User $user, string $search = '', string $tag = ''): array
+    public function listing(User $user, string $search = '', string $tag = '', string $category = '', string $status = ''): array
     {
         $services = $this->services->forUser($user->id);
         $shared = $this->team->sharedServices($user);
@@ -58,38 +63,82 @@ class ServiceCards
         $sharedCards = $this->buildShared($shared);
 
         $tags = [];
+        $categoryCounts = [];
         foreach ([...$cards, ...$sharedCards] as $card) {
             foreach ($card['tags'] as $name) {
                 $tags[mb_strtolower($name)] ??= $name;
             }
+            $key = ServiceCategories::keyOf((string) $card['category']);
+            $categoryCounts[$key] = ($categoryCounts[$key] ?? 0) + 1;
         }
         uasort($tags, 'strnatcasecmp');
         $search = mb_substr(trim($search), 0, 100);
         $tag = isset($tags[mb_strtolower(trim($tag))]) ? $tags[mb_strtolower(trim($tag))] : '';
+        $category = ServiceCategories::exists($category) ? $category : '';
+        $status = isset(self::STATUS_FILTERS[$status]) ? $status : '';
+
+        // The status chips count the services of the current search, tag and category (every status).
+        $own = self::filter($cards, $search, $tag, $category);
+        $foreign = self::filter($sharedCards, $search, $tag, $category);
+        $statuses = [['key' => '', 'label' => 'All', 'count' => count($own) + count($foreign)]];
+        foreach (self::STATUS_FILTERS as $key => $filter) {
+            $count = count(self::filter([...$own, ...$foreign], '', '', '', $key));
+            if ($count > 0 || $key === $status) {
+                $statuses[] = ['key' => $key, 'label' => $filter['label'], 'count' => $count];
+            }
+        }
+        $categories = [];
+        foreach (ServiceCategories::TILES as $key => $tile) {
+            if (($categoryCounts[$key] ?? 0) > 0 || $key === $category) {
+                $categories[] = ['key' => $key, 'label' => $tile['label'], 'count' => $categoryCounts[$key] ?? 0];
+            }
+        }
 
         return [
             'services' => $services,
             'shared' => $shared,
-            'cards' => self::filter($cards, $search, $tag),
-            'shared_cards' => self::filter($sharedCards, $search, $tag),
+            'cards' => self::filter($own, '', '', '', $status),
+            'shared_cards' => self::filter($foreign, '', '', '', $status),
             'tags' => array_values($tags),
             'q' => $search,
             'tag' => $tag,
+            'category' => $category,
+            'status' => $status,
+            'categories' => $categories,
+            'statuses' => $statuses,
+            'filtered' => $search !== '' || $tag !== '' || $category !== '' || $status !== '',
             'total' => count($cards) + count($sharedCards),
             'label_colors' => ServiceLabels::COLOR_NAMES,
         ];
     }
 
+    /** Status filter of the service list: key => label and the service statuses it covers. */
+    public const STATUS_FILTERS = [
+        'active' => ['label' => 'Active', 'statuses' => [Service::STATUS_ACTIVE]],
+        'suspended' => ['label' => 'Suspended', 'statuses' => [Service::STATUS_SUSPENDED]],
+        'pending' => ['label' => 'Pending', 'statuses' => [Service::STATUS_PENDING, Service::STATUS_PROVISIONING, Service::STATUS_FAILED]],
+        'cancelled' => ['label' => 'Ended', 'statuses' => [Service::STATUS_CANCELLED, Service::STATUS_TERMINATED]],
+    ];
+
     /**
      * @param list<array<string, mixed>> $cards
+     * @param string $category ServiceCategories key ('' = all)
+     * @param string $status STATUS_FILTERS key ('' = all)
      * @return list<array<string, mixed>>
      */
-    public static function filter(array $cards, string $search, string $tag): array
+    public static function filter(array $cards, string $search, string $tag, string $category = '', string $status = ''): array
     {
         $needle = mb_strtolower(trim($search));
+        $statuses = self::STATUS_FILTERS[$status]['statuses'] ?? null;
 
-        return array_values(array_filter($cards, static function (array $card) use ($needle, $tag): bool {
+        return array_values(array_filter($cards, static function (array $card) use ($needle, $tag, $category, $statuses): bool {
             if ($tag !== '' && !in_array(mb_strtolower($tag), array_map('mb_strtolower', $card['tags']), true)) {
+                return false;
+            }
+            if ($category !== '' && ServiceCategories::keyOf((string) $card['category']) !== $category) {
+                return false;
+            }
+            if ($statuses !== null && !in_array($card['service']->status, $statuses, true)) {
                 return false;
             }
 

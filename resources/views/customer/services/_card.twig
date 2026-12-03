@@ -1,6 +1,5 @@
 {# Service card (service list and dashboard). Params: card (Nebrix\Dashboard\ServiceCards), compact (bool), bulk (bool: checkbox for bulk actions). #}
 {% import 'macros/icons.twig' as i %}
-{% import 'macros/ui.twig' as ui %}
 {% import 'customer/services/_macros.twig' as m %}
 {% set s = card.service %}
 <article class="ui-card ui-service{{ card.cover ? ' has-cover' : '' }}{{ card.color ? ' has-color dash-color-' ~ card.color : '' }}{{ compact|default(false) ? ' is-compact' : '' }}" data-service-card="{{ s.id }}" data-search="{{ card.search }}">
@@ -16,14 +15,7 @@
                 <p class="ui-service__type">{% if card.nickname %}{{ card.product_name }} · {% endif %}{{ include('partials/service_type.twig', {category: s.category, game: card.game_name}) }}{% if card.os_name %} · {{ card.os_name }}{% endif %} · #{{ s.id }}</p>
             </div>
             <span class="ui-service__status ui-badge badge {{ s.status|status_class }}" data-live-service="{{ s.id }}" data-live-field="status">{{ s.status|t }}</span>
-            {% set items = [{label: 'Manage'|t, icon: 'arrow-right', href: '/services/' ~ s.id}] %}
-            {% if card.console %}{% set items = items|merge([{label: 'Open console'|t, icon: 'terminal', href: '/services/' ~ s.id ~ '/console'}]) %}{% endif %}
-            {% if card.credentials %}{% set items = items|merge([{label: 'Show access data'|t, icon: 'key-round', href: '/services/' ~ s.id ~ '/credentials'}]) %}{% endif %}
-            {% if card.can_label %}
-            {% set label_text = card.nickname or card.color or card.tags is not empty ? 'Edit label'|t : 'Add label'|t %}
-            {% set items = items|merge([{sep: true}, {label: label_text, icon: 'tag', attrs: {'data-label-edit': '', 'data-action': '/services/' ~ s.id ~ '/labels', 'data-service': card.product_name ~ ' #' ~ s.id, 'data-nickname': card.nickname, 'data-color': card.color, 'data-tags': card.tags|join(', ')}}]) %}
-            {% endif %}
-            {{ ui.menu({id: 'service-menu-' ~ s.id, label: 'Actions: :name'|t({name: card.name}), class: 'ui-service__menu', button_class: 'ui-iconbtn ui-iconbtn--sm ui-iconbtn--plain', button: i.icon('more-horizontal'), items: items}) }}
+            {{ include('customer/services/_menu.twig', {card: card, class: 'ui-service__menu'}) }}
         </header>
         {% if card.shared %}<p class="ui-service__owner">{{ i.icon('users') }} {{ 'Shared by :owner'|t({owner: card.shared.owner}) }}</p>{% endif %}
         {% if card.tags is not empty %}

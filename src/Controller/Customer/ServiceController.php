@@ -52,6 +52,8 @@ final class ServiceController extends Controller
             $this->user($request),
             is_string($request->query('q')) ? $request->query('q') : '',
             is_string($request->query('tag')) ? $request->query('tag') : '',
+            is_string($request->query('category')) ? $request->query('category') : '',
+            is_string($request->query('status')) ? $request->query('status') : '',
         ) + ['bulk_results' => $request->session()->getFlash(BulkController::SERVICE_RESULTS)]);
     }
 

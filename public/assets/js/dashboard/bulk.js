@@ -45,6 +45,7 @@
         count.textContent = keys.length === 0 ? count.getAttribute('data-none') : (count.getAttribute('data-some') || '').replace(':count', String(keys.length));
       }
       form.querySelectorAll('[data-bulk-action]').forEach(function (button) { button.disabled = keys.length === 0; });
+      if (form.hasAttribute('data-bulk-collapse')) { form.classList.toggle('is-collapsed', keys.length === 0); }
       var enabled = items().filter(function (item) { return !item.disabled; });
       if (all) {
         all.checked = enabled.length > 0 && enabled.every(function (item) { return item.checked; });
