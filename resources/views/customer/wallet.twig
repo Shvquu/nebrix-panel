@@ -66,7 +66,7 @@
                         <td data-cell="title" data-label="{{ 'Reason'|t }}"><span class="fin-cell"><span>{{ entry.reason }}</span>
                             {% if entry.reference_type == 'invoice' and entry.reference_id matches '/^\\d+$/' %}<a class="fin-cell-sub" href="/invoices/{{ entry.reference_id }}">{{ 'Show invoice'|t }}</a>
                             {% elseif entry.reference_type == 'gift_card' and gift_cards_enabled %}<a class="fin-cell-sub" href="/account/gift-cards">{{ 'Gift cards'|t }}</a>
-                            {% elseif entry.actor_email and entry.actor_id != auth_user.id %}<span class="fin-cell-sub">{{ 'Booked by our team'|t }}</span>{% endif %}</span></td>
+                            {% elseif entry.by_staff %}<span class="fin-cell-sub">{{ 'Booked by our team'|t }}</span>{% endif %}</span></td>
                         <td data-cell="status" data-label="{{ 'Amount'|t }}" class="is-numeric"><span class="ui-amount {{ entry.amount < 0 ? 'ui-amount--negative' : 'ui-amount--positive' }}">{{ entry.amount > 0 ? '+' : '' }}{{ entry.amount|money(currency) }}</span></td>
                         <td data-cell="amount" data-cell-label data-label="{{ 'Balance after'|t }}" data-priority="2" class="is-numeric">{{ entry.balance_after|money(currency) }}</td>
                     </tr>

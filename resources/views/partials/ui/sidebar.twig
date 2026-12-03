@@ -24,6 +24,8 @@
         {% endfor %}
     </nav>
     <div class="ui-sidebar__footer">
+        {# Without JavaScript the account menu of the top bar cannot open: keep signing out reachable. #}
+        <noscript><form method="post" action="/logout">{{ csrf_field() }}<button type="submit" class="ui-sidebar__collapse">{{ i.icon('log-out') }}<span>{{ 'Sign out'|t }}</span></button></form></noscript>
         <button type="button" class="ui-sidebar__collapse" data-sidebar-collapse aria-controls="portal-sidebar" aria-expanded="{{ sidebar == 'collapsed' ? 'false' : 'true' }}" data-tooltip="{{ 'Expand menu'|t }}">{{ i.icon('panel-left') }}<span data-tooltip-label>{{ 'Collapse menu'|t }}</span></button>
         <div class="ui-sidebar__legal">
             {% if footer == 'admin' %}

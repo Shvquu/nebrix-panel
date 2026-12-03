@@ -63,11 +63,22 @@ final class SettingsPageTest extends FeatureTestCase
         self::assertStringContainsString('<html lang="de" data-theme="dark"', $page);
         self::assertStringContainsString('Einstellungen', $page);
 
-        // "system" deletes the cookie; the switch off is stored as 0.
+        // "system" is stored as a choice of its own; the switch off is stored as 0.
         $response = $this->post('/account/settings', ['language' => 'de', 'theme' => 'system']);
         $cookie = $response->cookies()[0];
-        self::assertSame(['nx_theme', ''], [$cookie['name'], $cookie['value']]);
-        self::assertLessThan(time(), $cookie['options']['expires']);
+        self::assertSame(['nx_theme', 'system'], [$cookie['name'], $cookie['value']]);
+        self::assertGreaterThan(time(), $cookie['options']['expires']);
+
+        // It wins over the operator's default theme; without a cookie the default is shown as the choice.
+        $this->app->container()->get(\Nebrix\Settings\SettingsRepository::class)->set('branding.default_theme', 'dark');
+        $this->cookies['nx_theme'] = 'system';
+        $page = $this->get('/account/settings')->body();
+        self::assertStringContainsString('name="theme" value="system" checked', $page);
+        self::assertStringContainsString('<html lang="de" data-theme="system"', $page);
+        unset($this->cookies['nx_theme']);
+        $page = $this->get('/account/settings')->body();
+        self::assertStringContainsString('name="theme" value="dark" checked', $page);
+        self::assertStringContainsString('<html lang="de" data-theme="dark"', $page);
         self::assertSame(0, (int) $this->db->fetchValue('SELECT auto_pay_credit FROM nx_users WHERE id = ?', [$user->id]));
     }
 

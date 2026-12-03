@@ -123,7 +123,7 @@ class View
 
         $brand = $this->safeBrand();
         $themeCookie = $request?->cookie('nx_theme');
-        $theme = in_array($themeCookie, ['light', 'dark'], true) ? $themeCookie : (string) ($brand['theme'] ?? 'system');
+        $theme = in_array($themeCookie, ['light', 'dark', 'system'], true) ? $themeCookie : (string) ($brand['theme'] ?? 'system');
 
         return [
             'theme' => in_array($theme, ['light', 'dark', 'system'], true) ? $theme : 'system',

@@ -1,8 +1,9 @@
 /*
  * Nebrix – tabs (DOCUMENTATION/COMPONENT_ARCHITECTURE.md "Tabs", JavaScript mode).
- * Markup: <nav class="ui-tabs" data-ui-tabs> with <a role="tab" href="#panel-id"> links and
- * <section class="ui-tabpanel" id="panel-id" role="tabpanel"> panels anywhere on the page.
- * Without JavaScript every section stays visible and the links jump to them. With it, one
+ * Markup: <nav class="ui-tabs" data-ui-tabs> with <a href="#panel-id"> links and
+ * <section class="ui-tabpanel" id="panel-id"> panels anywhere on the page.
+ * Without JavaScript every section stays visible and the links jump to them (plain links,
+ * no tab roles). With it, the tablist / tab / tabpanel roles are set here and one
  * panel is shown at a time: click, ArrowLeft/ArrowRight, Home and End switch with a roving
  * tabindex; the active key is kept in the URL hash (data-tabs-hash) so a reload and links
  * such as /services/1#addons open the right tab.
@@ -11,7 +12,7 @@
   'use strict';
 
   document.querySelectorAll('[data-ui-tabs]').forEach(function (list) {
-    var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]'));
+    var tabs = Array.prototype.slice.call(list.querySelectorAll('a[href^="#"]'));
     var panels = tabs.map(function (tab) {
       var href = tab.getAttribute('href') || '';
       return href.charAt(0) === '#' ? document.getElementById(href.slice(1)) : null;
@@ -37,6 +38,8 @@
     tabs.forEach(function (tab, index) {
       var panel = panels[index];
       if (!tab.id) { tab.id = panel.id + '-tab'; }
+      tab.setAttribute('role', 'tab');
+      panel.setAttribute('role', 'tabpanel');
       tab.setAttribute('aria-controls', panel.id);
       panel.setAttribute('aria-labelledby', tab.id);
       if (!panel.hasAttribute('tabindex')) { panel.setAttribute('tabindex', '0'); }

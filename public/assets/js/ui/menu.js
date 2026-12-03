@@ -44,6 +44,7 @@
     var menu = { root: root, toggle: toggle, panel: panel };
     panel.hidden = true;
     toggle.setAttribute('aria-expanded', 'false');
+    root.setAttribute('data-menu-ready', '');
 
     toggle.addEventListener('click', function () {
       if (panel.hidden) { show(menu, 0); } else { hide(menu, false); }

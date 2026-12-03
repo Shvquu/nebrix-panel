@@ -82,8 +82,9 @@ class CreditService
         $perPage = max(1, min(100, $perPage));
         $total = (int) $this->db->fetchValue('SELECT COUNT(*) FROM `nx_credit_ledger` WHERE `user_id` = ?', [$userId]);
         $items = $total === 0 ? [] : $this->db->fetchAll(
-            'SELECT l.*, a.`email` AS actor_email FROM `nx_credit_ledger` l LEFT JOIN `nx_users` a ON a.`id` = l.`actor_id`
-             WHERE l.`user_id` = ? ORDER BY l.`id` DESC LIMIT ? OFFSET ?',
+            'SELECT l.`id`, l.`amount`, l.`balance_after`, l.`reason`, l.`reference_type`, l.`reference_id`, l.`created_at`,
+                    (l.`actor_id` IS NOT NULL AND l.`actor_id` <> l.`user_id`) AS by_staff
+             FROM `nx_credit_ledger` l WHERE l.`user_id` = ? ORDER BY l.`id` DESC LIMIT ? OFFSET ?',
             [$userId, $perPage, ($page - 1) * $perPage],
         );
 

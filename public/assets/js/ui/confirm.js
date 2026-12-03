@@ -78,7 +78,8 @@
   cancel.addEventListener('click', function () { settle(false); });
   // Escape fires "cancel"; the dialog closes itself, the answer is "no".
   dialog.addEventListener('cancel', function (event) { event.preventDefault(); settle(false); });
-  dialog.addEventListener('close', function () { settle(false); });
+  // A close event of an earlier question may arrive after the next one opened: ignore it then.
+  dialog.addEventListener('close', function () { if (!dialog.open) { settle(false); } });
   dialog.addEventListener('click', function (event) {
     if (event.target === dialog) { settle(false); }
   });
@@ -116,7 +117,7 @@
     var form = event.target;
     if (!(form instanceof HTMLFormElement)) { return; }
     var submitter = event.submitter || null;
-    if (submitter && !form.contains(submitter)) { submitter = null; }
+    if (submitter && submitter.form !== form) { submitter = null; }
     var source = submitter && submitter.hasAttribute('data-confirm') ? submitter : form;
     var question = source.getAttribute('data-confirm');
     if (!question) { return; }
@@ -131,6 +132,15 @@
       if (typeof form.requestSubmit === 'function') {
         if (button && button.form === form && !button.disabled) { form.requestSubmit(button); } else { form.requestSubmit(); }
       } else {
+        // No requestSubmit: carry the pressed button's name/value and target by hand.
+        if (button && button.name) {
+          var carried = document.createElement('input');
+          carried.type = 'hidden';
+          carried.name = button.name;
+          carried.value = button.value;
+          form.appendChild(carried);
+        }
+        if (button && button.hasAttribute('formaction')) { form.action = button.getAttribute('formaction'); }
         form.submit();
       }
     });

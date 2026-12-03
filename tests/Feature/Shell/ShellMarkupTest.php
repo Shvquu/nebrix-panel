@@ -59,6 +59,7 @@ final class ShellMarkupTest extends FeatureTestCase
         self::assertDoesNotMatchRegularExpression('#<script src="/assets/js/ui/boot.js[^>]*defer#', $page, 'The boot script runs before the first paint.');
         self::assertStringContainsString('<template data-icon="bell">', $page);
         self::assertStringNotContainsString('data-cp-icon=', $page, 'One set of icon templates per page.');
+        self::assertMatchesRegularExpression('#<noscript><form method="post" action="/logout"><input type="hidden" name="_token"[^>]*><button type="submit"#', $page, 'Signing out stays reachable without JavaScript.');
     }
 
     public function testSidebarStateAndThemeComeFromTheCookies(): void

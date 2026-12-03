@@ -17,6 +17,8 @@
 {% set year_filter = app_query('year') matches '/^\\d{4}$/' ? app_query('year') : '' %}
 {% set years = [] %}{% for x in invoices %}{% set y = x.created_at|date('Y') %}{% if y not in years %}{% set years = years|merge([y]) %}{% endif %}{% endfor %}
 {% set shown = invoices|filter(x => (status_filter == '' or x.status == status_filter) and (year_filter == '' or x.created_at|date('Y') == year_filter)) %}
+{# The bulk bar and the checkbox column only when the filter leaves something to select. #}
+{% set shown_payable = shown|filter(x => x in payable) %}
 {% set counts = {'': invoices|length, unpaid: open|length, paid: invoices|filter(x => x.status == 'paid')|length, refunded: invoices|filter(x => x.status == 'refunded')|length, cancelled: invoices|filter(x => x.status == 'cancelled')|length} %}
 {% block page_header %}
 {% set actions %}{% if credit_enabled %}<a class="btn btn-outline" href="/wallet">{{ i.icon('wallet') }} {{ 'Wallet'|t }}</a> {% endif %}{% if open is not empty %}<a class="btn btn-primary" href="/invoices/{{ (overdue is not empty ? overdue : open)|first.id }}">{{ i.icon('card') }} {{ 'Pay now'|t }}</a>{% endif %}{% endset %}
@@ -64,14 +66,20 @@
     {% if years|length > 1 or year_filter %}
     <form method="get" action="/invoices" class="ui-filters" role="search" aria-label="{{ 'Filter invoices'|t }}">
         {% if status_filter %}<input type="hidden" name="status" value="{{ status_filter }}">{% endif %}
-        {% set year_options = {'': 'All years'} %}{% for y in years %}{% set year_options = year_options|merge({(y): y}) %}{% endfor %}
-        {{ f.select('year', 'Year', year_options, year_filter, {'data-autosubmit': true}) }}
+        {# Plain markup: Twig's merge renumbers numeric keys, so the years cannot be passed as select options. #}
+        <div class="form-row">
+            <label for="f-year">{{ 'Year'|t }}</label>
+            <select id="f-year" name="year" data-autosubmit>
+                <option value="">{{ 'All years'|t }}</option>
+                {% for y in years %}<option value="{{ y }}"{% if year_filter == y %} selected{% endif %}>{{ y }}</option>{% endfor %}
+            </select>
+        </div>
         <button class="btn btn-outline" type="submit">{{ 'Filter'|t }}</button>
     </form>
     {% endif %}
 </div>
 
-{% if payable is not empty %}
+{% if shown_payable is not empty %}
 <form id="bulk-invoices" class="card fin-bulkbar" method="post" action="/invoices/bulk-pay" data-bulk-form data-balance="{{ auth_user.creditBalance }}" data-currency="{{ currency }}">
     {{ csrf_field() }}
     <label class="fin-bulk-all" data-bulk-all-wrap hidden><input type="checkbox" data-bulk-all> {{ 'Select all open invoices'|t }}</label>
@@ -84,13 +92,13 @@
 </form>
 {% endif %}
 
-{% set cols = payable is not empty ? 7 : 6 %}
+{% set cols = shown_payable is not empty ? 7 : 6 %}
 <div class="card">
     <div class="ui-table-wrap table-wrap" role="region" aria-label="{{ 'Invoices'|t }}" tabindex="0">
     <table class="ui-table ui-table--stack ui-table--cards table">
         <caption class="sr-only">{{ 'Invoices'|t }}</caption>
         <thead><tr>
-            {% if payable is not empty %}<th scope="col" class="ui-table__select"><span class="sr-only">{{ 'Selection'|t }}</span></th>{% endif %}
+            {% if shown_payable is not empty %}<th scope="col" class="ui-table__select"><span class="sr-only">{{ 'Selection'|t }}</span></th>{% endif %}
             <th scope="col">{{ 'Number'|t }}</th>
             <th scope="col" data-priority="2">{{ 'Date'|t }}</th>
             <th scope="col" data-priority="3">{{ 'Due'|t }}</th>
@@ -101,7 +109,7 @@
         <tbody>
         {% for inv in shown %}
             <tr>
-                {% if payable is not empty %}<td class="ui-table__select" data-cell="select">{% if inv in payable %}<input type="checkbox" class="fin-select" name="invoices[]" value="{{ inv.id }}" form="bulk-invoices" data-bulk-item data-amount="{{ inv.total }}" aria-label="{{ 'Select :name'|t({name: inv.number}) }}">{% endif %}</td>{% endif %}
+                {% if shown_payable is not empty %}<td class="ui-table__select" data-cell="select">{% if inv in payable %}<input type="checkbox" class="fin-select" name="invoices[]" value="{{ inv.id }}" form="bulk-invoices" data-bulk-item data-amount="{{ inv.total }}" aria-label="{{ 'Select :name'|t({name: inv.number}) }}">{% endif %}</td>{% endif %}
                 <td data-cell="title" data-label="{{ 'Number'|t }}"><span class="fin-cell"><a class="mono" href="/invoices/{{ inv.id }}">{{ inv.number }}</a><span class="fin-cell-sub">{{ inv.type|humanize|t }}</span></span></td>
                 <td data-cell="meta" data-label="{{ 'Date'|t }}" data-priority="2" class="fin-nowrap">{{ inv.created_at|d }}</td>
                 <td data-cell="meta2" data-label="{{ 'Due'|t }}" data-priority="3" class="fin-nowrap{{ inv.status == 'unpaid' and inv.due_at < now ? ' text-danger' : '' }}">{{ inv.due_at|d }}</td>
@@ -160,5 +168,5 @@
     </div>
 </section>
 {% endif %}
-{% if payable is not empty %}<script src="{{ asset('js/dashboard/bulk.js') }}" defer></script><script src="{{ asset('js/finance.js') }}" defer></script>{% endif %}
+{% if shown_payable is not empty %}<script src="{{ asset('js/dashboard/bulk.js') }}" defer></script><script src="{{ asset('js/finance.js') }}" defer></script>{% endif %}
 {% endblock %}

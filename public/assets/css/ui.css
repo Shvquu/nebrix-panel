@@ -381,6 +381,8 @@ input[type=checkbox], input[type=radio] { accent-color: var(--ui-accent); width:
 .ui-menu { position: relative; display: inline-flex; }
 .ui-menu__panel { position: absolute; top: calc(100% + .4rem); right: 0; z-index: var(--ui-z-menu); min-width: 220px; padding: .35rem; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-lg); background: var(--ui-elevated); box-shadow: var(--ui-shadow-lg); }
 .ui-menu__panel[hidden] { display: none; }
+/* Until ui/menu.js has taken over (no JavaScript, or the script failed to load) a menu opens while it has the focus. */
+.ui-menu:not([data-menu-ready]):focus-within > .ui-menu__panel[hidden] { display: block; }
 .ui-menu--start .ui-menu__panel { right: auto; left: 0; }
 .ui-menu__head { padding: .5rem .75rem .35rem; font-size: var(--ui-text-xs); color: var(--ui-text-muted); }
 .ui-menu__head strong { display: block; font-size: var(--ui-text-sm); color: var(--ui-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -637,12 +639,12 @@ input[type=checkbox], input[type=radio] { accent-color: var(--ui-accent); width:
 .ui-disclosure__body > :last-child { margin-bottom: 0; }
 .ui-disclosure--danger { border-color: color-mix(in srgb, var(--ui-danger) 35%, var(--ui-border)); }
 
-/* JavaScript tabs (ui/tabs.js): <nav class="ui-tabs" data-ui-tabs> with <a role="tab" href="#panel">;
+/* JavaScript tabs (ui/tabs.js): <nav class="ui-tabs" data-ui-tabs> with <a href="#panel"> links (the script sets the tab roles);
    without JavaScript the links jump to the sections, which all stay visible. */
 .ui-tabs[data-ui-tabs] { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .ui-tabs[data-ui-tabs]::-webkit-scrollbar { display: none; }
-.ui-tabs[data-ui-tabs] [role="tab"] { white-space: nowrap; }
-.ui-tabs[data-ui-tabs] [role="tab"] .icon { width: 16px; height: 16px; }
+.ui-tabs[data-ui-tabs] a { white-space: nowrap; }
+.ui-tabs[data-ui-tabs] a .icon { width: 16px; height: 16px; }
 .ui-tabpanel[hidden] { display: none; }
 .ui-tabpanel:focus { outline: none; }
 

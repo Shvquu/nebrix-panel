@@ -7,8 +7,9 @@
       Dropdown menu (public/assets/js/ui/menu.js). "button" is the trigger content
       (a {% set %} block), items are {label, icon?, href} | {label, icon?, form: '/path'}
       (POST with CSRF token) | {label, icon?, role: 'menuitemradio', checked, attrs: {…}}
-      | {sep: true} | {head: 'line 1', sub: 'line 2'}. Without JavaScript the menu is
-      rendered open-less: links keep working through the fallback href of the trigger.
+      | {sep: true} | {head: 'line 1', sub: 'line 2'}. Until menu.js has marked the menu
+      (data-menu-ready) it opens through CSS while it has the focus, so it also works
+      without JavaScript; signing out is additionally offered in the sidebar (noscript).
   ui.breadcrumbs(items)        items = [{label, href}, …, {label}] (last one without href)
   ui.page_header({title, subtitle, badge, badge_tone}, actions)   actions = a {% set %} block
 #}

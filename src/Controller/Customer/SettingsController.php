@@ -35,7 +35,7 @@ final class SettingsController extends Controller
         return $this->render($request, 'account/settings.twig', [
             'languages' => $this->preferences->languages(),
             'language' => (string) ($user->attribute('language') ?? 'en'),
-            'theme_choice' => self::themeChoice($request),
+            'theme_choice' => $this->themeChoice($request),
             'auto_pay_credit' => (int) ($user->attribute('auto_pay_credit') ?? 1) === 1,
             'credit_auto_pay_available' => $this->settings->bool('billing.auto_pay_credit') && $this->settings->bool('payments.credit.enabled'),
             'communication_available' => $this->settings->bool('newsletter.enabled') || $this->settings->bool('reviews.enabled'),
@@ -62,26 +62,27 @@ final class SettingsController extends Controller
         return $this->withTheme($this->redirect('/account/settings'), $request, $theme);
     }
 
-    /** The stored choice: the cookie value, or "system" when there is none (ui/shell.js semantics). */
-    private static function themeChoice(Request $request): string
+    /** The stored choice: the cookie value, or the operator's default theme when there is none. */
+    private function themeChoice(Request $request): string
     {
         $cookie = $request->cookie('nx_theme');
+        if (in_array($cookie, AccountPreferences::THEMES, true)) {
+            return (string) $cookie;
+        }
+        $default = $this->settings->string('branding.default_theme');
 
-        return in_array($cookie, ['light', 'dark'], true) ? $cookie : 'system';
+        return in_array($default, AccountPreferences::THEMES, true) ? $default : 'system';
     }
 
     /**
-     * Writes the nx_theme cookie exactly like ui/shell.js: light/dark for a year,
-     * "system" deletes it. Not HttpOnly, because the top-bar menu keeps writing it.
+     * Writes the nx_theme cookie exactly like ui/shell.js: the choice for a year
+     * ("system" is stored too, so it wins over the operator's default theme).
+     * Not HttpOnly, because the top-bar menu keeps writing it.
      */
     private function withTheme(Response $response, Request $request, string $theme): Response
     {
         $now = $this->clock->now()->getTimestamp();
         $options = ['path' => '/', 'secure' => $request->isSecure(), 'httponly' => false, 'samesite' => 'Lax'];
-        if ($theme === 'system') {
-            return $response->withCookie('nx_theme', '', $options + ['expires' => $now - self::COOKIE_YEAR]);
-        }
-
         return $response->withCookie('nx_theme', $theme, $options + ['expires' => $now + self::COOKIE_YEAR]);
     }
 }

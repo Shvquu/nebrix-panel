@@ -37,13 +37,13 @@
 
 {% if show_addons or show_features %}
 <nav class="ui-tabs" data-ui-tabs data-tabs-hash aria-label="{{ 'Service sections'|t }}">
-    <a role="tab" href="#tab-overview" class="is-active" aria-selected="true">{{ i.icon('layout-dashboard') }} {{ 'Overview'|t }}</a>
-    {% if show_addons %}<a role="tab" href="#tab-addons" aria-selected="false">{{ i.icon('plus') }} {{ 'Add-ons'|t }}</a>{% endif %}
-    {% if show_features %}<a role="tab" href="#tab-features" aria-selected="false">{{ i.icon('settings') }} {{ service.category == 'domain' ? 'DNS'|t : 'Server features'|t }}</a>{% endif %}
+    <a href="#tab-overview" class="is-active">{{ i.icon('layout-dashboard') }} {{ 'Overview'|t }}</a>
+    {% if show_addons %}<a href="#tab-addons">{{ i.icon('plus') }} {{ 'Add-ons'|t }}</a>{% endif %}
+    {% if show_features %}<a href="#tab-features">{{ i.icon('settings') }} {{ service.category == 'domain' ? 'DNS'|t : 'Server features'|t }}</a>{% endif %}
 </nav>
 {% endif %}
 
-<section class="ui-tabpanel" id="tab-overview" role="tabpanel">
+<section class="ui-tabpanel" id="tab-overview">
 {% include 'customer/services/_game_server.twig' with {service: service, panel: game_server|default(null)} only %}
 <div class="grid grid-2">
     <div class="card">
@@ -77,12 +77,12 @@
 </div>
 </section>
 {% if show_addons %}
-<section class="ui-tabpanel" id="tab-addons" role="tabpanel">
+<section class="ui-tabpanel" id="tab-addons">
 {% include 'customer/services/_addons.twig' %}
 </section>
 {% endif %}
 {% if show_features %}
-<section class="ui-tabpanel" id="tab-features" role="tabpanel">
+<section class="ui-tabpanel" id="tab-features">
 {% include 'customer/services/_server_features.twig' with {service: service, features: server_features} only %}
 </section>
 {% endif %}

@@ -68,6 +68,56 @@ final class WalletTest extends FeatureTestCase
         self::assertStringContainsString('id="top-up"', $this->get('/invoices')->body());
     }
 
+    public function testStaffBookingsAreMarkedWithoutLoadingTheStaffAccount(): void
+    {
+        $customer = $this->createUser();
+        $staff = $this->createUser();
+        $this->credit->adjust($customer->id, 2500, 'Goodwill credit', 'manual', null, $staff->id);
+        $this->credit->adjust($customer->id, 500, 'Own top-up', 'manual', null, $customer->id);
+
+        $history = $this->credit->historyPaginated($customer->id, 1);
+        self::assertSame([0, 1], array_map(static fn (array $row): int => (int) $row['by_staff'], $history['items']), 'Newest first.');
+        foreach ($history['items'] as $row) {
+            self::assertArrayNotHasKey('actor_email', $row, 'The staff e-mail address is not loaded for customer pages.');
+            self::assertArrayNotHasKey('actor_id', $row);
+        }
+
+        $this->actingAs($customer);
+        $page = $this->get('/wallet')->body();
+        self::assertSame(1, substr_count($page, 'Booked by our team'));
+        self::assertStringNotContainsString($staff->email, $page);
+    }
+
+    public function testInvoiceListFiltersByYearAndOffersBulkPaymentOnlyForVisibleInvoices(): void
+    {
+        $user = $this->createUser();
+        $this->credit->adjust($user->id, 5000, 'Top-up', 'manual', null, null);
+        $old = $this->makeInvoice($user, 'RE-OLD-1', 'paid');
+        $new = $this->makeInvoice($user, 'RE-NEW-1', 'unpaid');
+        $this->db->run("UPDATE nx_invoices SET created_at = '2025-03-01 10:00:00' WHERE id = ?", [$old]);
+        $this->db->run("UPDATE nx_invoices SET created_at = '2026-03-01 10:00:00' WHERE id = ?", [$new]);
+        $this->actingAs($user);
+
+        $page = $this->get('/invoices')->body();
+        self::assertStringContainsString('<option value="2025">2025</option>', $page, 'The option value is the year, not a list index.');
+        self::assertStringContainsString('<option value="2026">2026</option>', $page);
+        self::assertStringContainsString('id="bulk-invoices"', $page);
+
+        $page = $this->get('/invoices', ['year' => '2025'])->body();
+        self::assertStringContainsString('<option value="2025" selected>2025</option>', $page);
+        self::assertStringContainsString('RE-OLD-1', $page);
+        self::assertStringNotContainsString('RE-NEW-1', $page);
+        self::assertStringNotContainsString('id="bulk-invoices"', $page, 'Nothing selectable in 2025: no bulk bar.');
+
+        $page = $this->get('/invoices', ['status' => 'paid'])->body();
+        self::assertStringNotContainsString('id="bulk-invoices"', $page);
+        self::assertStringNotContainsString('data-bulk-item', $page);
+
+        $page = $this->get('/invoices', ['year' => '2026', 'status' => 'unpaid'])->body();
+        self::assertStringContainsString('RE-NEW-1', $page);
+        self::assertStringContainsString('name="invoices[]" value="' . $new . '" form="bulk-invoices"', $page);
+    }
+
     public function testLedgerIsPaginatedAndEmptyStateOffersTheTopUp(): void
     {
         $user = $this->createUser();

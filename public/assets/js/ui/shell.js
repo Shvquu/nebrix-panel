@@ -1,6 +1,6 @@
 /*
  * Nebrix – application shell: theme selection (Light / Dark / System written to the
- * nx_theme cookie the server reads; "system" deletes it) and the collapsible menu
+ * nx_theme cookie the server reads) and the collapsible menu
  * rail on wide screens (html[data-sidebar="collapsed"], remembered in localStorage
  * and the nx_sidebar cookie so the server renders it without a flash). The drawer on
  * small screens is shell/mobile.js. No inline scripts (strict CSP).
@@ -27,7 +27,7 @@
   function setTheme(theme) {
     if (theme !== 'light' && theme !== 'dark') { theme = 'system'; }
     root.setAttribute('data-theme', theme);
-    if (theme === 'system') { cookie('nx_theme', '', 0); } else { cookie('nx_theme', theme, YEAR); }
+    cookie('nx_theme', theme, YEAR);
     document.querySelectorAll('[data-theme-set]').forEach(function (item) {
       item.setAttribute('aria-checked', item.getAttribute('data-theme-set') === theme ? 'true' : 'false');
     });
