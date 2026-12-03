@@ -94,6 +94,20 @@ return [
     'Less than in the 30 days before:' => 'Weniger als in den 30 Tagen davor:',
     'Same as in the 30 days before:' => 'Wie in den 30 Tagen davor:',
 
+    // ------------------------------------------------------ quick actions
+    'Quick actions' => 'Schnellzugriff',
+    'Order a server' => 'Server bestellen',
+    'VPS, containers and dedicated servers' => 'VPS, Container und dedizierte Server',
+    'Order webhosting' => 'Webhosting bestellen',
+    'Space for your websites' => 'Platz für Ihre Websites',
+    'Register a domain' => 'Domain registrieren',
+    'Check and register a name' => 'Namen prüfen und registrieren',
+    'Open support ticket' => 'Support-Ticket öffnen',
+    'We are here to help' => 'Wir helfen Ihnen gern',
+    'Add wallet credit' => 'Guthaben aufladen',
+    'Pay renewals from your balance' => 'Verlängerungen aus Guthaben zahlen',
+    'No quick actions are available for your account.' => 'Für Ihr Konto sind keine Schnellaktionen verfügbar.',
+
     // ------------------------------------------------- dashboard widgets
     'Customize' => 'Anpassen',
     'Customize dashboard' => 'Dashboard anpassen',

@@ -1,0 +1,16 @@
+{# Dashboard widget "Quick actions": order server / webhosting / domain, open a ticket, top up credit – only the actions the account may use. Params: actions (DashboardWidgets::actions). #}
+{% import 'macros/icons.twig' as i %}
+{% import 'macros/empty.twig' as nxe %}
+<h2 id="widget-actions-title" class="sr-only">{{ 'Quick actions'|t }}</h2>
+{% if actions is not empty %}
+<ul class="dash-actions">
+    {% for a in actions %}
+    <li><a class="ui-card dash-action" href="{{ a.href }}" data-action="{{ a.id }}">
+        <span class="dash-action__icon">{{ i.icon(a.icon) }}</span>
+        <span class="dash-action__text"><span class="dash-action__label">{{ a.label|t }}</span><span class="dash-action__hint">{{ a.text|t }}</span></span>
+    </a></li>
+    {% endfor %}
+</ul>
+{% else %}
+<div class="ui-card">{{ nxe.state({icon: 'zap', title: 'No quick actions are available for your account.'|t, compact: true}) }}</div>
+{% endif %}

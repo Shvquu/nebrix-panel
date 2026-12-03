@@ -14,6 +14,7 @@ use Nebrix\Catalog\ProductCategory;
 use Nebrix\Database\Connection;
 use Nebrix\Discord\DiscordService;
 use Nebrix\Marketing\BlogPosts;
+use Nebrix\Repository\CustomerGroupRepository;
 use Nebrix\Repository\ProductRepository;
 use Nebrix\Service\Service;
 use Nebrix\Service\ServiceRepository;
@@ -45,6 +46,7 @@ class DashboardWidgets
         private readonly Onboarding $onboarding,
         private readonly UpcomingPayments $upcoming,
         private readonly TeamService $team,
+        private readonly CustomerGroupRepository $groups,
     ) {
     }
 
@@ -112,6 +114,21 @@ class DashboardWidgets
             return $ticketMemo;
         };
 
+        // Products the customer may order (quick actions, category grid, order buttons of the services widget).
+        $orderableMemo = null;
+        $orderable = function () use ($user, &$orderableMemo): array {
+            return $orderableMemo ??= $this->products->orderable($user->customerGroupId);
+        };
+        $canOrderMemo = null;
+        $canOrder = function () use ($user, &$canOrderMemo): bool {
+            if ($canOrderMemo === null) {
+                $group = $user->customerGroupId !== null ? $this->groups->find($user->customerGroupId) : null;
+                $canOrderMemo = $group === null || (bool) $group['can_order'];
+            }
+
+            return $canOrderMemo;
+        };
+
         // Open invoices: the overdue notice on top, the KPI row and the finance widget.
         $unpaid = $this->db->fetchAll("SELECT `id`, `number`, `type`, `total`, `currency`, `due_at` FROM `nx_invoices` WHERE `user_id` = ? AND `status` = 'unpaid' ORDER BY `due_at`", [$user->id]);
         $now = $this->clock->nowString();
@@ -121,6 +138,10 @@ class DashboardWidgets
 
         if (in_array('kpis', $visible, true)) {
             $data['kpis'] = $this->kpis($user, $active(), $shared(), $unpaid, $data['unpaid_overdue'], $this->settings->bool('system.tickets_enabled') ? $ticketCounts() : null);
+        }
+
+        if (in_array('actions', $visible, true)) {
+            $data['actions'] = $this->actions($canOrder(), $orderable());
         }
 
         if (in_array('onboarding', $visible, true)) {
@@ -135,11 +156,11 @@ class DashboardWidgets
             foreach ($this->cards->build($active()) as $card) {
                 $byGroup[$card['group']][] = $card;
             }
-            $orderable = [];
-            foreach ($this->products->orderable($user->customerGroupId) as $product) {
-                $orderable[ProductCategory::groupOf((string) $product['category'])][(string) $product['category']] = ProductCategory::labels()[(string) $product['category']] ?? (string) $product['category'];
+            $orderButtons = [];
+            foreach ($orderable() as $product) {
+                $orderButtons[ProductCategory::groupOf((string) $product['category'])][(string) $product['category']] = ProductCategory::labels()[(string) $product['category']] ?? (string) $product['category'];
             }
-            $data += ['groups' => $groups, 'by_group' => $byGroup, 'orderable' => $orderable];
+            $data += ['groups' => $groups, 'by_group' => $byGroup, 'orderable' => $orderButtons];
         }
 
         if (in_array('payments', $visible, true)) {
@@ -188,6 +209,36 @@ class DashboardWidgets
         }
 
         return $data;
+    }
+
+    /**
+     * Quick actions: ordering (only what the customer may order and the
+     * shop offers), a new ticket and a credit top-up.
+     *
+     * @param list<array<string, mixed>> $orderable
+     * @return list<array{id: string, label: string, text: string, icon: string, href: string}>
+     */
+    private function actions(bool $canOrder, array $orderable): array
+    {
+        $categories = array_fill_keys(array_map(static fn (array $p): string => (string) $p['category'], $orderable), true);
+        $actions = [];
+        if ($canOrder && array_intersect_key($categories, array_fill_keys(ProductCategory::groups()['server']['categories'], true)) !== []) {
+            $actions[] = ['id' => 'server', 'label' => 'Order a server', 'text' => 'VPS, containers and dedicated servers', 'icon' => 'server', 'href' => '/store?group=server'];
+        }
+        if ($canOrder && isset($categories[ProductCategory::WEBHOSTING])) {
+            $actions[] = ['id' => 'webhosting', 'label' => 'Order webhosting', 'text' => 'Space for your websites', 'icon' => 'cloud', 'href' => '/store?category=' . ProductCategory::WEBHOSTING];
+        }
+        if ($canOrder && isset($categories[ProductCategory::DOMAIN])) {
+            $actions[] = ['id' => 'domain', 'label' => 'Register a domain', 'text' => 'Check and register a name', 'icon' => 'globe', 'href' => '/store?category=' . ProductCategory::DOMAIN];
+        }
+        if ($this->settings->bool('system.tickets_enabled')) {
+            $actions[] = ['id' => 'ticket', 'label' => 'Open support ticket', 'text' => 'We are here to help', 'icon' => 'life-buoy', 'href' => '/tickets/create'];
+        }
+        if ($this->settings->bool('payments.credit.enabled')) {
+            $actions[] = ['id' => 'credit', 'label' => 'Add wallet credit', 'text' => 'Pay renewals from your balance', 'icon' => 'coins', 'href' => \Nebrix\Shell\WalletLink::TOP_UP_URL];
+        }
+
+        return $actions;
     }
 
     /**
