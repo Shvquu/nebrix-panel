@@ -54,6 +54,7 @@ class DashboardWidgets
         private readonly \Nebrix\Billing\TransactionRepository $transactions,
         private readonly \Nebrix\Payment\PaymentMethodRepository $methods,
         private readonly \Nebrix\Payment\Stripe\StripeGateway $stripe,
+        private readonly ActivityFeed $activity,
     ) {
     }
 
@@ -64,8 +65,9 @@ class DashboardWidgets
      */
     public function available(User $user): array
     {
-        // The checklist is evaluated once per page: data() reuses this result.
-        $this->onboardingMemo = [$user->id => $this->onboarding->forUser($user)];
+        // The preferences row is read once per page (layout and dismissed checklist); the checklist is evaluated once, data() reuses it.
+        $dismissed = ($this->layout->preferences($user->id)['onboarding_dismissed_at'] ?? null) !== null;
+        $this->onboardingMemo = [$user->id => $dismissed ? null : $this->onboarding->forUser($user, false)];
         $available = [];
         foreach (array_keys(DashboardLayout::WIDGETS) as $id) {
             $offered = match ($id) {
@@ -180,6 +182,10 @@ class DashboardWidgets
 
         if (in_array('finance', $visible, true)) {
             $data['finance'] = $this->finance($user, $active(), $unpaid);
+        }
+
+        if (in_array('activity', $visible, true)) {
+            $data['activity'] = $this->activity->forUser($user->id);
         }
 
         if (in_array('tickets', $visible, true)) {

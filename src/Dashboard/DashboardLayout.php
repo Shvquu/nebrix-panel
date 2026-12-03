@@ -25,6 +25,7 @@ class DashboardLayout
         'categories' => ['label' => 'Service categories', 'size' => 'wide'],
         'services' => ['label' => 'Services overview', 'size' => 'wide'],
         'finance' => ['label' => 'Finances', 'size' => 'half'],
+        'activity' => ['label' => 'Recent activity', 'size' => 'half'],
         'tickets' => ['label' => 'Support tickets', 'size' => 'half'],
         'news' => ['label' => 'News and system status', 'size' => 'half'],
         'community' => ['label' => 'Discord community', 'size' => 'wide'],
@@ -37,10 +38,34 @@ class DashboardLayout
      */
     public const ALIASES = ['invoices' => 'finance', 'payments' => 'finance', 'credit' => 'finance', 'figures' => null];
 
+    /** @var array{user: int, row: array<string, mixed>|null}|null the preferences row read by preferences(), used once by forUser() */
+    private ?array $memo = null;
+
     public function __construct(
         private readonly Connection $db,
         private readonly Clock $clock,
     ) {
+    }
+
+    /**
+     * The user's preferences row (stored layout JSON and when the onboarding
+     * checklist was dismissed), read fresh. The row is kept for the next
+     * forUser() of the same user, so a page view reads it once.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function preferences(int $userId): ?array
+    {
+        $row = $this->db->fetchOne('SELECT `layout`, `onboarding_dismissed_at` FROM `nx_dashboard_preferences` WHERE `user_id` = ?', [$userId]);
+        $this->memo = ['user' => $userId, 'row' => $row];
+
+        return $row;
+    }
+
+    /** Drops the row kept by preferences() (after a change of the table). */
+    public function forget(): void
+    {
+        $this->memo = null;
     }
 
     /**
@@ -51,7 +76,9 @@ class DashboardLayout
      */
     public function forUser(int $userId, array $available): array
     {
-        $stored = $this->stored($userId);
+        $row = $this->memo !== null && $this->memo['user'] === $userId ? $this->memo['row'] : $this->db->fetchOne('SELECT `layout` FROM `nx_dashboard_preferences` WHERE `user_id` = ?', [$userId]);
+        $this->memo = null;
+        $stored = $this->stored($userId, $row ?? []);
         $order = self::merge($stored['order'] ?? [], array_keys(static::WIDGETS));
         $widgets = [];
         foreach ($order as $id) {
@@ -77,6 +104,7 @@ class DashboardLayout
         $order = self::merge($submitted, $known);
         $visible = array_filter($visible, 'is_string');
         // Widgets that were not offered in the form (e.g. tickets switched off) keep their previous state.
+        $this->memo = null;
         $hidden = array_values(array_unique([...array_diff($submitted, $visible), ...array_diff($this->stored($userId)['hidden'] ?? [], $submitted)]));
         $now = $this->clock->nowString();
         $this->db->run(
@@ -89,6 +117,7 @@ class DashboardLayout
     /** Back to the default layout (a dismissed onboarding checklist stays dismissed). */
     public function reset(int $userId): void
     {
+        $this->memo = null;
         $this->db->run('UPDATE `nx_dashboard_preferences` SET `layout` = NULL, `updated_at` = ? WHERE `user_id` = ?', [$this->clock->nowString(), $userId]);
     }
 
@@ -114,11 +143,13 @@ class DashboardLayout
     }
 
     /**
+     * @param array<string, mixed>|null $row the preferences row (read when null)
      * @return array{order?: list<string>, hidden?: list<string>}
      */
-    private function stored(int $userId): array
+    private function stored(int $userId, ?array $row = null): array
     {
-        $json = $this->db->fetchValue('SELECT `layout` FROM `nx_dashboard_preferences` WHERE `user_id` = ?', [$userId]);
+        $row ??= $this->db->fetchOne('SELECT `layout` FROM `nx_dashboard_preferences` WHERE `user_id` = ?', [$userId]);
+        $json = $row['layout'] ?? null;
         $layout = is_string($json) ? json_decode($json, true) : null;
         if (!is_array($layout)) {
             return [];

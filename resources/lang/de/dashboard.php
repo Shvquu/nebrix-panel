@@ -137,6 +137,28 @@ return [
     'Renewals are paid with your invoices.' => 'Verlängerungen bezahlen Sie über die Rechnungen.',
     ':n invoice totalling :total is overdue. Please pay it to keep your services running.|:n invoices totalling :total are overdue. Please pay them to keep your services running.' => ':n Rechnung über :total ist überfällig. Bitte bezahlen Sie sie, damit Ihre Dienste weiterlaufen.|:n Rechnungen über :total sind überfällig. Bitte bezahlen Sie sie, damit Ihre Dienste weiterlaufen.',
 
+    // ---------------------------------------------------- activity feed
+    'Recent activity' => 'Letzte Aktivitäten',
+    'Nothing has happened yet.' => 'Bisher ist noch nichts passiert.',
+    'Orders, payments, service and ticket updates appear here.' => 'Bestellungen, Zahlungen sowie Änderungen an Diensten und Tickets erscheinen hier.',
+    'Order :number placed' => 'Bestellung :number aufgegeben',
+    'Invoice :number created' => 'Rechnung :number erstellt',
+    'Renewal invoice :number created' => 'Verlängerungsrechnung :number erstellt',
+    'Invoice :number paid (:amount)' => 'Rechnung :number bezahlt (:amount)',
+    'Payment of :amount via :gateway' => 'Zahlung über :amount per :gateway',
+    'Refund of :amount via :gateway' => 'Erstattung über :amount per :gateway',
+    'Service “:name” is ready' => 'Dienst „:name“ ist bereit',
+    'Service “:name” has been suspended' => 'Dienst „:name“ wurde gesperrt',
+    'Service “:name” has been terminated' => 'Dienst „:name“ wurde gekündigt und beendet',
+    'Cancellation of “:name” received' => 'Kündigung von „:name“ eingegangen',
+    'Upgrade of “:name” requested' => 'Upgrade von „:name“ angefordert',
+    'Downgrade of “:name” requested' => 'Downgrade von „:name“ angefordert',
+    'Support replied to “:subject”' => 'Der Support hat auf „:subject“ geantwortet',
+    'Ticket “:subject” has been closed' => 'Ticket „:subject“ wurde geschlossen',
+    ':amount added to your credit' => ':amount Ihrem Guthaben gutgeschrieben',
+    ':amount taken from your credit' => ':amount von Ihrem Guthaben abgebucht',
+    ':name joined your team' => ':name ist Ihrem Team beigetreten',
+
     // ------------------------------------------------- dashboard widgets
     'Customize' => 'Anpassen',
     'Customize dashboard' => 'Dashboard anpassen',

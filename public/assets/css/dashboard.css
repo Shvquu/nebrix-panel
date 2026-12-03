@@ -295,6 +295,23 @@
 .dash-finance__panel:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; border-radius: var(--ui-radius-sm); }
 .dash-finance .nx-empty.is-compact { padding: 1rem .5rem; }
 
+/* Activity feed */
+.dash-feed { list-style: none; margin: 0; padding: 0; }
+.dash-feed__item { display: flex; align-items: flex-start; gap: .7rem; padding: .5rem 0; border-top: 1px solid var(--ui-border); }
+.dash-feed__item:first-child { border-top: 0; padding-top: .1rem; }
+.dash-feed__icon { width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; background: var(--ui-neutral-bg); color: var(--ui-text-2); }
+.dash-feed__icon .icon { width: 15px; height: 15px; }
+.dash-feed__icon[data-tone="success"] { background: var(--ui-success-bg); color: var(--ui-success); }
+.dash-feed__icon[data-tone="warning"] { background: var(--ui-warning-bg); color: var(--ui-warning); }
+.dash-feed__icon[data-tone="danger"] { background: var(--ui-danger-bg); color: var(--ui-danger); }
+.dash-feed__icon[data-tone="info"] { background: var(--ui-info-bg); color: var(--ui-info); }
+.dash-feed__icon[data-tone="accent"] { background: var(--ui-accent-bg); color: var(--ui-link); }
+.dash-feed__body { flex: 1; min-width: 0; display: grid; gap: .1rem; padding-top: .3rem; font-size: var(--ui-text-sm); }
+.dash-feed__title { font-weight: 600; color: var(--ui-text); overflow-wrap: anywhere; }
+.dash-feed__title:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; border-radius: 4px; }
+.dash-feed__note { overflow-wrap: anywhere; }
+.dash-feed__time { flex-shrink: 0; padding-top: .35rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
 /* Upcoming payments timeline */
 .dash-timeline { list-style: none; margin: 0; padding: 0 0 0 .3rem; position: relative; }
 .dash-timeline::before { content: ""; position: absolute; left: .62rem; top: .4rem; bottom: .4rem; width: 2px; background: var(--border); }
