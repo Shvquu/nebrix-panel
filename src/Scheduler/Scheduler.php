@@ -74,6 +74,7 @@ class Scheduler
         private readonly \Nebrix\Shell\ShellTasks $shell,
         private readonly \Nebrix\Live\LiveTasks $live,
         private readonly \Nebrix\Performance\PerformanceTasks $performance,
+        private readonly \Nebrix\Discord\Giveaways\GiveawayTasks $discordGiveaways,
     ) {
     }
 
@@ -142,6 +143,7 @@ class Scheduler
             // In-app notifications (bell): events without e-mail, retention.
             ...$this->shell->tasks(),
             ...$this->live->tasks(),
+            ...$this->discordGiveaways->tasks(),
             'maintenance.cleanup' => [1440, $this->cleanup(...)],
         ];
     }

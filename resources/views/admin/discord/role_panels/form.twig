@@ -1,0 +1,78 @@
+{% extends 'layouts/admin.twig' %}
+{% import 'macros/forms.twig' as f %}
+{% set p = panel %}
+{% block title %}{{ p ? p.title : 'New role panel'|t }}{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ asset('css/discord.css') }}">
+<div class="page-header"><div><h1>{{ p ? p.title : 'New role panel'|t }}</h1>
+    <p class="muted"><a href="/admin/discord/role-panels">&larr; {{ 'Role panels'|t }}</a>{% if message %} · {% if message.status == 'sent' %}<span class="badge badge-success">{{ 'posted'|t }}</span>{% elseif message.status == 'failed' %}<span class="badge badge-danger">{{ 'failed'|t }}</span>{% elseif message.status in ['deleting', 'deleted'] %}<span class="badge badge-neutral">{{ 'not posted'|t }}</span>{% else %}<span class="badge badge-warning">{{ 'queued'|t }}</span>{% endif %}{% endif %}</p></div>
+    {% if p %}
+    <div class="actions">
+        <form method="post" action="/admin/discord/role-panels/{{ p.id }}/publish">{{ csrf_field() }}<button class="btn btn-primary btn-sm" type="submit">{{ message and message.status not in ['deleting', 'deleted'] ? 'Update the message'|t : 'Post to the channel'|t }}</button></form>
+    </div>
+    {% endif %}
+</div>
+{% if not available %}<div class="alert alert-warning">{{ 'Enter the bot token and the server ID in the Discord settings first; until then nothing is posted.'|t }}</div>{% endif %}
+{% if message and message.status == 'failed' %}<div class="alert alert-danger"><strong>{{ 'The message could not be posted:'|t }}</strong> {{ message.last_error }}</div>{% endif %}
+{% if roles_error %}<div class="alert alert-warning">{{ 'The roles of the server could not be loaded; enter role IDs instead.'|t }} <span class="small">{{ roles_error }}</span></div>{% endif %}
+
+<form method="post" action="{{ p ? '/admin/discord/role-panels/' ~ p.id : '/admin/discord/role-panels' }}" novalidate>
+    {{ csrf_field() }}
+    <div class="grid grid-2">
+        <div class="card">
+            <div class="card-header"><h2>{{ 'Panel'|t }}</h2></div>
+            <div class="card-body">
+                {{ f.input('title', 'Title', p.title|default(''), 'text', {required: true, maxlength: 100}) }}
+                {{ f.textarea('description', 'Description', p.description|default(''), {rows: 3, maxlength: 2000}) }}
+                {{ f.input('channel_id', 'Channel ID', p.channel_id|default(''), 'text', {required: true, inputmode: 'numeric', maxlength: 20, help: 'Right-click the channel in Discord → Copy channel ID (developer mode).'}) }}
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-header"><h2>{{ 'Behaviour'|t }}</h2></div>
+            <div class="card-body">
+                {{ f.select('mode', 'Mode', modes, p.mode|default('buttons'), {help: 'Reactions only work while the gateway connection runs.'}) }}
+                {{ f.input('max_roles', 'Select menu: most roles at once (empty = all)', p.max_roles|default(''), 'number', {min: 1, max: 25}) }}
+                {{ f.checkbox('unique_mode', 'Only one role of this panel at a time', p ? p.unique_mode : false, {help: 'Picking a role removes the other roles of this panel.'}) }}
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header"><h2>{{ 'Roles'|t }}</h2></div>
+        <div class="card-body">
+            <p class="small muted">{{ 'The bot only hands out roles below its own highest role, never managed roles, @everyone or roles with dangerous permissions (Administrator, Manage Server, Manage Roles, Manage Channels, Manage Messages, Ban, Kick, Mention Everyone, Manage Webhooks, Timeout). Leave a row empty to remove it; save to get more empty rows.'|t }}</p>
+            {% if error('roles') %}<div class="alert alert-danger">{{ error('roles') }}</div>{% endif %}
+            {% set reasons = {'everyone': 'everyone role', 'managed': 'managed by an integration', 'above_bot': 'not below the bot', 'dangerous': 'dangerous permissions', 'unknown': 'not found'} %}
+            <div class="discord-role-rows">
+                <div class="discord-role-row discord-role-head"><span>{{ 'Role'|t }}</span><span>{{ 'Label'|t }}</span><span>{{ 'Emoji'|t }}</span><span>{{ 'Description (optional)'|t }}</span></div>
+                {% for r in old('roles', rows) %}
+                {% set n = loop.index0 %}
+                <div class="discord-role-row">
+                    {% if role_options is not null %}
+                    <select name="roles[{{ n }}][role_id]" aria-label="{{ 'Role'|t }}">
+                        <option value="">–</option>
+                        {% for id, o in role_options %}<option value="{{ id }}"{% if (r.role_id ~ '') == (id ~ '') %} selected{% endif %}{% if not o.safe and (r.role_id ~ '') != (id ~ '') %} disabled{% endif %}>{{ o.name }} ({{ id }}){% if not o.safe %} – {{ reasons[o.reason]|default(o.reason)|t }}{% endif %}</option>{% endfor %}
+                    </select>
+                    {% else %}
+                    <input type="text" name="roles[{{ n }}][role_id]" value="{{ r.role_id }}" inputmode="numeric" maxlength="20" placeholder="{{ 'Role ID'|t }}" aria-label="{{ 'Role ID'|t }}">
+                    {% endif %}
+                    <input type="text" name="roles[{{ n }}][label]" value="{{ r.label }}" maxlength="80" placeholder="{{ 'Label'|t }}" aria-label="{{ 'Label'|t }}">
+                    <input type="text" name="roles[{{ n }}][emoji]" value="{{ r.emoji }}" maxlength="80" placeholder="🎮" aria-label="{{ 'Emoji'|t }}">
+                    <input type="text" name="roles[{{ n }}][description]" value="{{ r.description }}" maxlength="100" placeholder="{{ 'Description (optional)'|t }}" aria-label="{{ 'Description (optional)'|t }}">
+                </div>
+                {% endfor %}
+            </div>
+            <p class="small muted mt-1">{{ 'Emoji: a single emoji like 🎮 or a server emoji in the form <:name:id>.'|t }}</p>
+        </div>
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">{{ 'Save'|t }}</button></div>
+</form>
+
+{% if p %}
+<div class="card">
+    <div class="card-header"><h2>{{ 'Delete the panel'|t }}</h2></div>
+    <div class="card-body"><p class="small muted">{{ 'The message is removed from the channel. Members keep the roles they already have.'|t }}</p>
+    <form method="post" action="/admin/discord/role-panels/{{ p.id }}/delete" data-confirm="{{ 'Delete this role panel and its message?'|t }}">{{ csrf_field() }}<button class="btn btn-danger btn-sm" type="submit">{{ 'Delete'|t }}</button></form></div>
+</div>
+{% endif %}
+{% endblock %}

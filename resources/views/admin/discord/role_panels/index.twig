@@ -1,0 +1,25 @@
+{% extends 'layouts/admin.twig' %}
+{% block title %}{{ 'Role panels'|t }}{% endblock %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
+<div class="page-header"><div><h1>{{ 'Role panels'|t }}</h1><p class="muted"><a href="/admin/discord">&larr; {{ 'Discord bot'|t }}</a> · {{ 'Members pick roles themselves with buttons, a select menu or emoji reactions.'|t }}</p></div>
+    <a class="btn btn-primary" href="/admin/discord/role-panels/create">{{ 'New role panel'|t }}</a></div>
+{% if not available %}<div class="alert alert-warning">{{ 'Enter the bot token and the server ID in the Discord settings first; until then nothing is posted.'|t }}</div>{% endif %}
+{% set modes = {'buttons': 'Buttons', 'select': 'Select menu', 'reactions': 'Reactions'} %}
+<div class="card">
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th>{{ 'Title'|t }}</th><th>{{ 'Mode'|t }}</th><th class="text-right">{{ 'Roles'|t }}</th><th>{{ 'Channel ID'|t }}</th><th>{{ 'Message'|t }}</th><th></th></tr></thead>
+        <tbody>
+        {% for p in panels %}
+            <tr>
+                <td><strong>{{ p.title }}</strong>{% if p.unique_mode %} <span class="badge badge-neutral">{{ 'one role at a time'|t }}</span>{% endif %}</td>
+                <td>{{ modes[p.mode]|default(p.mode)|t }}</td>
+                <td class="text-right">{{ p.roles }}</td>
+                <td class="mono small">{{ p.channel_id }}</td>
+                <td>{% if p.message_status == 'sent' %}<span class="badge badge-success">{{ 'posted'|t }}</span>{% elseif p.message_status == 'failed' %}<span class="badge badge-danger">{{ 'failed'|t }}</span>{% elseif p.message_status in ['pending', 'deleting'] %}<span class="badge badge-warning">{{ 'queued'|t }}</span>{% else %}<span class="badge badge-neutral">{{ 'not posted'|t }}</span>{% endif %}</td>
+                <td class="actions"><a class="btn btn-sm btn-outline" href="/admin/discord/role-panels/{{ p.id }}">{{ 'Edit'|t }}</a></td>
+            </tr>
+        {% else %}{{ nxe.row(6, {icon: 'tag', title: 'No role panels yet.'|t, action: {label: 'New role panel'|t, href: '/admin/discord/role-panels/create'}}) }}{% endfor %}
+        </tbody>
+    </table></div>
+</div>
+{% endblock %}

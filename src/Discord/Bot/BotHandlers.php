@@ -22,6 +22,7 @@ final class BotHandlers
             Command\AccountCommand::class,
             Command\ServicesCommand::class,
             Command\InvoicesCommand::class,
+            \Nebrix\Discord\Giveaways\GiveawayCommand::class,
         ];
     }
 
@@ -30,7 +31,10 @@ final class BotHandlers
      */
     public static function components(): array
     {
-        return [];
+        return [
+            \Nebrix\Discord\Giveaways\GiveawayButtons::class,
+            \Nebrix\Discord\Roles\RolePanelComponents::class,
+        ];
     }
 
     /**
@@ -38,7 +42,9 @@ final class BotHandlers
      */
     public static function gateway(): array
     {
-        return [];
+        return [
+            \Nebrix\Discord\Roles\RoleReactionHandler::class,
+        ];
     }
 
     /**
