@@ -67,7 +67,7 @@ final class DiscordBotController extends Controller
                 'error' => $state['gateway.error']['value'] ?? null,
                 // No heartbeat for 3 minutes although switched on: no worker is running (cron task missing, process died).
                 'stale' => $this->settings->bool('discord.gateway_enabled') && $this->stale($state['gateway.heartbeat_at']['updated_at'] ?? null),
-                'command' => 'cd ' . rtrim($this->config->string('paths.base'), '/') . ' && ' . self::cliBinary() . ' bin/nebrix discord:gateway --max-time=3600',
+                'command' => 'cd ' . rtrim($this->config->string('paths.base'), '/') . ' && ' . self::cliBinary(PHP_BINARY) . ' bin/nebrix discord:gateway --max-time=3600',
             ],
             'registered' => $state['commands.registered'] ?? null,
             'commands' => $commands,
@@ -78,19 +78,21 @@ final class DiscordBotController extends Controller
 
     /**
      * The PHP command line binary of the running PHP version: web requests run
-     * in PHP-FPM (Plesk: /opt/plesk/php/8.4/sbin/php-fpm → …/bin/php).
+     * in PHP-FPM (Plesk: /opt/plesk/php/8.4/sbin/php-fpm → …/bin/php). Only
+     * derived from the path, without touching the file system: Plesk's
+     * open_basedir forbids looking at files outside the webspace.
      */
-    private static function cliBinary(): string
+    public static function cliBinary(string $binary): string
     {
-        // PHP_BINARY is empty with some SAPIs (e.g. Apache mod_php).
-        $binary = (string) constant('PHP_BINARY');
         if ($binary === '') {
+            // PHP_BINARY is empty with some SAPIs (e.g. Apache mod_php).
             return 'php';
         }
-        if (str_contains(basename($binary), 'fpm')) {
-            $cli = dirname($binary, 2) . '/bin/php';
-
-            return is_file($cli) ? $cli : 'php';
+        if (preg_match('#^(.*)/sbin/php-fpm[0-9.]*$#', $binary, $match) === 1) {
+            return $match[1] . '/bin/php';
+        }
+        if (str_contains(basename($binary), 'fpm') || str_contains(basename($binary), 'cgi')) {
+            return 'php';
         }
 
         return $binary;

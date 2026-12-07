@@ -121,6 +121,11 @@ Complete modernization of the RED-Host panel as **Nebrix**. The legacy PHP 7 app
 - **Announcements in Discord** ([DISCORD.md](DISCORD.md#announcements-blog-changelog-and-manual-posts)): blog posts and changelog entries are posted when they become public, edited when they change and removed when deleted or set back to draft (scheduler task `discord.news` for scheduled entries); manual announcements with preview, edit and delete in Admin → Discord → Announcements (`nx_discord_announcements`, audit-logged); per kind a channel, a switch and at most one mentioned role.
 - **Status in Discord**: a status board message kept up to date (scheduler task `discord.status`, hooks in Admin → Status page), one message per incident or maintenance with its latest update, the state of the status page as bot status, and the commands `/status` and `/changelog`.
 
+### Fixed (Admin → Discord on Plesk)
+- Admin → Discord answered 500 on Plesk: the page checked with is_file()
+  whether the PHP command line binary exists, which Plesk's open_basedir
+  forbids outside the webspace. The path is now derived without file access.
+
 ### Added (Discord gateway on Plesk)
 - `bin/nebrix discord:gateway --max-time=<seconds>` runs the gateway from a
   scheduled task (Plesk, shared hosting) instead of a long-running service:
