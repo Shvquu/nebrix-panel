@@ -1,0 +1,82 @@
+{% extends 'layouts/admin.twig' %}
+{% import 'macros/forms.twig' as f %}
+{% set g = giveaway %}
+{% block title %}{{ g ? g.title : 'New giveaway'|t }}{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ asset('css/discord.css') }}">
+{% set badges = {'scheduled': 'badge-info', 'running': 'badge-success', 'ended': 'badge-neutral', 'cancelled': 'badge-danger'} %}
+<div class="page-header"><div><h1>{{ g ? g.title : 'New giveaway'|t }}</h1>
+    <p class="muted"><a href="/admin/discord/giveaways">&larr; {{ 'Giveaways'|t }}</a>{% if g %} · #{{ g.id }} · <span class="badge {{ badges[g.status]|default('badge-neutral') }}">{{ g.status|t }}</span> · {{ ':n entries'|t({n: entries}) }}{% endif %}</p></div>
+    {% if g and g.status == 'running' %}
+    <div class="actions">
+        <form method="post" action="/admin/discord/giveaways/{{ g.id }}/end" data-confirm="{{ 'End the giveaway now and draw the winners?'|t }}">{{ csrf_field() }}<button class="btn btn-primary btn-sm" type="submit">{{ 'End now and draw'|t }}</button></form>
+    </div>
+    {% endif %}
+</div>
+{% if not available %}<div class="alert alert-warning">{{ 'Enter the bot token and the server ID in the Discord settings first; until then nothing is posted.'|t }}</div>{% endif %}
+{% if message and message.status == 'failed' %}<div class="alert alert-danger"><strong>{{ 'The message could not be posted:'|t }}</strong> {{ message.last_error }}</div>{% endif %}
+
+{% if g and not editable %}
+<div class="grid grid-2">
+    <div class="card"><div class="card-body"><dl class="details">
+        <dt>{{ 'Prize'|t }}</dt><dd>{{ g.prize }}</dd>
+        {% if g.description %}<dt>{{ 'Description'|t }}</dt><dd class="discord-pre">{{ g.description }}</dd>{% endif %}
+        <dt>{{ 'Channel ID'|t }}</dt><dd class="mono">{{ g.channel_id }}</dd>
+        <dt>{{ 'Requirement'|t }}</dt><dd>{{ requirements[g.requirement]|default(g.requirement)|t }}{% if g.requirement_role_id %} <code>{{ g.requirement_role_id }}</code>{% endif %}</dd>
+        <dt>{{ 'Planned end'|t }}</dt><dd>{{ g.ends_at|dt }}</dd>
+        <dt>{{ 'Ended'|t }}</dt><dd>{{ g.ended_at ? g.ended_at|dt : '–' }}</dd>
+        <dt>{{ 'Entries'|t }}</dt><dd>{{ entries }}</dd>
+    </dl></div></div>
+    <div class="card">
+        <div class="card-header"><h2>{{ 'Winners'|t }}</h2>
+            {% if g.status == 'ended' %}<form method="post" action="/admin/discord/giveaways/{{ g.id }}/reroll" data-confirm="{{ 'Draw one more winner from the remaining entries?'|t }}">{{ csrf_field() }}<button class="btn btn-outline btn-sm" type="submit">{{ 'Draw another winner'|t }}</button></form>{% endif %}</div>
+        <div class="table-wrap"><table class="table">
+            <thead><tr><th>{{ 'Discord user'|t }}</th><th>{{ 'Customer'|t }}</th><th>{{ 'Round'|t }}</th><th></th></tr></thead>
+            <tbody>
+            {% for w in winners %}
+                <tr class="{{ w.rerolled ? 'muted' : '' }}">
+                    <td class="mono">{{ w.discord_user_id }}{% if w.rerolled %} <span class="badge badge-neutral">{{ 'replaced'|t }}</span>{% endif %}</td>
+                    <td>{% if w.customer_id %}<a href="/admin/customers/{{ w.customer_id }}">{{ w.first_name }} {{ w.last_name }}</a><div class="small muted">{{ w.customer_email }}</div>{% else %}<span class="muted">{{ 'not linked'|t }}</span>{% endif %}</td>
+                    <td>{{ w.round }}</td>
+                    <td class="actions">{% if not w.rerolled and g.status == 'ended' %}<form method="post" action="/admin/discord/giveaways/{{ g.id }}/reroll" data-confirm="{{ 'Replace this winner with a newly drawn one?'|t }}">{{ csrf_field() }}<input type="hidden" name="winner" value="{{ w.discord_user_id }}"><button class="btn btn-sm btn-outline" type="submit">{{ 'Reroll'|t }}</button></form>{% endif %}</td>
+                </tr>
+            {% else %}<tr><td colspan="4" class="empty">{{ g.status == 'cancelled' ? 'The giveaway was cancelled.'|t : 'No winners – there were no valid entries.'|t }}</td></tr>{% endfor %}
+            </tbody>
+        </table></div>
+    </div>
+</div>
+{% else %}
+<form method="post" action="{{ g ? '/admin/discord/giveaways/' ~ g.id : '/admin/discord/giveaways' }}" novalidate>
+    {{ csrf_field() }}
+    <div class="grid grid-2">
+        <div class="card">
+            <div class="card-header"><h2>{{ 'Giveaway'|t }}</h2></div>
+            <div class="card-body">
+                {{ f.input('prize', 'Prize', g.prize|default(''), 'text', {required: true, maxlength: 200, help: 'What can be won, e.g. "3 months Minecraft server 8 GB".'}) }}
+                {{ f.input('title', 'Title (empty = prize)', g.title|default(''), 'text', {maxlength: 100}) }}
+                {{ f.textarea('description', 'Description', g.description|default(''), {rows: 4, maxlength: 1500}) }}
+                {{ f.input('winners_count', 'Winners', g.winners_count|default(1), 'number', {required: true, min: 1, max: 20}) }}
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-header"><h2>{{ 'Channel, time and requirement'|t }}</h2></div>
+            <div class="card-body">
+                {{ f.input('channel_id', 'Channel ID', g.channel_id|default(default_channel), 'text', {required: true, inputmode: 'numeric', maxlength: 20, help: 'Right-click the channel in Discord → Copy channel ID (developer mode).'}) }}
+                {% if not g or g.status == 'scheduled' %}{{ f.input('starts_at', 'Start (empty = now)', starts_at, 'datetime-local') }}{% endif %}
+                {{ f.input('ends_at', 'End', ends_at, 'datetime-local', {required: true, help: 'At most 30 days after the start.'}) }}
+                {{ f.select('requirement', 'Who may enter', requirements, g.requirement|default('none'), {help: 'Linked accounts and active services are checked again when the winners are drawn.'}) }}
+                {{ f.input('requirement_role_id', 'Required role ID', g.requirement_role_id|default(''), 'text', {inputmode: 'numeric', maxlength: 20}) }}
+            </div>
+        </div>
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">{{ g ? 'Save'|t : 'Start giveaway'|t }}</button></div>
+</form>
+{% if g %}
+<div class="card">
+    <div class="card-header"><h2>{{ 'Cancel the giveaway'|t }}</h2></div>
+    <div class="card-body"><p class="small muted">{{ 'Nobody wins; the message in the channel shows that the giveaway was cancelled.'|t }}</p>
+    <form method="post" action="/admin/discord/giveaways/{{ g.id }}/cancel" data-confirm="{{ 'Cancel this giveaway? Nobody will win.'|t }}">{{ csrf_field() }}<button class="btn btn-danger btn-sm" type="submit">{{ 'Cancel giveaway'|t }}</button></form></div>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

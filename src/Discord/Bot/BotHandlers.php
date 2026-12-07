@@ -22,6 +22,7 @@ final class BotHandlers
             Command\AccountCommand::class,
             Command\ServicesCommand::class,
             Command\InvoicesCommand::class,
+            \Nebrix\Discord\Giveaways\GiveawayCommand::class,
         ];
     }
 
@@ -32,6 +33,8 @@ final class BotHandlers
     {
         return [
             \Nebrix\Discord\Tickets\TicketComponent::class,
+            \Nebrix\Discord\Giveaways\GiveawayButtons::class,
+            \Nebrix\Discord\Roles\RolePanelComponents::class,
         ];
     }
 
@@ -42,6 +45,7 @@ final class BotHandlers
     {
         return [
             \Nebrix\Discord\Tickets\TicketThreadMessages::class,
+            \Nebrix\Discord\Roles\RoleReactionHandler::class,
         ];
     }
 

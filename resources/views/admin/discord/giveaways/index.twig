@@ -1,0 +1,26 @@
+{% extends 'layouts/admin.twig' %}
+{% block title %}{{ 'Giveaways'|t }}{% endblock %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
+<div class="page-header"><div><h1>{{ 'Giveaways'|t }}</h1><p class="muted"><a href="/admin/discord">&larr; {{ 'Discord bot'|t }}</a> · {{ 'Members enter with a button in the channel; the winners are drawn automatically when the giveaway ends.'|t }}</p></div>
+    <a class="btn btn-primary" href="/admin/discord/giveaways/create">{{ 'New giveaway'|t }}</a></div>
+{% if not available %}<div class="alert alert-warning">{{ 'Enter the bot token and the server ID in the Discord settings first; until then nothing is posted.'|t }}</div>{% endif %}
+{% set badges = {'scheduled': 'badge-info', 'running': 'badge-success', 'ended': 'badge-neutral', 'cancelled': 'badge-danger'} %}
+<div class="card">
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th>#</th><th>{{ 'Giveaway'|t }}</th><th>{{ 'Status'|t }}</th><th>{{ 'End'|t }}</th><th class="text-right">{{ 'Entries'|t }}</th><th class="text-right">{{ 'Winners'|t }}</th><th></th></tr></thead>
+        <tbody>
+        {% for g in giveaways %}
+            <tr>
+                <td>{{ g.id }}</td>
+                <td><strong>{{ g.title }}</strong><div class="small muted">{{ g.prize }}</div></td>
+                <td><span class="badge {{ badges[g.status]|default('badge-neutral') }}">{{ g.status|t }}</span></td>
+                <td class="nowrap small">{{ (g.ended_at ?: g.ends_at)|dt }}</td>
+                <td class="text-right">{{ g.entries }}</td>
+                <td class="text-right">{{ g.winners }} / {{ g.winners_count }}</td>
+                <td class="actions"><a class="btn btn-sm btn-outline" href="/admin/discord/giveaways/{{ g.id }}">{{ 'Open'|t }}</a></td>
+            </tr>
+        {% else %}{{ nxe.row(7, {icon: 'gift', title: 'No giveaways yet.'|t, action: {label: 'New giveaway'|t, href: '/admin/discord/giveaways/create'}}) }}{% endfor %}
+        </tbody>
+    </table></div>
+</div>
+{% endblock %}

@@ -75,6 +75,7 @@ class Scheduler
         private readonly \Nebrix\Live\LiveTasks $live,
         private readonly \Nebrix\Performance\PerformanceTasks $performance,
         private readonly \Nebrix\Discord\Tickets\TicketSync $discordTickets,
+        private readonly \Nebrix\Discord\Giveaways\GiveawayTasks $discordGiveaways,
     ) {
     }
 
@@ -144,6 +145,7 @@ class Scheduler
             ...$this->shell->tasks(),
             ...$this->live->tasks(),
             ...$this->discordTickets->tasks(),
+            ...$this->discordGiveaways->tasks(),
             'maintenance.cleanup' => [1440, $this->cleanup(...)],
         ];
     }
