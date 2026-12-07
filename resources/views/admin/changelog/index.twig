@@ -1,0 +1,26 @@
+{% extends 'layouts/admin.twig' %}
+{% block title %}{{ 'Changelog'|t }}{% endblock %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
+<div class="page-header">
+    <div><h1>{{ 'Changelog'|t }}</h1><p class="muted">{{ 'New features, improvements and fixes on the website (/changelog) and in Discord. A publication date in the future schedules an entry.'|t }}</p></div>
+    {% if can('content.manage') %}<div class="actions"><a class="btn btn-primary" href="/admin/changelog/create">{{ 'New entry'|t }}</a></div>{% endif %}
+</div>
+{% if not changelog_enabled %}<div class="alert alert-info">{{ 'The changelog is not shown on the website yet. Switch it on in Settings → Marketing.'|t }}</div>{% endif %}
+<div class="card">
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th>{{ 'Title'|t }}</th><th>{{ 'Version'|t }}</th><th>{{ 'Category'|t }}</th><th>{{ 'Status'|t }}</th><th>{{ 'Publication date'|t }}</th></tr></thead>
+        <tbody>
+        {% for e in entries %}
+            <tr>
+                <td><a href="/admin/changelog/{{ e.id }}">{{ e.title }}</a></td>
+                <td class="mono small">{{ e.version ?? '–' }}</td>
+                <td class="small">{{ (categories[e.category] ?? e.category)|t }}</td>
+                <td>{% if e.public %}<span class="badge badge-success">{{ 'published'|t }}</span>{% elseif e.status == 'published' %}<span class="badge badge-info">{{ 'scheduled'|t }}</span>{% else %}<span class="badge badge-neutral">{{ 'draft'|t }}</span>{% endif %}</td>
+                <td class="nowrap small">{{ e.published_at|dt }}</td>
+            </tr>
+        {% else %}{{ nxe.row(5, {icon: 'list', title: 'No changelog entries yet.'|t, action: can('content.manage') ? {label: 'New entry'|t, href: '/admin/changelog/create'} : null}) }}{% endfor %}
+        </tbody>
+    </table></div>
+</div>
+{% include 'partials/pagination.twig' %}
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends 'layouts/website.twig' %}
+{% import 'macros/icons.twig' as i %}
+{% block title %}{{ 'Changelog'|t }}{% if page > 1 %} ({{ 'page :n'|t({n: page}) }}){% endif %}{% endblock %}
+{% block content %}
+<section class="site-banner">
+    <div class="site-particles" aria-hidden="true">{% for n in 1..8 %}<span class="pt pt-{{ n }}"></span>{% endfor %}</div>
+    <div class="site-container">
+        <span class="site-icon-tile site-icon-lg">{{ i.icon('list') }}</span>
+        <h1>{{ 'Changelog'|t }}</h1>
+        <p class="site-lead">{{ 'New features, improvements and fixes of :brand.'|t({brand: brand.name}) }}</p>
+    </div>
+</section>
+<section class="site-section">
+    <div class="site-container site-narrow">
+        {% if entries is empty %}
+            <p class="site-center site-muted">{{ 'There are no changelog entries yet.'|t }}</p>
+        {% else %}
+        <ol class="site-changelog">
+            {% for e in entries %}
+            <li class="site-changelog-entry" id="entry-{{ e.id }}">
+                <div class="site-changelog-meta">
+                    <span class="site-badge site-badge-{{ e.category }}">{{ (categories[e.category] ?? e.category)|t }}</span>
+                    {% if e.version %}<span class="site-changelog-version">{{ e.version }}</span>{% endif %}
+                    <time datetime="{{ e.published_at|replace({' ': 'T'}) }}Z">{{ e.published_at|d }}</time>
+                </div>
+                <h2>{{ e.title }}</h2>
+                <div class="site-markdown">{{ e.html }}</div>
+            </li>
+            {% endfor %}
+        </ol>
+        {% endif %}
+        {% if pages > 1 %}
+        <nav class="site-blog-pager" aria-label="{{ 'Pagination'|t }}">
+            {% if page > 1 %}<a class="site-btn site-btn-ghost" href="/changelog{{ page > 2 ? '?page=' ~ (page - 1) : '' }}" rel="prev">&larr; {{ 'Newer entries'|t }}</a>{% else %}<span></span>{% endif %}
+            <span class="site-muted site-small">{{ 'Page :n of :total'|t({n: page, total: pages}) }}</span>
+            {% if page < pages %}<a class="site-btn site-btn-ghost" href="/changelog?page={{ page + 1 }}" rel="next">{{ 'Older entries'|t }} &rarr;</a>{% else %}<span></span>{% endif %}
+        </nav>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

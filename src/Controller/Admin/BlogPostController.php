@@ -6,6 +6,7 @@ namespace Nebrix\Controller\Admin;
 
 use Nebrix\Authorization\Permission;
 use Nebrix\Controller\Marketing\BlogController as PublicBlog;
+use Nebrix\Discord\Announce\NewsAnnouncer;
 use Nebrix\Http\Controller;
 use Nebrix\Http\HttpException;
 use Nebrix\Http\Request;
@@ -30,6 +31,7 @@ final class BlogPostController extends Controller
         private readonly MediaStore $media,
         private readonly SettingsRepository $settings,
         private readonly LoggerInterface $logger,
+        private readonly NewsAnnouncer $discord,
     ) {
     }
 
@@ -69,6 +71,8 @@ final class BlogPostController extends Controller
         $cover = $this->uploadedCover($request);
         $id = $this->posts->save(null, $data, $this->user($request)->id, $cover !== null ? ['cover_image' => $cover] : []);
         $this->audit($request, 'blog_post.created', 'blog_post', $id, ['slug' => $data['slug'], 'status' => $data['status'], 'published_at' => $data['published_at']]);
+        // Posted to Discord once public (scheduled posts by the scheduler).
+        $this->discord->syncBlogPostSafely($id);
         $this->flash($request, 'success', 'Post saved.');
 
         return $this->redirect('/admin/blog/' . $id);
@@ -89,6 +93,8 @@ final class BlogPostController extends Controller
             $this->media->delete((string) $post['cover_image']);
         }
         $this->audit($request, 'blog_post.updated', 'blog_post', $id, ['slug' => $data['slug'], 'status' => $data['status'], 'published_at' => $data['published_at']]);
+        // Edits the Discord message, or removes it when the post is no longer public.
+        $this->discord->syncBlogPostSafely($id);
         $this->flash($request, 'success', 'Post saved.');
 
         return $this->redirect('/admin/blog/' . $id);
@@ -101,6 +107,7 @@ final class BlogPostController extends Controller
         $this->posts->delete($id);
         $this->media->delete($post['cover_image'] !== null ? (string) $post['cover_image'] : null);
         $this->audit($request, 'blog_post.deleted', 'blog_post', $id, ['slug' => $post['slug']]);
+        $this->discord->syncBlogPostSafely($id);
         $this->flash($request, 'success', 'Post deleted.');
 
         return $this->redirect('/admin/blog');

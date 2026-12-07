@@ -34,8 +34,8 @@ final class SettingsController extends Controller
         'email' => [Permission::SETTINGS_EMAIL, 'E-mail delivery', ['mail' => 'SMTP server']],
         'payments' => [Permission::PAYMENTS_SETTINGS, 'Payment providers', ['payments_paypal' => 'PayPal', 'payments_stripe' => 'Stripe', 'payments_credit' => 'Account credit']],
         'system' => [Permission::SETTINGS_SYSTEM, 'System', ['system' => 'Operation', 'api' => 'REST API', 'server' => 'Server self-service', 'support' => 'Support & help center', 'assistant' => 'AI assistant', 'notifications' => 'Notifications', 'dashboard' => 'Customer dashboard', 'shell' => 'Interface', 'live' => 'Live status & game servers', 'performance' => 'Performance']],
-        'marketing' => [Permission::SETTINGS_BRANDING, 'Marketing', ['seo' => 'Search engines & social networks', 'blog' => 'Blog', 'newsletter' => 'Newsletter', 'reviews' => 'Review invitations', 'ai' => 'AI texts (ChatGPT)']],
-        'discord' => [Permission::DISCORD_MANAGE, 'Discord', ['discord' => 'Account link & roles', 'discord_bot' => 'Bot & commands']],
+        'marketing' => [Permission::SETTINGS_BRANDING, 'Marketing', ['seo' => 'Search engines & social networks', 'blog' => 'Blog', 'changelog' => 'Changelog', 'newsletter' => 'Newsletter', 'reviews' => 'Review invitations', 'ai' => 'AI texts (ChatGPT)']],
+        'discord' => [Permission::DISCORD_MANAGE, 'Discord', ['discord' => 'Account link & roles', 'discord_bot' => 'Bot & commands', 'discord_announce' => 'Announcements', 'discord_status' => 'Status in Discord']],
         'finance' => [Permission::FINANCE_SETTINGS, 'Finance', ['accounting' => 'Accounting export (DATEV)', 'lexoffice' => 'lexoffice', 'bank' => 'Bank statement import', 'giftcard' => 'Gift cards', 'partner' => 'Partner program', 'tiers' => 'Reseller tiers']],
     ];
 

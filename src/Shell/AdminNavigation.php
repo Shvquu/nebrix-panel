@@ -44,11 +44,13 @@ final class AdminNavigation extends Navigation
             ['key' => 'marketing', 'label' => 'Marketing', 'items' => [
                 ['label' => 'Landing pages', 'href' => '/admin/landing-pages', 'icon' => 'layers', 'when' => $this->can('content.view')],
                 ['label' => 'Blog', 'href' => '/admin/blog', 'icon' => 'file-text', 'when' => $this->can('content.view')],
+                ['label' => 'Changelog', 'href' => '/admin/changelog', 'icon' => 'list', 'when' => $this->can('content.view')],
                 ['label' => 'Newsletter', 'href' => '/admin/newsletter', 'icon' => 'mail', 'when' => $this->can('newsletter.view')],
                 ['label' => 'AI text studio', 'href' => '/admin/ai', 'icon' => 'sparkles', 'when' => $this->can('ai.use') && $this->setting('ai.enabled')],
             ]],
             ['key' => 'discord', 'label' => 'Discord', 'items' => [
                 ['label' => 'Discord bot', 'href' => '/admin/discord', 'icon' => 'message-circle', 'when' => $this->can('discord.manage')],
+                ['label' => 'Announcements', 'href' => '/admin/discord/announcements', 'icon' => 'bell', 'when' => $this->can('discord.manage')],
             ]],
             ['key' => 'finance', 'label' => 'Finance', 'items' => [
                 ['label' => 'Bank transfers', 'href' => '/admin/bank', 'icon' => 'wallet', 'when' => $this->can('bank.import')],
