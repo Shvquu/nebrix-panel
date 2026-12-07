@@ -271,6 +271,12 @@ final class DiscordBotTest extends FeatureTestCase
         self::assertStringContainsString('http://localhost/discord/interactions', $page->body());
         self::assertStringContainsString('Discord bot', $page->body());
         self::assertStringContainsString('scope=bot%20applications.commands', $page->body());
+        self::assertStringContainsString('bin/nebrix discord:gateway --max-time=3600', $page->body(), 'The scheduled task for Plesk.');
+        self::assertStringNotContainsString('no worker has been connected', $page->body());
+        $this->app->container()->get(SettingsRepository::class)->set('discord.gateway_enabled', true);
+        self::assertStringContainsString('no worker has been connected', $this->get('/admin/discord')->body(), 'Switched on, but no worker runs.');
+        $this->app->container()->get(\Nebrix\Discord\Bot\BotState::class)->set('gateway.heartbeat_at', '2026-12-07 12:00:00');
+        self::assertStringNotContainsString('no worker has been connected', $this->get('/admin/discord')->body());
 
         $settings = $this->get('/admin/settings/discord');
         self::assertSame(200, $settings->status());

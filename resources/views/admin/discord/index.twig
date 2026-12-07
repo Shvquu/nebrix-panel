@@ -22,12 +22,15 @@
 
 <div class="card">
     <div class="card-header"><h2>{{ 'Gateway connection'|t }}</h2></div>
-    {% set labels = {'connected': ['badge-success', 'Connected'], 'connecting': ['badge-warning', 'Connecting'], 'disconnected': ['badge-danger', 'Disconnected'], 'off': ['badge-neutral', 'Switched off'], 'stopped': ['badge-neutral', 'Stopped'], 'never': ['badge-neutral', 'Never started']} %}
+    {% set labels = {'handover': ['badge-success', 'Connected (scheduled task)'], 'connected': ['badge-success', 'Connected'], 'connecting': ['badge-warning', 'Connecting'], 'disconnected': ['badge-danger', 'Disconnected'], 'off': ['badge-neutral', 'Switched off'], 'stopped': ['badge-neutral', 'Stopped'], 'never': ['badge-neutral', 'Never started']} %}
     {% set l = labels[gateway.connection] ?? ['badge-neutral', gateway.connection] %}
     <p><span class="badge {{ l[0] }}">{{ l[1]|t }}</span>{% if gateway.user %} · {{ 'Bot user:'|t }} <strong>{{ gateway.user }}</strong>{% endif %}</p>
     <p class="small muted">{{ 'Last heartbeat:'|t }} {{ gateway.heartbeat ? gateway.heartbeat|dt : '–' }}</p>
     {% if gateway.error %}<div class="alert alert-danger">{{ gateway.error }}</div>{% endif %}
-    <p class="small muted">{{ 'Runs as the "discord" service of docker-compose (bin/nebrix discord:gateway). Needed for reaction roles, messages in ticket threads and the bot status.'|t }}</p>
+    {% if gateway.stale %}<div class="alert alert-warning">{{ 'The gateway is switched on, but no worker has been connected for 3 minutes. Start it as described below.'|t }}</div>{% endif %}
+    <p class="small muted">{{ 'Needed for reaction roles, messages in ticket threads and the bot status. Docker: the "discord" service. Plesk or other hosting without Docker: a scheduled task every minute (Websites & Domains → Scheduled Tasks → Run a command, "* * * * *"):'|t }}</p>
+    <p><code id="discord-gateway-command">{{ gateway.command }}</code> <button type="button" class="btn btn-sm btn-outline" data-copy="#discord-gateway-command">{{ 'Copy'|t }}</button></p>
+    <p class="small muted">{{ 'Only one worker runs at a time; each run hands the connection over to the next one after an hour without the bot going offline.'|t }}</p>
 </div>
 </div>
 

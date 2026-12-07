@@ -67,10 +67,30 @@ Discord Markdown.
    the bot's role above the roles it should hand out.
 3. **Register the commands**: Admin → Discord → *Register commands* (again after
    switching features on or off, and after updates).
-4. **Gateway**: switch on *Run the gateway connection* and start the
-   `discord` service (`docker compose up -d discord`). Admin → Discord shows the
-   connection state, the bot user and the last heartbeat. If Discord refuses the
-   token or the intents, the worker waits until the settings change.
+4. **Gateway**: switch on *Run the gateway connection* and start the worker:
+   - **Docker**: the `discord` service (`docker compose up -d discord`).
+   - **Plesk or other hosting without Docker / process supervisor**: a
+     scheduled task every minute (*Websites & Domains → Scheduled Tasks →
+     Run a command*, `* * * * *`). Admin → Discord shows the line with the
+     paths of your installation to copy, e.g.
+     `cd /var/www/vhosts/example.com/panel.example.com/nebrix && /opt/plesk/php/8.4/bin/php bin/nebrix discord:gateway --max-time=3600`.
+     Only one worker runs at a time (lock file
+     `storage/cache/discord-gateway.lock`); the others end at once. After
+     `--max-time` seconds a worker closes the WebSocket without ending the
+     Discord session and stores it; the next run resumes it, so the bot stays
+     online and Discord replays the events of the gap (a stored session is
+     tried for five minutes, then a new one is started). While the gateway is
+     switched off, a scheduled run ends immediately. Needs
+     `stream_socket_client()` in the PHP command line (not in
+     `disable_functions`) and outgoing connections to port 443.
+   - **systemd** (root server without Docker): `ExecStart=/usr/bin/php bin/nebrix discord:gateway`
+     with `Restart=always`.
+
+   Admin → Discord shows the connection state, the bot user and the last
+   heartbeat, and warns when the gateway is switched on but no worker has been
+   connected for three minutes. If Discord refuses the token or the intents,
+   the worker waits until the settings change (a scheduled run waits until its
+   time is up, so Discord sees at most one attempt per hour).
 
 ### "The interactions endpoint URL could not be verified"
 

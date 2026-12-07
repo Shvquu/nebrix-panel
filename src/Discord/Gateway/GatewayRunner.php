@@ -22,6 +22,11 @@ use Psr\Log\LoggerInterface;
  * errors (backoff up to a minute), stops reconnecting after a fatal close
  * (bad token, intents) until the settings change. Events of other servers
  * never reach the handlers.
+ *
+ * With a deadline (cron mode for hosting without a process supervisor, e.g.
+ * Plesk scheduled tasks) the worker ends at the deadline without ending the
+ * Discord session and stores it; the next run resumes it, and Discord
+ * replays the events of the gap.
  */
 final class GatewayRunner
 {
@@ -44,17 +49,30 @@ final class GatewayRunner
         $this->transportFactory = $factory;
     }
 
+    /** How long a stored session is tried for a resume (Discord keeps it a few minutes). */
+    public const HANDOVER_TTL = 300;
+
     /**
      * @param Closure(): bool $shouldStop
      * @param Closure(float): void $sleep
+     * @param float|null $deadline microtime at which a cron-started worker hands over to the next run
      */
-    public function run(Closure $shouldStop, Closure $sleep): void
+    public function run(Closure $shouldStop, Closure $sleep, ?float $deadline = null): void
     {
         $backoff = 1.0;
         $session = null;
         $sessionKey = '';
         $mode = GatewaySession::IDENTIFY;
         $fatalKey = null;
+        $handover = $deadline !== null;
+        if ($handover) {
+            $signal = $shouldStop;
+            $shouldStop = static fn (): bool => $signal() || microtime(true) >= $deadline;
+            $wait = $sleep;
+            $sleep = static function (float $seconds) use ($wait, $deadline): void {
+                $wait(max(0.0, min($seconds, $deadline - microtime(true))));
+            };
+        }
 
         while (!$shouldStop()) {
             $this->db->ensureAlive();
@@ -63,6 +81,10 @@ final class GatewayRunner
             $key = $this->settingsKey();
             if (!$this->settings->bool('discord.gateway_enabled') || $token === '' || $this->settings->string('discord.guild_id') === '') {
                 $this->state->set('gateway.connection', 'off');
+                if ($handover) {
+                    // Scheduled run: the next one checks again in a minute.
+                    return;
+                }
                 $sleep(30.0);
                 continue;
             }
@@ -74,7 +96,7 @@ final class GatewayRunner
             if ($session === null || $sessionKey !== $key) {
                 $session = $this->session($token);
                 $sessionKey = $key;
-                $mode = GatewaySession::IDENTIFY;
+                $mode = $this->takeOver($session, $key) ? GatewaySession::RESUME : GatewaySession::IDENTIFY;
             }
 
             try {
@@ -97,8 +119,15 @@ final class GatewayRunner
                 $this->settings->flush();
 
                 return $this->settings->bool('discord.gateway_enabled') && $this->settingsKey() === $key;
-            });
+            }, $handover ? 4000 : 1000);
             if ($mode === GatewaySession::STOPPED) {
+                if ($handover && ($export = $session->export()) !== null) {
+                    $this->db->ensureAlive();
+                    $this->state->set('gateway.resume', (string) json_encode($export + ['key' => $key, 'saved_at' => time()]));
+                    $this->state->set('gateway.connection', 'handover');
+
+                    return;
+                }
                 break;
             }
             if ($mode === GatewaySession::FATAL) {
@@ -110,7 +139,32 @@ final class GatewayRunner
             $backoff = microtime(true) - $started > 60 ? 1.0 : min(60.0, $backoff * 2);
             $sleep($mode === GatewaySession::IDENTIFY ? max(1.0, $backoff) : $backoff);
         }
-        $this->state->set('gateway.connection', 'stopped');
+        $this->db->ensureAlive();
+        if (!$handover) {
+            $this->state->set('gateway.connection', 'stopped');
+        } elseif ($this->state->get('gateway.connection') !== 'off') {
+            // The next scheduled run continues.
+            $this->state->set('gateway.connection', 'handover');
+        }
+    }
+
+    /**
+     * Resumes the session a previous cron run stored (same settings, not too
+     * old). The stored session is used once.
+     */
+    private function takeOver(GatewaySession $session, string $key): bool
+    {
+        $stored = $this->state->get('gateway.resume');
+        if ($stored === null) {
+            return false;
+        }
+        $this->state->set('gateway.resume', null);
+        $data = json_decode($stored, true);
+        if (!is_array($data) || ($data['key'] ?? null) !== $key || !is_int($data['saved_at'] ?? null) || time() - $data['saved_at'] > self::HANDOVER_TTL) {
+            return false;
+        }
+
+        return $session->import($data);
     }
 
     /** Settings that need a new connection when they change. */

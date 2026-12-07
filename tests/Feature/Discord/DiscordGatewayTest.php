@@ -193,6 +193,80 @@ final class DiscordGatewayTest extends FeatureTestCase
         self::assertTrue(true);
     }
 
+    public function testScheduledRunsHandTheSessionOverInsteadOfReconnecting(): void
+    {
+        $settings = $this->app->container()->get(SettingsRepository::class);
+        $settings->set('discord.gateway_enabled', true);
+        $this->discordHttp->on('GET', '/api/v10/gateway/bot', static fn (): Psr7Response => new Psr7Response(200, [], (string) json_encode(['url' => 'wss://gateway.discord.gg'])));
+        $state = $this->app->container()->get(BotState::class);
+        $deadline = microtime(true) + 3600;
+
+        // First run (cron mode): identifies, then its time is up.
+        $first = $this->transport([self::hello(), self::ready(), self::frame(0, ['guild_id' => '999456789012345678'], 'GUILD_CREATE', 5)]);
+        $runner = $this->app->container()->get(GatewayRunner::class);
+        $runner->useTransport(static fn (): GatewayTransport => $first);
+        $runner->run($first->drained(...), static function (): void {
+        }, $deadline);
+        self::assertCount(1, $first->sentOp(2), 'Identified.');
+        self::assertSame(4000, $first->closedWith, 'Not 1000: the Discord session stays resumable for the next run.');
+        self::assertSame('handover', $state->get('gateway.connection'));
+        $stored = json_decode((string) $state->get('gateway.resume'), true);
+        self::assertSame(['session-1', 5, 'wss://gateway-us-east1-b.discord.gg'], [$stored['session_id'], $stored['sequence'], $stored['resume_url']]);
+
+        // Next run: resumes on the resume URL, no new identify.
+        $second = $this->transport([self::hello(), self::frame(0, [], 'RESUMED', 6)]);
+        $next = new GatewayRunner($this->app->container(), $settings, $this->app->container()->get(\Nebrix\Integration\Discord\DiscordClient::class), $state, $this->db, new NullLogger());
+        $next->useTransport(static fn (): GatewayTransport => $second);
+        $next->run($second->drained(...), static function (): void {
+        }, $deadline);
+        self::assertSame([], $second->sentOp(2));
+        self::assertSame('session-1', $second->sentOp(6)[0]['session_id'] ?? null);
+        self::assertSame(5, $second->sentOp(6)[0]['seq'] ?? null);
+        self::assertSame('wss://gateway-us-east1-b.discord.gg', $second->url);
+
+        // A stored session of other settings (new token) is not used.
+        $state->set('gateway.resume', (string) json_encode(['session_id' => 'session-1', 'sequence' => 6, 'resume_url' => null, 'key' => 'other', 'saved_at' => time()]));
+        $third = $this->transport([self::hello(), self::ready()]);
+        $next->useTransport(static fn (): GatewayTransport => $third);
+        $settings->set('discord.message_content', true);
+        $next->run($third->drained(...), static function (): void {
+        }, $deadline);
+        self::assertSame([], $third->sentOp(6));
+        self::assertCount(1, $third->sentOp(2));
+
+        // Without a deadline (Docker service) a stop ends the Discord session.
+        $fourth = $this->transport([self::hello(), self::ready()]);
+        $next->useTransport(static fn (): GatewayTransport => $fourth);
+        $state->set('gateway.resume', null);
+        $next->run($fourth->drained(...), static function (): void {
+        });
+        self::assertSame(1000, $fourth->closedWith);
+        self::assertNull($state->get('gateway.resume'));
+        self::assertSame('stopped', $state->get('gateway.connection'));
+    }
+
+    public function testOnlyOneGatewayWorkerRunsAtATime(): void
+    {
+        $directory = $this->app->container()->get(\Nebrix\Core\Config::class)->string('paths.cache');
+        if (!is_dir($directory)) {
+            mkdir($directory, 0775, true);
+        }
+        $lock = fopen($directory . '/discord-gateway.lock', 'c');
+        self::assertNotFalse($lock);
+        self::assertTrue(flock($lock, LOCK_EX | LOCK_NB));
+        try {
+            $this->app->container()->get(SettingsRepository::class)->set('discord.gateway_enabled', true);
+            $command = $this->app->container()->get(\Nebrix\Console\Command\DiscordGatewayCommand::class);
+            $started = microtime(true);
+            self::assertSame(0, $command->run(new \Nebrix\Console\Input(['max-time' => '60'], []), new \Nebrix\Console\Output()));
+            self::assertLessThan(5, microtime(true) - $started, 'The scheduled run ends at once while another worker holds the lock.');
+            self::assertSame([], $this->discordHttp->requests('GET', '/api/v10/gateway/bot'));
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+    }
+
     public function testRunnerIdlesWhileSwitchedOff(): void
     {
         $runner = $this->app->container()->get(GatewayRunner::class);
@@ -206,6 +280,14 @@ final class DiscordGatewayTest extends FeatureTestCase
             $sleeps++;
         });
         self::assertSame([], $this->discordHttp->requests('GET', '/api/v10/gateway/bot'));
+
+        // A scheduled run ends at once instead of idling for its whole time.
+        $sleeps = 0;
+        $runner->run(static fn (): bool => false, static function () use (&$sleeps): void {
+            $sleeps++;
+        }, microtime(true) + 3600);
+        self::assertSame(0, $sleeps);
+        self::assertSame('off', $this->app->container()->get(BotState::class)->get('gateway.connection'));
     }
 
     public function testPresenceUsesTheFixedTextFirst(): void

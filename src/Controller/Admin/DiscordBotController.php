@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Nebrix\Controller\Admin;
 
 use Nebrix\Authorization\Permission;
+use Nebrix\Core\Clock;
 use Nebrix\Core\Config;
 use Nebrix\Database\Connection;
 use Nebrix\Discord\Bot\BotState;
@@ -30,6 +31,7 @@ final class DiscordBotController extends Controller
         private readonly InteractionDispatcher $dispatcher,
         private readonly Config $config,
         private readonly Connection $db,
+        private readonly Clock $clock,
     ) {
     }
 
@@ -63,12 +65,45 @@ final class DiscordBotController extends Controller
                 'user' => $state['gateway.user']['value'] ?? null,
                 'heartbeat' => $heartbeat,
                 'error' => $state['gateway.error']['value'] ?? null,
+                // No heartbeat for 3 minutes although switched on: no worker is running (cron task missing, process died).
+                'stale' => $this->settings->bool('discord.gateway_enabled') && $this->stale($state['gateway.heartbeat_at']['updated_at'] ?? null),
+                'command' => 'cd ' . rtrim($this->config->string('paths.base'), '/') . ' && ' . self::cliBinary() . ' bin/nebrix discord:gateway --max-time=3600',
             ],
             'registered' => $state['commands.registered'] ?? null,
             'commands' => $commands,
             'messages' => $this->db->fetchAll('SELECT `kind`, `status`, COUNT(*) AS `n`, MAX(`updated_at`) AS `last` FROM `nx_discord_messages` GROUP BY `kind`, `status` ORDER BY `kind`, `status`'),
             'failed' => $this->db->fetchAll("SELECT `kind`, `ref`, `channel_id`, `last_error`, `updated_at` FROM `nx_discord_messages` WHERE `status` = 'failed' ORDER BY `updated_at` DESC LIMIT 10"),
         ]);
+    }
+
+    /**
+     * The PHP command line binary of the running PHP version: web requests run
+     * in PHP-FPM (Plesk: /opt/plesk/php/8.4/sbin/php-fpm → …/bin/php).
+     */
+    private static function cliBinary(): string
+    {
+        // PHP_BINARY is empty with some SAPIs (e.g. Apache mod_php).
+        $binary = (string) constant('PHP_BINARY');
+        if ($binary === '') {
+            return 'php';
+        }
+        if (str_contains(basename($binary), 'fpm')) {
+            $cli = dirname($binary, 2) . '/bin/php';
+
+            return is_file($cli) ? $cli : 'php';
+        }
+
+        return $binary;
+    }
+
+    private function stale(?string $heartbeatAt): bool
+    {
+        if ($heartbeatAt === null) {
+            return true;
+        }
+        $time = strtotime($heartbeatAt);
+
+        return $time === false || $this->clock->now()->getTimestamp() - $time > 180;
     }
 
     public function registerCommands(Request $request): Response

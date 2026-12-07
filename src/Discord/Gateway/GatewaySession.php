@@ -67,8 +67,10 @@ final class GatewaySession
     /**
      * @param Closure(): bool $shouldStop
      * @param (Closure(): bool)|null $stillValid checked every minute; false (gateway switched off, token or server changed) ends the session
+     * @param int $stopCode close code when $shouldStop ends the session: 1000 ends the Discord session,
+     *                      4000 keeps it resumable for the next process (handover, see export())
      */
-    public function run(string $url, bool $resume, Closure $shouldStop, ?Closure $stillValid = null): string
+    public function run(string $url, bool $resume, Closure $shouldStop, ?Closure $stillValid = null, int $stopCode = 1000): string
     {
         $resume = $resume && $this->sessionId !== null && $this->sequence !== null;
         try {
@@ -92,7 +94,10 @@ final class GatewaySession
 
             while (true) {
                 if ($shouldStop()) {
-                    $this->transport->close(1000);
+                    $this->transport->close($stopCode);
+                    if ($stopCode === 1000) {
+                        $this->forget();
+                    }
 
                     return self::STOPPED;
                 }
@@ -175,6 +180,42 @@ final class GatewaySession
 
             return self::RESUME;
         }
+    }
+
+    /**
+     * The resumable session, for a process that takes over the connection
+     * (cron mode on shared hosting); null when there is none.
+     *
+     * @return array{session_id: string, sequence: int, resume_url: string|null}|null
+     */
+    public function export(): ?array
+    {
+        if ($this->sessionId === null || $this->sequence === null) {
+            return null;
+        }
+
+        return ['session_id' => $this->sessionId, 'sequence' => $this->sequence, 'resume_url' => $this->resumeUrl];
+    }
+
+    /**
+     * Continues a session exported by an earlier process. Discord answers an
+     * expired session with "invalid session", then a new one is identified.
+     *
+     * @param array<string, mixed> $session
+     */
+    public function import(array $session): bool
+    {
+        $id = $session['session_id'] ?? null;
+        $sequence = $session['sequence'] ?? null;
+        $url = $session['resume_url'] ?? null;
+        if (!is_string($id) || preg_match('/^[A-Za-z0-9_-]{8,128}$/', $id) !== 1 || !is_int($sequence) || $sequence < 0) {
+            return false;
+        }
+        $this->sessionId = $id;
+        $this->sequence = $sequence;
+        $this->resumeUrl = is_string($url) && preg_match('#^wss://[a-z0-9.-]+\.discord(app)?\.(gg|com)$#', $url) === 1 ? $url : null;
+
+        return true;
     }
 
     public function fatalReason(): string
