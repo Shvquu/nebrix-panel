@@ -53,7 +53,10 @@ final class DiscordBotController extends Controller
                 ['label' => 'Slash commands and buttons switched on', 'ok' => $this->settings->bool('discord.commands_enabled')],
                 ['label' => 'Gateway switched on', 'ok' => $this->settings->bool('discord.gateway_enabled')],
             ],
-            'endpoint' => rtrim($this->config->string('app.url'), '/') . '/discord/interactions',
+            'endpoint' => $endpoint = rtrim($this->config->string('app.url'), '/') . '/discord/interactions',
+            'endpoint_https' => str_starts_with($endpoint, 'https://'),
+            'endpoint_verified' => $state['endpoint.verified'] ?? null,
+            'endpoint_refused' => $state['endpoint.refused'] ?? null,
             'invite' => $this->inviteUrl(),
             'gateway' => [
                 'connection' => $state['gateway.connection']['value'] ?? 'never',

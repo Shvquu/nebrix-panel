@@ -56,8 +56,9 @@ Discord Markdown.
    - *General information*: copy the **Public key** into *Bot & commands*.
    - *General information*: set **Interactions endpoint URL** to the URL shown
      in Admin → Discord (`<APP_URL>/discord/interactions`). Discord checks the
-     endpoint when you save, so switch on *Answer slash commands, buttons and
-     forms* and save the public key first.
+     endpoint when you save, so save the public key in the panel first (the
+     check is answered even while *Answer slash commands, buttons and forms*
+     is still off).
    - *Bot → Privileged gateway intents*: switch on **Message Content Intent**
      only if you want ticket thread messages to be read (see the ticket
      section); then switch on the matching setting too.
@@ -70,6 +71,26 @@ Discord Markdown.
    `discord` service (`docker compose up -d discord`). Admin → Discord shows the
    connection state, the bot user and the last heartbeat. If Discord refuses the
    token or the intents, the worker waits until the settings change.
+
+### "The interactions endpoint URL could not be verified"
+
+When the URL is saved, Discord sends a signed PING (the panel answers PONG)
+and a request with a forged signature (the panel must answer 401). Admin →
+Discord shows the *last valid request* and the *last refused request* with the
+reason:
+
+| What Admin → Discord shows | Cause and fix |
+|---|---|
+| No valid and no refused request | Discord does not reach the panel: the URL must be the public **https://** address with a valid certificate (`APP_URL`), port 443 open, no IP filter, Basic-Auth or bot protection (e.g. a Cloudflare challenge) in front of `/discord/interactions`, and the deployed version must contain the endpoint. |
+| Refused: *no public key saved* | Save the public key in Admin → Settings → Discord → *Bot & commands*. |
+| Refused: *signature does not match the public key* (and no valid request) | The public key belongs to another application, or a proxy changes the request body. Copy the key again from *General information* of this application. One refused request per save is normal – it is Discord's forged test. |
+| Refused: *timestamp outside the allowed window* | The server clock is wrong; enable NTP. |
+| Valid request listed, Discord still refuses | A proxy or CDN changes the answer (status code or body); exclude `/discord/interactions` from caching and rewriting. |
+
+Before this fix the endpoint answered 404 while *Answer slash commands* was
+off, answered 503 in maintenance mode, and could answer 429 instead of 401
+after many forged requests from the same network – each of which made the
+check fail.
 
 ## Commands
 

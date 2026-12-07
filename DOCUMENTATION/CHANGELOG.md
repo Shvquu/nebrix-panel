@@ -121,6 +121,15 @@ Complete modernization of the RED-Host panel as **Nebrix**. The legacy PHP 7 app
 - **Announcements in Discord** ([DISCORD.md](DISCORD.md#announcements-blog-changelog-and-manual-posts)): blog posts and changelog entries are posted when they become public, edited when they change and removed when deleted or set back to draft (scheduler task `discord.news` for scheduled entries); manual announcements with preview, edit and delete in Admin → Discord → Announcements (`nx_discord_announcements`, audit-logged); per kind a channel, a switch and at most one mentioned role.
 - **Status in Discord**: a status board message kept up to date (scheduler task `discord.status`, hooks in Admin → Status page), one message per incident or maintenance with its latest update, the state of the status page as bot status, and the commands `/status` and `/changelog`.
 
+### Fixed (Discord interactions endpoint)
+- The check of the developer portal ("interactions endpoint URL could not be
+  verified") works as soon as the public key is saved: PING is answered while
+  the commands are still switched off and in maintenance mode, a repeated PING
+  is answered again, and forged requests always get 401 (no 429 rate limit
+  answer any more). Admin → Discord shows the last valid and the last refused
+  request with the reason; see "The interactions endpoint URL could not be
+  verified" in DISCORD.md.
+
 ### Security (review of the Discord bot)
 - The bot credentials (public key, bot token, server, client secret) need `settings.system` besides `discord.manage`, the ticket settings `tickets.manage`: a Discord manager could otherwise have set their own signing key and acted as any linked user.
 - Staff actions from Discord need `admin.access` and – when required for staff – two-factor authentication, like the admin area; role permissions are re-read in the long-running gateway worker.

@@ -48,8 +48,9 @@ final class DiscordBotTest extends FeatureTestCase
 
         // A captured request is useless later: too old and answered once.
         self::assertSame(401, $this->interact(['type' => 1], $this->clock()->now()->getTimestamp() - 301)->status());
-        self::assertSame(200, $this->interact(['type' => 1, 'id' => '823456789012340001'])->status());
-        self::assertSame(409, $this->interact(['type' => 1, 'id' => '823456789012340001'])->status());
+        $command = ['type' => 2, 'id' => '823456789012340001', 'data' => ['name' => 'help']];
+        self::assertSame(200, $this->interact($command)->status());
+        self::assertSame(409, $this->interact($command)->status(), 'A command is answered once.');
     }
 
     public function testVerifierRejectsTamperingAndBadInput(): void
@@ -67,18 +68,42 @@ final class DiscordBotTest extends FeatureTestCase
         self::assertFalse(InteractionVerifier::verify($public, null, null, '{"a":1}', 1000), 'missing headers');
     }
 
-    public function testEndpointIsClosedUntilSwitchedOnAndFailuresAreRateLimited(): void
+    public function testTheDeveloperPortalCheckWorksBeforeTheCommandsAreSwitchedOn(): void
     {
         $settings = $this->app->container()->get(SettingsRepository::class);
         $settings->set('discord.commands_enabled', false);
-        self::assertSame(404, $this->interact(['type' => 1])->status());
-        $settings->set('discord.commands_enabled', true);
 
+        // Discord sends a signed PING and a forged request when the URL is saved.
+        self::assertSame(['type' => 1], $this->decodeInteraction($this->interact(['type' => 1, 'id' => '823456789012349990'])));
+        self::assertSame(['type' => 1], $this->decodeInteraction($this->interact(['type' => 1, 'id' => '823456789012349990'])), 'The check may be repeated.');
         $body = (string) json_encode(['id' => '823456789012349999', 'type' => 1]);
-        for ($i = 0; $i < 30; $i++) {
-            self::assertSame(401, $this->postRaw('/discord/interactions', $body, ['X-Signature-Ed25519' => str_repeat('ab', 64), 'X-Signature-Timestamp' => '1'])->status());
+        // Forged requests are always refused with 401 – also after many of them (no 429 instead).
+        for ($i = 0; $i < 40; $i++) {
+            self::assertSame(401, $this->postRaw('/discord/interactions', $body, ['X-Signature-Ed25519' => str_repeat('ab', 64), 'X-Signature-Timestamp' => (string) $this->clock()->now()->getTimestamp()])->status());
         }
-        self::assertSame(429, $this->interact(['type' => 1])->status());
+        self::assertSame(['type' => 1], $this->decodeInteraction($this->interact(['type' => 1])), 'Valid requests still pass.');
+
+        // Commands are answered with a hint while switched off.
+        $answer = $this->decodeInteraction($this->interact(['type' => 2, 'data' => ['name' => 'account']]));
+        self::assertSame('Die Bot-Befehle sind derzeit ausgeschaltet.', $answer['data']['content'] ?? null);
+
+        // The admin page shows what arrived.
+        $this->actingAs($this->createUser(Role::ADMIN));
+        $page = $this->get('/admin/discord')->body();
+        self::assertStringContainsString('signature does not match the public key', $page);
+        self::assertStringNotContainsString('none yet', $page);
+
+        // Without a public key the endpoint does not exist.
+        $settings->set('discord.public_key', '');
+        self::assertSame(404, $this->interact(['type' => 1])->status());
+    }
+
+    public function testTheEndpointStaysReachableInMaintenanceMode(): void
+    {
+        $this->app->container()->get(SettingsRepository::class)->set('system.maintenance_mode', true);
+        self::assertSame(['type' => 1], $this->decodeInteraction($this->interact(['type' => 1])));
+        $answer = $this->decodeInteraction($this->interact(['type' => 2, 'data' => ['name' => 'account']]));
+        self::assertStringContainsString('Wartungsmodus', (string) ($answer['data']['content'] ?? ''));
     }
 
     public function testInteractionsFromOtherServersAndDirectMessagesAreRefused(): void
