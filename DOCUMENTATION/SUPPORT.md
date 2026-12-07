@@ -104,6 +104,10 @@ Accepted replies are added as customer reply (source `email`, shown as *via e-ma
 
 **Tested against simulated webhook requests only** (no real mail provider).
 
+### Tickets in Discord (optional)
+
+Customers with a linked Discord account can open and answer tickets on your Discord server (ticket panel → form → private thread). The ticket lives in the panel as usual: staff answer in the admin area and the answer appears in the thread; messages from Discord have the source `discord` (shown as *via Discord*), use the same flood limits as the customer area (5 new tickets and 30 replies per hour) and reopen a closed ticket like any reply. Set-up, permissions and limits: [DISCORD.md](DISCORD.md#tickets). **Tested against a simulated Discord API only.**
+
 ## Notifications
 
 ### Customer preferences
@@ -153,6 +157,7 @@ The job checks the URL pattern and the `UrlGuard` before every request (resolved
 |---|---|---|
 | `notifications.staff_discord` | 1 min | Queue staff channel posts for new events |
 | `status.subscriptions_cleanup` | 60 min | Delete unconfirmed, expired status subscriptions |
+| `discord.ticket_threads` | 5 min | Bring Discord ticket threads up to date after changes without an immediate trigger (see [DISCORD.md](DISCORD.md#tickets)) |
 
 ## Limitations
 
