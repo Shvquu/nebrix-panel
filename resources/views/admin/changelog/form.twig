@@ -1,0 +1,44 @@
+{% extends 'layouts/admin.twig' %}
+{% import 'macros/forms.twig' as f %}
+{% set e = entry %}
+{% block title %}{{ e ? e.title : 'New changelog entry'|t }}{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div><h1>{{ e ? e.title : 'New changelog entry'|t }}</h1>
+        <p class="muted"><a href="/admin/changelog">&larr; {{ 'Changelog'|t }}</a>{% if e %} · <span class="badge {{ state == 'public' ? 'badge-success' : (state == 'scheduled' ? 'badge-info' : 'badge-neutral') }}">{{ (state == 'public' ? 'published' : state)|t }}</span>{% endif %}</p>
+    </div>
+</div>
+{% if not changelog_enabled %}<div class="alert alert-info">{{ 'The changelog is not shown on the website yet. Switch it on in Settings → Marketing.'|t }}</div>{% endif %}
+<form method="post" action="{{ e ? '/admin/changelog/' ~ e.id : '/admin/changelog' }}" novalidate>
+    {{ csrf_field() }}
+    <div class="grid grid-2">
+        <div class="card">
+            <div class="card-header"><h2>{{ 'Changelog entry'|t }}</h2></div>
+            <div class="card-body">
+                {{ f.input('title', 'Title', e.title|default(''), 'text', {required: true, maxlength: 150}) }}
+                {{ f.input('version', 'Version (optional)', e.version|default(''), 'text', {maxlength: 40, placeholder: '2.4.0'}) }}
+                {{ f.select('category', 'Category', categories, e.category|default('new')) }}
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-header"><h2>{{ 'Publication'|t }}</h2></div>
+            <div class="card-body">
+                {{ f.select('status', 'Status', {draft: 'Draft (not public)', published: 'Published'}, e.status|default('draft')) }}
+                {{ f.input('published_at', 'Publication date (empty = now)', published_at, 'datetime-local', {help: 'A date in the future schedules the entry: it becomes public automatically at that time.'}) }}
+                <p class="small muted">{% if discord_enabled %}{{ 'Public entries are posted to the Discord changelog channel and updated there when you change them.'|t }}{% else %}{{ 'Posting to Discord is switched off (Settings → Discord → Announcements).'|t }}{% endif %}</p>
+                {% if discord %}<p class="small">{{ 'Discord:'|t }} <span class="badge {{ discord.status == 'sent' ? 'badge-success' : (discord.status == 'failed' ? 'badge-danger' : 'badge-info') }}">{{ discord.status|t }}</span>{% if discord.last_error %} <span class="muted">{{ discord.last_error }}</span>{% endif %}</p>{% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="card mt-2">
+        <div class="card-header"><h2>{{ 'Text'|t }}</h2></div>
+        <div class="card-body">
+            {{ f.textarea('body', 'Text (Markdown)', e.body|default(''), {rows: 12, class: 'mono', help: 'Markdown: **bold**, *italic*, - lists, [link text](https://…). HTML is shown as text. Discord shows the first 300 characters.'}) }}
+        </div>
+    </div>
+    {% if can('content.manage') %}<div class="form-actions"><button class="btn btn-primary" type="submit">{{ 'Save'|t }}</button></div>{% endif %}
+</form>
+{% if e and can('content.manage') %}
+<form method="post" action="/admin/changelog/{{ e.id }}/delete" class="mt-2" data-confirm="{{ 'Delete this changelog entry? It is also removed from Discord.'|t }}">{{ csrf_field() }}<button class="btn btn-sm btn-outline text-danger" type="submit">{{ 'Delete entry'|t }}</button></form>
+{% endif %}
+{% endblock %}

@@ -243,3 +243,92 @@ message texts.
 - `nx_discord_ticket_inbound`: Discord messages added to a ticket through the
   gateway (added once, never echoed back).
 - `nx_ticket_messages.source` has the new value `discord`.
+
+## Announcements: blog, changelog and manual posts
+
+Settings: Admin → Settings → Discord → *Announcements* (group
+`discord_announce`). Per kind a switch, a channel ID and optionally one role
+ID to mention. A message mentions at most that role: `allowed_mentions` lists
+exactly this role (`parse` stays empty), the `@everyone` role (ID = server ID)
+is refused. The role must be mentionable, or the bot needs the "Mention
+Everyone" permission (which then still only reaches the listed role).
+
+| Kind (`nx_discord_messages.kind`) | Source | Posted | Edited | Removed |
+| --- | --- | --- | --- | --- |
+| `blog` (ref = post ID) | Marketing → Blog | when the post becomes public (on save, scheduled posts by the scheduler) | on every change of title, teaser, cover, … | set back to draft, deleted |
+| `changelog` (ref = entry ID) | Marketing → Changelog | when the entry becomes public | on every change | set back to draft, deleted |
+| `announcement` (ref = ID) | Admin → Discord → Announcements | on "Post to Discord" | on save | on delete |
+
+- **Embeds**: title (Markdown escaped), link to the public page
+  (`/blog/<slug>`, `/changelog#entry-<id>` while the changelog page is
+  switched on), a plain-text excerpt of at most 300 characters, author and
+  cover image (blog, the cover is public together with the post),
+  category and version (changelog), brand colour, publication time.
+- **Hooks and catch-up**: the blog and changelog admin controllers update
+  Discord right after saving or deleting (`NewsAnnouncer::sync…Safely()`: a
+  failure is logged and never breaks saving). The scheduler task
+  `discord.news` (every 5 minutes) posts scheduled entries once they are due
+  and re-checks every record that has a message; unchanged messages are not
+  sent again. Blog posts are only posted when the blog is shown on the
+  website.
+- **No flood**: only records published within the last 7 days are posted for
+  the first time, so switching the feature on does not post the whole
+  archive.
+- **Channel changed**: the next change posts the message in the new channel
+  and deletes the copy in the old one.
+- **Manual announcements** (`discord.manage`, table `nx_discord_announcements`):
+  channel (one of the configured channels or any channel ID), title, text up
+  to 4000 characters, optional colour and role. "Preview" renders the
+  announcement without storing or sending anything. The text is Discord
+  Markdown written for Discord, so it is **not** escaped – but it can still
+  ping nobody except the chosen role. Posting, editing and deleting are
+  audit-logged (`discord.announcement_*`); the list shows whether Discord
+  accepted the message.
+
+## Changelog
+
+Marketing → Changelog (`content.view` to look, `content.manage` to change,
+like the blog; audit actions `changelog.created|updated|deleted`). An entry has
+a title, an optional version, a category (new, improved, fixed, security), a
+Markdown text (rendered with the safe renderer of the blog, HTML is shown as
+text), a status (draft/published) and a publication date – a date in the
+future schedules it. The public page `/changelog` (switch and page size in
+Settings → Marketing → *Changelog*, link in the website footer) lists
+published entries whose date has been reached, newest first, with
+pagination; each entry has the anchor `#entry-<id>`.
+
+`/changelog` in Discord (everyone, answer only visible to the member) shows
+the latest five public entries with a link to the page. The command is
+offered while the changelog page or the Discord posting is switched on.
+
+## Status in Discord
+
+Settings: Admin → Settings → Discord → *Status in Discord* (group
+`discord_status`): switch, status channel, optional role for new incidents,
+and whether the bot status shows the status page.
+
+- **Status board** (kind `status_board`, ref `board`): overall state, the
+  visible components grouped like the public status page (🟢 operational,
+  🔧 maintenance, 🟡 degraded, 🟠 partial outage, 🔴 major outage), current
+  incidents, upcoming maintenance, a link to `/status` and "last updated"
+  (`<t:…:R>`). "Last updated" is the time the content last changed, so the
+  scheduler task `discord.status` (every minute) and the hooks in
+  Admin → Status page only edit the message when something really changed.
+- **Incidents and maintenance** (kind `status_incident`, ref = incident ID):
+  one message per published entry with the latest update, status, impact,
+  affected (visible) components and time; edited with every update. A
+  resolved or completed entry keeps its message (✅). Unpublishing or
+  deleting an entry removes it. New incidents mention the configured role
+  (maintenance does not). Entries already resolved before the feature was
+  switched on are not posted.
+- **Bot status** (`StatusPresence`): "All systems operational" (online),
+  "1 incident" / ":n incidents" (idle, *do not disturb* for partial or major
+  outages), "Maintenance in progress" (idle), in the language of the channel
+  messages. A fixed *Bot status text* takes precedence; off with the
+  *Show the state of the status page as bot status* switch.
+- `/status` (everyone, answer only visible to the member): overall state,
+  components that are not operational, current incidents and upcoming
+  maintenance, with a button to the status page.
+
+All texts come from `StatusService::overview()`, i.e. only published entries
+and visible components – exactly what the public status page shows.

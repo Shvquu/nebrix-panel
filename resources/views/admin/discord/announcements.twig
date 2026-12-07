@@ -1,0 +1,70 @@
+{% extends 'layouts/admin.twig' %}
+{% import 'macros/forms.twig' as f %}
+{% block title %}{{ 'Discord announcements'|t }}{% endblock %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
+<link rel="stylesheet" href="{{ asset('css/discord.css') }}">
+<div class="page-header">
+    <div><h1>{{ 'Discord announcements'|t }}</h1>
+        <p class="muted"><a href="/admin/discord">&larr; {{ 'Discord bot'|t }}</a> · {{ 'Posted as an embed. Discord formatting (**bold**, *italic*, links) works; nobody is pinged except the role you choose.'|t }}</p></div>
+    <div class="actions"><a class="btn btn-outline" href="/admin/settings/discord">{{ 'Settings'|t }}</a></div>
+</div>
+{% if not bot_ready %}<div class="alert alert-info">{{ 'Enter the bot token and the server ID in the settings first.'|t }}</div>{% endif %}
+
+<div class="grid grid-2">
+<div class="card">
+    <div class="card-header"><h2>{{ announcement ? 'Edit announcement'|t : 'New announcement'|t }}</h2>
+        {% if announcement %}<a class="btn btn-sm btn-outline" href="/admin/discord/announcements">{{ 'New announcement'|t }}</a>{% endif %}</div>
+    <form method="post" action="{{ announcement ? '/admin/discord/announcements/' ~ announcement.id : '/admin/discord/announcements' }}" novalidate>
+        {{ csrf_field() }}
+        <div class="card-body">
+            {{ f.select('channel', 'Channel', channel_options, form.channel) }}
+            {{ f.input('custom_channel', 'Channel ID', form.custom_channel, 'text', {maxlength: 20, inputmode: 'numeric', help: 'Only for "Other channel": right-click the channel in Discord (developer mode) → Copy channel ID.'}) }}
+            {{ f.input('title', 'Title', form.title, 'text', {required: true, maxlength: 256}) }}
+            {{ f.textarea('body', 'Text', form.body, {rows: 10, required: true, maxlength: 4000, help: 'Up to 4000 characters.'}) }}
+            {{ f.input('color', 'Colour (optional)', form.color, 'text', {maxlength: 7, placeholder: '#7545F5', help: 'Hex colour of the embed, e.g. #E74C3C. Empty: brand colour.'}) }}
+            {{ f.input('role_id', 'Role to mention (role ID, optional)', form.role_id, 'text', {maxlength: 20, inputmode: 'numeric', help: 'Only this role is pinged. The role must be mentionable, or the bot needs the "Mention Everyone" permission.'}) }}
+        </div>
+        <div class="form-actions">
+            <button class="btn btn-outline" type="submit" name="action" value="preview">{{ 'Preview'|t }}</button>
+            <button class="btn btn-primary" type="submit" name="action" value="post"{% if not bot_ready %} disabled{% endif %}>{{ announcement ? 'Save and update in Discord'|t : 'Post to Discord'|t }}</button>
+        </div>
+    </form>
+</div>
+
+<div class="card">
+    <div class="card-header"><h2>{{ 'Preview'|t }}</h2></div>
+    {% if preview %}
+        {% if preview.mention %}<p class="small"><code>{{ preview.mention }}</code> {{ '(pings this role)'|t }}</p>{% endif %}
+        <div class="discord-preview">
+            <p><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect width="12" height="12" rx="2" fill="{{ preview.color }}"/></svg> <strong>{{ preview.title }}</strong></p>
+            {{ preview.description }}
+        </div>
+        <p class="small muted mt-1">{{ 'Discord shows the formatting of the text; the preview shows it as written.'|t }}</p>
+    {% else %}
+        <p class="muted">{{ 'Fill in the form and choose "Preview" to check the announcement before posting it.'|t }}</p>
+    {% endif %}
+</div>
+</div>
+
+<div class="card mt-2">
+    <div class="card-header"><h2>{{ 'Posted announcements'|t }}</h2></div>
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th>{{ 'Title'|t }}</th><th>{{ 'Channel'|t }}</th><th>{{ 'Discord'|t }}</th><th>{{ 'Last change'|t }}</th><th></th></tr></thead>
+        <tbody>
+        {% for a in announcements %}
+            <tr>
+                <td><a href="/admin/discord/announcements/{{ a.id }}">{{ a.title }}</a>{% if a.role_id %}<div class="small muted mono">@&amp;{{ a.role_id }}</div>{% endif %}</td>
+                <td class="small">{{ (channel_names[a.channel_id] ?? 'Other channel')|t }}<div class="muted mono">{{ a.channel_id }}</div></td>
+                <td>{% if a.message_status == 'sent' %}<span class="badge badge-success">{{ 'Posted'|t }}</span>{% elseif a.message_status == 'failed' %}<span class="badge badge-danger" title="{{ a.last_error }}">{{ 'Failed'|t }}</span>{% else %}<span class="badge badge-info">{{ 'Queued'|t }}</span>{% endif %}</td>
+                <td class="nowrap small">{{ a.updated_at|dt }}</td>
+                <td class="actions">
+                    <a class="btn btn-sm btn-outline" href="/admin/discord/announcements/{{ a.id }}">{{ 'Edit'|t }}</a>
+                    <form method="post" action="/admin/discord/announcements/{{ a.id }}/delete" class="inline" data-confirm="{{ 'Delete this announcement here and in Discord?'|t }}">{{ csrf_field() }}<button class="btn btn-sm btn-outline text-danger" type="submit">{{ 'Delete'|t }}</button></form>
+                </td>
+            </tr>
+        {% else %}{{ nxe.row(5, {icon: 'message-circle', title: 'No announcements yet.'|t}) }}{% endfor %}
+        </tbody>
+    </table></div>
+</div>
+{% include 'partials/pagination.twig' %}
+{% endblock %}

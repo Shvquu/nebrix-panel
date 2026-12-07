@@ -76,6 +76,7 @@ class Scheduler
         private readonly \Nebrix\Performance\PerformanceTasks $performance,
         private readonly \Nebrix\Discord\Tickets\TicketSync $discordTickets,
         private readonly \Nebrix\Discord\Giveaways\GiveawayTasks $discordGiveaways,
+        private readonly \Nebrix\Discord\Announce\AnnounceTasks $discordAnnounce,
     ) {
     }
 
@@ -146,6 +147,8 @@ class Scheduler
             ...$this->live->tasks(),
             ...$this->discordTickets->tasks(),
             ...$this->discordGiveaways->tasks(),
+            // Discord: blog, changelog and status messages (DOCUMENTATION/DISCORD.md).
+            ...$this->discordAnnounce->tasks(),
             'maintenance.cleanup' => [1440, $this->cleanup(...)],
         ];
     }

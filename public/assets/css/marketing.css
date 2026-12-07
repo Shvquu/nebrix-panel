@@ -70,3 +70,14 @@
   .site-newsletter .site-btn { width: 100%; }
   .site-preview-bar { top: 72px; font-size: .82rem; }
 }
+
+/* Changelog (/changelog) */
+.site-changelog { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.25rem; }
+.site-changelog-entry { padding: 1.25rem 1.5rem; border: 1px solid var(--s-border); border-radius: 14px; background: var(--s-surface); scroll-margin-top: 90px; }
+.site-changelog-entry h2 { font-size: 1.25rem; margin: .5rem 0 .75rem; color: var(--s-text); }
+.site-changelog-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; color: var(--s-muted); font-size: .9rem; }
+.site-changelog-version { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--s-text); }
+.site-badge-new { background: var(--s-accent-soft); color: var(--s-text); }
+.site-badge-improved { background: rgba(59, 130, 246, .18); color: #93c5fd; }
+.site-badge-fixed { background: rgba(22, 163, 74, .18); color: #4ade80; }
+.site-badge-security { background: rgba(239, 68, 68, .18); color: #fca5a5; }

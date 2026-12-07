@@ -23,6 +23,8 @@ final class BotHandlers
             Command\ServicesCommand::class,
             Command\InvoicesCommand::class,
             \Nebrix\Discord\Giveaways\GiveawayCommand::class,
+            \Nebrix\Discord\Announce\StatusCommand::class,
+            \Nebrix\Discord\Announce\ChangelogCommand::class,
         ];
     }
 
@@ -54,6 +56,8 @@ final class BotHandlers
      */
     public static function presence(): array
     {
-        return [];
+        return [
+            \Nebrix\Discord\Announce\StatusPresence::class,
+        ];
     }
 }

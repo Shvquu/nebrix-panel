@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Nebrix\Controller\Admin;
 
 use Nebrix\Database\Connection;
+use Nebrix\Discord\Announce\StatusAnnouncer;
 use Nebrix\Http\Controller;
 use Nebrix\Http\HttpException;
 use Nebrix\Http\Request;
@@ -23,6 +24,8 @@ final class StatusController extends Controller
     public function __construct(
         private readonly StatusService $status,
         private readonly Connection $db,
+        /** Status board and incident messages in Discord, refreshed after every change. */
+        private readonly StatusAnnouncer $discord,
     ) {
     }
 
@@ -76,6 +79,7 @@ final class StatusController extends Controller
             'is_visible' => $data['is_visible'] === true,
             'sort_order' => (int) ($data['sort_order'] ?? 0),
         ], $this->user($request)->id, $request->clientIp());
+        $this->discord->syncSafely();
         $this->flash($request, 'success', 'Component saved.');
 
         return $this->redirect('/admin/status');
@@ -90,6 +94,7 @@ final class StatusController extends Controller
     {
         $this->status->findComponent($id) ?? throw HttpException::notFound();
         $this->status->deleteComponent($id, $this->user($request)->id, $request->clientIp());
+        $this->discord->syncSafely();
         $this->flash($request, 'success', 'Component deleted.');
 
         return $this->redirect('/admin/status');
@@ -136,6 +141,7 @@ final class StatusController extends Controller
             'component_ids' => $this->componentIds($data['component_ids'] ?? []),
             'message' => (string) $data['message'],
         ], $this->user($request)->id, $request->clientIp(), $data['notify'] === true);
+        $this->discord->syncSafely();
         $this->flash($request, 'success', $type === StatusService::PLANNED ? 'The maintenance has been announced.' : 'The incident has been posted.');
 
         return $this->redirect('/admin/status/incidents/' . $id);
@@ -174,6 +180,7 @@ final class StatusController extends Controller
             'is_published' => $data['is_published'] === true,
             'component_ids' => $this->componentIds($data['component_ids'] ?? []),
         ], $this->user($request)->id, $request->clientIp());
+        $this->discord->syncSafely();
         $this->flash($request, 'success', 'Saved.');
 
         return $this->redirect('/admin/status/incidents/' . $id);
@@ -189,6 +196,7 @@ final class StatusController extends Controller
             'notify' => 'bool',
         ]);
         $this->status->addUpdate($id, (string) $data['status'], (string) $data['message'], $this->user($request)->id, $request->clientIp(), $data['notify'] === true);
+        $this->discord->syncSafely();
         $this->flash($request, 'success', 'The update has been posted.');
 
         return $this->redirect('/admin/status/incidents/' . $id);
@@ -198,6 +206,7 @@ final class StatusController extends Controller
     {
         $this->status->findIncident($id) ?? throw HttpException::notFound();
         $this->status->delete($id, $this->user($request)->id, $request->clientIp());
+        $this->discord->syncSafely();
         $this->flash($request, 'success', 'Deleted.');
 
         return $this->redirect('/admin/status');
