@@ -1,0 +1,101 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Nebrix\Controller\Admin;
+
+use Nebrix\Authorization\Permission;
+use Nebrix\Core\Config;
+use Nebrix\Database\Connection;
+use Nebrix\Discord\Bot\BotState;
+use Nebrix\Discord\Bot\CommandRegistrar;
+use Nebrix\Discord\Bot\InteractionDispatcher;
+use Nebrix\Http\Controller;
+use Nebrix\Http\Request;
+use Nebrix\Http\Response;
+use Nebrix\Integration\IntegrationException;
+use Nebrix\Settings\SettingsRepository;
+
+/**
+ * Admin → Discord: setup checklist (application, bot, server, public key,
+ * interactions endpoint, gateway worker), command registration and the
+ * messages of the bot. Secrets are only shown as "set".
+ */
+final class DiscordBotController extends Controller
+{
+    public function __construct(
+        private readonly SettingsRepository $settings,
+        private readonly BotState $state,
+        private readonly CommandRegistrar $registrar,
+        private readonly InteractionDispatcher $dispatcher,
+        private readonly Config $config,
+        private readonly Connection $db,
+    ) {
+    }
+
+    public function index(Request $request): Response
+    {
+        $this->authorize($request, Permission::DISCORD_MANAGE);
+        $state = $this->state->all();
+        $heartbeat = $state['gateway.heartbeat_at']['value'] ?? null;
+        $commands = [];
+        foreach ($this->dispatcher->commands() as $name => $handler) {
+            $definition = $handler->definition();
+            $commands[] = ['name' => $name, 'name_de' => $definition['name_localizations']['de'] ?? $name, 'description' => (string) ($definition['description'] ?? '')];
+        }
+
+        return $this->render($request, 'admin/discord/index.twig', [
+            'checks' => [
+                ['label' => 'Application ID', 'ok' => $this->settings->string('discord.client_id') !== ''],
+                ['label' => 'Bot token', 'ok' => $this->settings->isSet('discord.bot_token')],
+                ['label' => 'Server ID', 'ok' => $this->settings->string('discord.guild_id') !== ''],
+                ['label' => 'Application public key', 'ok' => $this->settings->string('discord.public_key') !== ''],
+                ['label' => 'Slash commands and buttons switched on', 'ok' => $this->settings->bool('discord.commands_enabled')],
+                ['label' => 'Gateway switched on', 'ok' => $this->settings->bool('discord.gateway_enabled')],
+            ],
+            'endpoint' => rtrim($this->config->string('app.url'), '/') . '/discord/interactions',
+            'invite' => $this->inviteUrl(),
+            'gateway' => [
+                'connection' => $state['gateway.connection']['value'] ?? 'never',
+                'user' => $state['gateway.user']['value'] ?? null,
+                'heartbeat' => $heartbeat,
+                'error' => $state['gateway.error']['value'] ?? null,
+            ],
+            'registered' => $state['commands.registered'] ?? null,
+            'commands' => $commands,
+            'messages' => $this->db->fetchAll('SELECT `kind`, `status`, COUNT(*) AS `n`, MAX(`updated_at`) AS `last` FROM `nx_discord_messages` GROUP BY `kind`, `status` ORDER BY `kind`, `status`'),
+            'failed' => $this->db->fetchAll("SELECT `kind`, `ref`, `channel_id`, `last_error`, `updated_at` FROM `nx_discord_messages` WHERE `status` = 'failed' ORDER BY `updated_at` DESC LIMIT 10"),
+        ]);
+    }
+
+    public function registerCommands(Request $request): Response
+    {
+        $this->authorize($request, Permission::DISCORD_MANAGE);
+        try {
+            $names = $this->registrar->register();
+            $this->audit($request, 'discord.commands_registered', null, null, ['commands' => $names]);
+            $this->flash($request, 'success', 'Commands registered on the Discord server.');
+        } catch (IntegrationException $exception) {
+            $this->flash($request, 'error', 'Discord refused the registration: ' . mb_substr($exception->getMessage(), 0, 200));
+        }
+
+        return $this->redirect('/admin/discord');
+    }
+
+    /**
+     * OAuth2 link that adds the bot to a server with the permissions the
+     * features need (view channels, send messages and in threads, embed
+     * links, add reactions, read history, manage roles, manage threads,
+     * create private threads) and the applications.commands scope.
+     */
+    private function inviteUrl(): ?string
+    {
+        $client = $this->settings->string('discord.client_id');
+        if ($client === '') {
+            return null;
+        }
+        $permissions = (1 << 10) | (1 << 11) | (1 << 38) | (1 << 14) | (1 << 6) | (1 << 16) | (1 << 28) | (1 << 34) | (1 << 36);
+
+        return 'https://discord.com/oauth2/authorize?' . http_build_query(['client_id' => $client, 'scope' => 'bot applications.commands', 'permissions' => (string) $permissions], '', '&', PHP_QUERY_RFC3986);
+    }
+}

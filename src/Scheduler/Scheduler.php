@@ -57,6 +57,7 @@ class Scheduler
         private readonly \Nebrix\Contract\CancellationService $cancellations,
         private readonly \Nebrix\Billing\Tax\TaxService $taxes,
         private readonly \Nebrix\Discord\DiscordService $discord,
+        private readonly \Nebrix\Discord\Bot\BotState $discordBot,
         private readonly \Nebrix\Referral\ReferralService $referrals,
         private readonly \Nebrix\Service\ServiceChangeService $serviceChanges,
         private readonly \Nebrix\Status\StatusService $status,
@@ -98,6 +99,7 @@ class Scheduler
             'billing.cancel_stale_orders' => [60, $this->cancelStaleOrders(...)],
             'integrations.health' => [30, fn (): string => sprintf('%d integration(s) checked', count($this->integrations->checkAll()))],
             'discord.sync_roles' => [30, fn (): string => sprintf('%d Discord link(s) queued for a role sync', $this->discord->syncAll())],
+            'discord.prune_interactions' => [1440, fn (): string => sprintf('%d answered Discord interaction ID(s) removed', $this->discordBot->pruneInteractions())],
             'hetzner.wipe' => [5, function (): string {
                 $result = $this->hetznerWipes->process();
 

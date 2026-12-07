@@ -22,6 +22,7 @@ final class JobRegistry
             InvoiceService::JOB_UNSUSPEND_SERVICE => UnsuspendServiceJob::class,
             ProvisioningService::JOB_TERMINATE => TerminateServiceJob::class,
             \Nebrix\Discord\DiscordService::JOB_SYNC => \Nebrix\Discord\DiscordSyncJob::class,
+            \Nebrix\Discord\Bot\DiscordMessenger::JOB => \Nebrix\Discord\Bot\DiscordMessageJob::class,
             InvoiceService::JOB_APPLY_CHANGE => \Nebrix\Service\ServiceChangeJob::class,
             \Nebrix\Notification\NotificationRouter::JOB_DISCORD_DM => \Nebrix\Notification\DiscordDirectMessageJob::class,
             \Nebrix\Notification\StaffNotifier::JOB => \Nebrix\Notification\StaffWebhookJob::class,

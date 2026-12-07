@@ -1,0 +1,51 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Nebrix\Discord\Bot;
+
+/**
+ * Registry of the bot features (like the job registry): commands,
+ * components (buttons, select menus, forms), gateway event handlers and
+ * presence providers. Each feature adds its classes here.
+ */
+final class BotHandlers
+{
+    /**
+     * @return list<class-string<CommandHandler>>
+     */
+    public static function commands(): array
+    {
+        return [
+            Command\HelpCommand::class,
+            Command\LinkCommand::class,
+            Command\AccountCommand::class,
+            Command\ServicesCommand::class,
+            Command\InvoicesCommand::class,
+        ];
+    }
+
+    /**
+     * @return list<class-string<ComponentHandler>>
+     */
+    public static function components(): array
+    {
+        return [];
+    }
+
+    /**
+     * @return list<class-string<GatewayEventHandler>>
+     */
+    public static function gateway(): array
+    {
+        return [];
+    }
+
+    /**
+     * @return list<class-string<PresenceProvider>>
+     */
+    public static function presence(): array
+    {
+        return [];
+    }
+}

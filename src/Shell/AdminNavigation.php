@@ -47,6 +47,9 @@ final class AdminNavigation extends Navigation
                 ['label' => 'Newsletter', 'href' => '/admin/newsletter', 'icon' => 'mail', 'when' => $this->can('newsletter.view')],
                 ['label' => 'AI text studio', 'href' => '/admin/ai', 'icon' => 'sparkles', 'when' => $this->can('ai.use') && $this->setting('ai.enabled')],
             ]],
+            ['key' => 'discord', 'label' => 'Discord', 'items' => [
+                ['label' => 'Discord bot', 'href' => '/admin/discord', 'icon' => 'message-circle', 'when' => $this->can('discord.manage')],
+            ]],
             ['key' => 'finance', 'label' => 'Finance', 'items' => [
                 ['label' => 'Bank transfers', 'href' => '/admin/bank', 'icon' => 'wallet', 'when' => $this->can('bank.import')],
                 ['label' => 'Accounting export', 'href' => '/admin/accounting', 'icon' => 'database', 'when' => $this->can('accounting.export')],

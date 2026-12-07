@@ -114,7 +114,7 @@ final class CustomerNavigationTest extends TestCase
         $all = $this->admin();
         self::assertContains('/admin/settings/payments', $all->allHrefs());
         $groups = $all->groups('/admin/customers/5');
-        self::assertSame(['Overview', 'Support', 'Sales', 'Marketing', 'Finance', 'Infrastructure', 'Configuration', 'Staff & security'], array_column($groups, 'label'));
+        self::assertSame(['Overview', 'Support', 'Sales', 'Marketing', 'Discord', 'Finance', 'Infrastructure', 'Configuration', 'Staff & security'], array_column($groups, 'label'));
         self::assertSame(['/admin/customers'], array_column(array_filter($this->flatten($groups), static fn (array $i): bool => $i['active']), 'href'));
         self::assertSame(['/admin'], array_column(array_filter($this->flatten($all->groups('/admin')), static fn (array $i): bool => $i['active']), 'href'), 'The dashboard entry matches exactly');
 

@@ -129,6 +129,169 @@ class DiscordClient
         ]), [200]);
     }
 
+    /**
+     * Posts a message to a channel. User-supplied text can never ping:
+     * unless the message names its mentions, none are resolved.
+     *
+     * @param array<string, mixed> $message content, embeds, components, allowed_mentions, …
+     * @return array<string, mixed> the created message
+     */
+    public function createMessage(#[\SensitiveParameter] string $botToken, string $channelId, array $message): array
+    {
+        return $this->json($this->send('POST', '/channels/' . self::snowflake($channelId) . '/messages', [
+            'headers' => $this->bot($botToken),
+            'json' => self::safeMessage($message),
+        ]), [200]);
+    }
+
+    /**
+     * @param array<string, mixed> $message
+     * @return array<string, mixed>|null the edited message, null if it no longer exists
+     */
+    public function editMessage(#[\SensitiveParameter] string $botToken, string $channelId, string $messageId, array $message): ?array
+    {
+        $response = $this->send('PATCH', '/channels/' . self::snowflake($channelId) . '/messages/' . self::snowflake($messageId), [
+            'headers' => $this->bot($botToken),
+            'json' => self::safeMessage($message),
+        ]);
+        if ($response->getStatusCode() === 404) {
+            return null;
+        }
+
+        return $this->json($response, [200]);
+    }
+
+    /** Deleting a message that is already gone is not an error. */
+    public function deleteMessage(#[\SensitiveParameter] string $botToken, string $channelId, string $messageId): void
+    {
+        $response = $this->send('DELETE', '/channels/' . self::snowflake($channelId) . '/messages/' . self::snowflake($messageId), ['headers' => $this->bot($botToken)]);
+        if ($response->getStatusCode() !== 404) {
+            $this->json($response, [204]);
+        }
+    }
+
+    /**
+     * Generic bot request for the features (threads, reactions, channel
+     * data). The path is relative to the API and must start with "/";
+     * IDs in it are checked by the caller with snowflake().
+     *
+     * @param array<string, mixed>|null $json
+     * @param list<int> $expected
+     * @return array<mixed>
+     */
+    public function botRequest(#[\SensitiveParameter] string $botToken, string $method, string $path, ?array $json = null, array $expected = [200], ?string $reason = null): array
+    {
+        if (preg_match('#^/[A-Za-z0-9/@._%-]*$#', $path) !== 1 || str_contains($path, '..')) {
+            throw new IntegrationException('Invalid Discord API path.');
+        }
+        $headers = $this->bot($botToken);
+        if ($reason !== null) {
+            $headers['X-Audit-Log-Reason'] = rawurlencode(mb_substr($reason, 0, 400));
+        }
+        $options = ['headers' => $headers];
+        if ($json !== null) {
+            $options['json'] = $json;
+        }
+        $response = $this->send($method, $path, $options);
+        if ($response->getStatusCode() === 204 && in_array(204, $expected, true)) {
+            return [];
+        }
+
+        return $this->jsonAny($response, $expected);
+    }
+
+    /**
+     * Replaces the guild commands of the application with $commands
+     * (one bulk request, Discord keeps commands with an unchanged name).
+     *
+     * @param list<array<string, mixed>> $commands
+     * @return list<array<string, mixed>> the registered commands
+     */
+    public function overwriteGuildCommands(#[\SensitiveParameter] string $botToken, string $applicationId, string $guildId, array $commands): array
+    {
+        $result = $this->jsonAny($this->send('PUT', '/applications/' . self::snowflake($applicationId) . '/guilds/' . self::snowflake($guildId) . '/commands', [
+            'headers' => $this->bot($botToken),
+            'json' => $commands,
+        ]), [200]);
+
+        return array_values(array_filter($result, 'is_array'));
+    }
+
+    /**
+     * Edits the original response of an interaction (after a deferred
+     * answer). Authenticated by the interaction token, valid 15 minutes.
+     *
+     * @param array<string, mixed> $message
+     */
+    public function editOriginalResponse(string $applicationId, #[\SensitiveParameter] string $interactionToken, array $message): void
+    {
+        $this->json($this->send('PATCH', '/webhooks/' . self::snowflake($applicationId) . '/' . self::interactionToken($interactionToken) . '/messages/@original', [
+            'json' => self::safeMessage($message),
+        ]), [200]);
+    }
+
+    /**
+     * Sends a follow-up message to an interaction (ephemeral with flags 64).
+     *
+     * @param array<string, mixed> $message
+     */
+    public function followUp(string $applicationId, #[\SensitiveParameter] string $interactionToken, array $message): void
+    {
+        $this->json($this->send('POST', '/webhooks/' . self::snowflake($applicationId) . '/' . self::interactionToken($interactionToken), [
+            'json' => self::safeMessage($message),
+        ]), [200]);
+    }
+
+    /**
+     * The gateway URL for the bot (wss://…), from GET /gateway/bot.
+     *
+     * @return array{url: string, shards: int, remaining: int}
+     */
+    public function gatewayBot(#[\SensitiveParameter] string $botToken): array
+    {
+        $json = $this->json($this->send('GET', '/gateway/bot', ['headers' => $this->bot($botToken)]), [200]);
+        $url = (string) ($json['url'] ?? '');
+        if (preg_match('#^wss://[a-z0-9.-]+\.discord(app)?\.(gg|com)$#', $url) !== 1) {
+            throw new IntegrationException('Discord returned an unexpected gateway URL.');
+        }
+        $limit = is_array($json['session_start_limit'] ?? null) ? $json['session_start_limit'] : [];
+
+        return ['url' => $url, 'shards' => max(1, (int) ($json['shards'] ?? 1)), 'remaining' => (int) ($limit['remaining'] ?? 1)];
+    }
+
+    /**
+     * Mentions are only resolved when the message lists them
+     * (allowed_mentions); @everyone and @here never.
+     *
+     * @param array<string, mixed> $message
+     * @return array<string, mixed>
+     */
+    public static function safeMessage(array $message): array
+    {
+        $allowed = is_array($message['allowed_mentions'] ?? null) ? $message['allowed_mentions'] : [];
+        $safe = ['parse' => []];
+        foreach (['users', 'roles'] as $type) {
+            if (is_array($allowed[$type] ?? null)) {
+                $safe[$type] = array_values(array_filter(array_map('strval', $allowed[$type]), static fn (string $id): bool => preg_match('/^\d{17,20}$/', $id) === 1));
+            }
+        }
+        $message['allowed_mentions'] = $safe;
+        if (isset($message['content']) && is_string($message['content'])) {
+            $message['content'] = mb_substr($message['content'], 0, 2000);
+        }
+
+        return $message;
+    }
+
+    private static function interactionToken(string $token): string
+    {
+        if (preg_match('/^[A-Za-z0-9._-]{20,500}$/', $token) !== 1) {
+            throw new IntegrationException('Invalid interaction token.');
+        }
+
+        return $token;
+    }
+
     public static function snowflake(string $id): string
     {
         if (preg_match('/^\d{17,20}$/', $id) !== 1) {
@@ -174,8 +337,19 @@ class DiscordClient
     }
 
     /**
+     * Like json(), for answers that are a list (commands, reactions).
+     *
      * @param list<int> $expected
-     * @return array<string, mixed>
+     * @return array<mixed>
+     */
+    private function jsonAny(ResponseInterface $response, array $expected): array
+    {
+        return $this->json($response, $expected);
+    }
+
+    /**
+     * @param list<int> $expected
+     * @return array<mixed>
      */
     private function json(ResponseInterface $response, array $expected): array
     {

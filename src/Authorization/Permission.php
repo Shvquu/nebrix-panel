@@ -69,6 +69,7 @@ final class Permission
     public const GIFT_CARDS_MANAGE = 'gift_cards.manage';
     public const PARTNERS_MANAGE = 'partners.manage';
     public const FINANCE_SETTINGS = 'finance.settings';
+    public const DISCORD_MANAGE = 'discord.manage';
 
     /**
      * @return array<string, array<string, string>> group => [permission => description]
@@ -141,6 +142,7 @@ final class Permission
                 self::NEWSLETTER_MANAGE => 'Write and send newsletter campaigns, delete subscribers',
                 self::NEWSLETTER_EXPORT => 'Export the newsletter subscriber list (CSV)',
                 self::AI_USE => 'Generate text drafts with AI (OpenAI)',
+                self::DISCORD_MANAGE => 'Configure the Discord bot, post announcements, run giveaways and role panels',
             ],
             'Finance' => [
                 self::ACCOUNTING_EXPORT => 'Export accounting data (DATEV, CSV) and sync invoices to lexoffice',

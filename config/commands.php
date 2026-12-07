@@ -21,4 +21,6 @@ return [
     'console:proxy' => Command\ConsoleProxyCommand::class,
     'db:triggers' => Command\DbTriggersCommand::class,
     'games:import-preset' => Command\GamesImportPresetCommand::class,
+    'discord:commands' => Command\DiscordCommandsCommand::class,
+    'discord:gateway' => Command\DiscordGatewayCommand::class,
 ];

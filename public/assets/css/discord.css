@@ -1,0 +1,5 @@
+/* Admin → Discord (bot setup, announcements, giveaways, role panels, tickets). */
+.discord-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
+.discord-checks li { display: flex; align-items: center; gap: .6rem; }
+.discord-checks .badge { min-width: 4.5rem; justify-content: center; }
+.discord-preview { border-left: 4px solid var(--ui-accent, #7545F5); background: var(--ui-bg-2, #0D1221); border-radius: 6px; padding: .75rem 1rem; white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -62,6 +62,23 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # Discord bot gateway connection (reaction roles, ticket thread messages,
+  # bot status). Idles until it is switched on in Admin → Settings → Discord;
+  # slash commands and buttons arrive at <APP_URL>/discord/interactions instead.
+  discord:
+    image: nebrix-panel:latest
+    env_file: .env
+    environment:
+      DB_HOST: db
+      LOG_PATH: php://stderr
+    command: ["php", "bin/nebrix", "discord:gateway"]
+    healthcheck:
+      disable: true
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
   # WebSocket relay for server consoles. Route CONSOLE_WS_URL (default
   # <APP_URL>/console/ws) from the TLS reverse proxy to this port.
   console:

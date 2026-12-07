@@ -1,0 +1,57 @@
+{% extends 'layouts/admin.twig' %}
+{% block title %}{{ 'Discord bot'|t }}{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ asset('css/discord.css') }}">
+<div class="page-header"><div><h1>{{ 'Discord bot'|t }}</h1><p class="muted">{{ 'Slash commands, announcements, tickets, giveaways, role panels and the status of the panel on your Discord server.'|t }}</p></div>
+    {% if can('discord.manage') %}<a class="btn btn-outline" href="/admin/settings/discord">{{ 'Settings'|t }}</a>{% endif %}</div>
+
+<div class="grid grid-2">
+<div class="card">
+    <div class="card-header"><h2>{{ 'Setup'|t }}</h2></div>
+    <ul class="discord-checks">
+        {% for c in checks %}<li class="{{ c.ok ? 'is-done' : '' }}"><span class="badge {{ c.ok ? 'badge-success' : 'badge-neutral' }}">{{ c.ok ? 'Done'|t : 'To do'|t }}</span> {{ c.label|t }}</li>{% endfor %}
+    </ul>
+    <p class="small muted mt-1">{{ 'Interactions endpoint URL (developer portal → General information):'|t }}</p>
+    <p><code id="discord-endpoint">{{ endpoint }}</code> <button type="button" class="btn btn-sm btn-outline" data-copy="#discord-endpoint">{{ 'Copy'|t }}</button></p>
+    {% if invite %}<p><a class="btn btn-sm btn-outline" href="{{ invite }}" target="_blank" rel="noopener noreferrer">{{ 'Add the bot to the server'|t }}</a></p>{% endif %}
+</div>
+
+<div class="card">
+    <div class="card-header"><h2>{{ 'Gateway connection'|t }}</h2></div>
+    {% set labels = {'connected': ['badge-success', 'Connected'], 'connecting': ['badge-warning', 'Connecting'], 'disconnected': ['badge-danger', 'Disconnected'], 'off': ['badge-neutral', 'Switched off'], 'stopped': ['badge-neutral', 'Stopped'], 'never': ['badge-neutral', 'Never started']} %}
+    {% set l = labels[gateway.connection] ?? ['badge-neutral', gateway.connection] %}
+    <p><span class="badge {{ l[0] }}">{{ l[1]|t }}</span>{% if gateway.user %} · {{ 'Bot user:'|t }} <strong>{{ gateway.user }}</strong>{% endif %}</p>
+    <p class="small muted">{{ 'Last heartbeat:'|t }} {{ gateway.heartbeat ? gateway.heartbeat|dt : '–' }}</p>
+    {% if gateway.error %}<div class="alert alert-danger">{{ gateway.error }}</div>{% endif %}
+    <p class="small muted">{{ 'Runs as the "discord" service of docker-compose (bin/nebrix discord:gateway). Needed for reaction roles, messages in ticket threads and the bot status.'|t }}</p>
+</div>
+</div>
+
+<div class="card">
+    <div class="card-header"><h2>{{ 'Slash commands'|t }}</h2>
+        <form method="post" action="/admin/discord/commands">{{ csrf_field() }}<button type="submit" class="btn btn-primary btn-sm">{{ 'Register commands'|t }}</button></form></div>
+    {% if registered %}<p class="small muted">{{ 'Last registration:'|t }} {{ registered.updated_at|dt }} – {{ registered.value ?: '–' }}</p>{% else %}<p class="small muted">{{ 'The commands have not been registered on the server yet.'|t }}</p>{% endif %}
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th>{{ 'Command'|t }}</th><th>{{ 'German name'|t }}</th><th>{{ 'Description'|t }}</th></tr></thead>
+        <tbody>
+        {% for c in commands %}<tr><td><code>/{{ c.name }}</code></td><td><code>/{{ c.name_de }}</code></td><td>{{ c.description }}</td></tr>
+        {% else %}<tr><td colspan="3" class="empty">{{ 'No command is switched on.'|t }}</td></tr>{% endfor %}
+        </tbody>
+    </table></div>
+</div>
+
+<div class="card">
+    <div class="card-header"><h2>{{ 'Messages of the bot'|t }}</h2></div>
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th>{{ 'Kind'|t }}</th><th>{{ 'Status'|t }}</th><th class="text-right">{{ 'Messages'|t }}</th><th>{{ 'Last change'|t }}</th></tr></thead>
+        <tbody>
+        {% for m in messages %}<tr><td><code>{{ m.kind }}</code></td><td>{{ m.status|t }}</td><td class="text-right">{{ m.n }}</td><td>{{ m.last|dt }}</td></tr>
+        {% else %}<tr><td colspan="4" class="empty">{{ 'The bot has not posted anything yet.'|t }}</td></tr>{% endfor %}
+        </tbody>
+    </table></div>
+    {% if failed %}
+    <h3 class="mt-2">{{ 'Failed deliveries'|t }}</h3>
+    <ul class="small">{% for f in failed %}<li><code>{{ f.kind }}:{{ f.ref }}</code> → <code>{{ f.channel_id }}</code>: {{ f.last_error }} ({{ f.updated_at|dt }})</li>{% endfor %}</ul>
+    {% endif %}
+</div>
+{% endblock %}
