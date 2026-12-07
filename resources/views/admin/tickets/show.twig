@@ -9,7 +9,7 @@
     <div>
         {% for m in messages %}
             <div class="message{{ m.is_staff ? ' is-staff' : '' }}">
-                <div class="message-meta">{{ (m.first_name ~ ' ' ~ m.last_name)|trim|default(m.email) }}{% if m.is_staff %} <span class="badge badge-info">{{ 'staff'|t }}</span>{% endif %} · {{ m.created_at|dt }}{% if m.source|default('web') != 'web' %} · <span class="small muted">{{ (m.source == 'email' ? 'via e-mail' : 'via API')|t }}</span>{% endif %}</div>
+                <div class="message-meta">{{ (m.first_name ~ ' ' ~ m.last_name)|trim|default(m.email) }}{% if m.is_staff %} <span class="badge badge-info">{{ 'staff'|t }}</span>{% endif %} · {{ m.created_at|dt }}{% if m.source|default('web') != 'web' %} · <span class="small muted">{{ ({'email': 'via e-mail', 'api': 'via API', 'discord': 'via Discord'}[m.source] ?? m.source)|t }}</span>{% endif %}</div>
                 <div class="message-body">{{ m.message }}</div>
                 {% include 'customer/tickets/_attachments.twig' with {files: attachments[m.id]|default([]), base: '/admin/tickets/' ~ ticket.id ~ '/attachments'} %}
             </div>

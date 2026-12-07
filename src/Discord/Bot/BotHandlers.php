@@ -30,7 +30,9 @@ final class BotHandlers
      */
     public static function components(): array
     {
-        return [];
+        return [
+            \Nebrix\Discord\Tickets\TicketComponent::class,
+        ];
     }
 
     /**
@@ -38,7 +40,9 @@ final class BotHandlers
      */
     public static function gateway(): array
     {
-        return [];
+        return [
+            \Nebrix\Discord\Tickets\TicketThreadMessages::class,
+        ];
     }
 
     /**

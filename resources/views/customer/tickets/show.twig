@@ -63,7 +63,7 @@
                 <strong>{{ author }}</strong>
                 {% if m.is_staff %}<span class="ui-badge" data-tone="accent">{{ 'Support'|t }}</span>{% endif %}
                 <time datetime="{{ m.created_at }}">{{ m.created_at|dt }}</time>
-                {% if m.source|default('web') == 'email' %}<span class="ticket-msg__source">{{ i.icon('mail') }} {{ 'via e-mail'|t }}</span>{% elseif m.source|default('web') == 'api' %}<span class="ticket-msg__source">{{ i.icon('code') }} {{ 'via API'|t }}</span>{% endif %}
+                {% if m.source|default('web') == 'email' %}<span class="ticket-msg__source">{{ i.icon('mail') }} {{ 'via e-mail'|t }}</span>{% elseif m.source|default('web') == 'api' %}<span class="ticket-msg__source">{{ i.icon('code') }} {{ 'via API'|t }}</span>{% elseif m.source|default('web') == 'discord' %}<span class="ticket-msg__source">{{ i.icon('message-circle') }} {{ 'via Discord'|t }}</span>{% endif %}
             </header>
             <div class="ticket-msg__body">{{ m.message }}</div>
             {% include 'customer/tickets/_attachments.twig' with {files: attachments[m.id]|default([]), base: '/tickets/' ~ ticket.id ~ '/attachments'} %}

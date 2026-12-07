@@ -6,14 +6,20 @@ namespace Nebrix\Support;
 
 use Nebrix\Auth\User;
 use Nebrix\Core\Config;
+use Nebrix\Discord\Tickets\TicketSync;
 use Nebrix\Mail\Mailer;
 use Nebrix\Repository\UserRepository;
 use Nebrix\Settings\SettingsRepository;
+use Psr\Log\LoggerInterface;
+use Throwable;
 
 /**
  * E-mails about tickets: staff replies and closing (to the customer, with
  * the personal reply address when e-mail replies are enabled) and
  * assignments (to the staff member).
+ *
+ * Staff replies and closing also update the ticket's Discord thread, if it
+ * has one (queued; a Discord problem never stops the e-mail).
  */
 class TicketNotifier
 {
@@ -23,6 +29,8 @@ class TicketNotifier
         private readonly Config $config,
         private readonly ReplyAddress $replyAddress,
         private readonly SettingsRepository $settings,
+        private readonly ?TicketSync $discord = null,
+        private readonly ?LoggerInterface $logger = null,
     ) {
     }
 
@@ -31,6 +39,7 @@ class TicketNotifier
      */
     public function staffReplied(array $ticket): void
     {
+        $this->discordThread($ticket);
         $customer = $this->users->find((int) $ticket['user_id']);
         if ($customer === null) {
             return;
@@ -48,6 +57,7 @@ class TicketNotifier
      */
     public function closed(array $ticket): void
     {
+        $this->discordThread($ticket);
         $customer = $this->users->find((int) $ticket['user_id']);
         if ($customer === null) {
             return;
@@ -78,6 +88,22 @@ class TicketNotifier
             'assigned_by' => $actor->displayName(),
             'ticket_url' => $this->url('/admin/tickets/' . $id),
         ]);
+    }
+
+    /**
+     * Queues the update of the ticket's Discord thread (staff answer,
+     * closed). Internal data is never part of it: the thread only shows
+     * the ticket's own messages.
+     *
+     * @param array<string, mixed> $ticket
+     */
+    private function discordThread(array $ticket): void
+    {
+        try {
+            $this->discord?->ticketChanged((int) $ticket['id']);
+        } catch (Throwable $exception) {
+            $this->logger?->error('Discord ticket thread could not be queued', ['ticket' => (int) $ticket['id'], 'error' => $exception->getMessage()]);
+        }
     }
 
     /**

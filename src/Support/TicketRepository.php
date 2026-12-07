@@ -11,6 +11,8 @@ class TicketRepository
 {
     public const STATUSES = ['open', 'answered', 'customer_reply', 'closed'];
     public const PRIORITIES = ['low', 'normal', 'high'];
+    /** Where a message was written (nx_ticket_messages.source). */
+    public const SOURCES = ['web', 'email', 'api', 'discord'];
 
     public function __construct(
         private readonly Connection $db,
@@ -18,9 +20,12 @@ class TicketRepository
     ) {
     }
 
-    public function create(int $userId, string $subject, string $message, ?int $serviceId, string $priority): int
+    /**
+     * @param string $source of the opening message: web, email, api or discord
+     */
+    public function create(int $userId, string $subject, string $message, ?int $serviceId, string $priority, string $source = 'web'): int
     {
-        return $this->db->transaction(function () use ($userId, $subject, $message, $serviceId, $priority): int {
+        return $this->db->transaction(function () use ($userId, $subject, $message, $serviceId, $priority, $source): int {
             $now = $this->clock->nowString();
             $id = $this->db->insert('nx_tickets', [
                 'user_id' => $userId,
@@ -31,25 +36,30 @@ class TicketRepository
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
-            $this->db->insert('nx_ticket_messages', ['ticket_id' => $id, 'user_id' => $userId, 'is_staff' => 0, 'message' => $message, 'created_at' => $now]);
+            $this->db->insert('nx_ticket_messages', ['ticket_id' => $id, 'user_id' => $userId, 'is_staff' => 0, 'message' => $message, 'source' => self::source($source), 'created_at' => $now]);
 
             return $id;
         });
     }
 
     /**
-     * @param string $source web, email or api
+     * @param string $source web, email, api or discord
      * @return int ID of the new message
      */
     public function addMessage(int $ticketId, int $userId, bool $isStaff, string $message, string $source = 'web'): int
     {
         return $this->db->transaction(function () use ($ticketId, $userId, $isStaff, $message, $source): int {
             $now = $this->clock->nowString();
-            $id = $this->db->insert('nx_ticket_messages', ['ticket_id' => $ticketId, 'user_id' => $userId, 'is_staff' => $isStaff, 'message' => $message, 'source' => in_array($source, ['web', 'email', 'api'], true) ? $source : 'web', 'created_at' => $now]);
+            $id = $this->db->insert('nx_ticket_messages', ['ticket_id' => $ticketId, 'user_id' => $userId, 'is_staff' => $isStaff, 'message' => $message, 'source' => self::source($source), 'created_at' => $now]);
             $this->db->update('nx_tickets', ['status' => $isStaff ? 'answered' : 'customer_reply', 'updated_at' => $now, 'closed_at' => null], ['id' => $ticketId]);
 
             return $id;
         });
+    }
+
+    private static function source(string $source): string
+    {
+        return in_array($source, self::SOURCES, true) ? $source : 'web';
     }
 
     /** The opening message of a ticket (attachments of a new ticket belong to it). */

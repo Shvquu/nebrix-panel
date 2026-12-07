@@ -17,5 +17,8 @@ return static function (Router $r): void {
     $r->group(['prefix' => '/admin', 'middleware' => ['auth', 'staff', 'permission:discord.manage']], static function (Router $r): void {
         $r->get('/discord', [Admin\DiscordBotController::class, 'index']);
         $r->post('/discord/commands', [Admin\DiscordBotController::class, 'registerCommands']);
+        $r->get('/discord/tickets', [Admin\DiscordTicketController::class, 'index']);
+        $r->post('/discord/tickets/panel', [Admin\DiscordTicketController::class, 'publish']);
+        $r->post('/discord/tickets/panel/remove', [Admin\DiscordTicketController::class, 'remove']);
     });
 };

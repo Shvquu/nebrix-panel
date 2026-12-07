@@ -49,6 +49,7 @@ final class AdminNavigation extends Navigation
             ]],
             ['key' => 'discord', 'label' => 'Discord', 'items' => [
                 ['label' => 'Discord bot', 'href' => '/admin/discord', 'icon' => 'message-circle', 'when' => $this->can('discord.manage')],
+                ['label' => 'Tickets in Discord', 'href' => '/admin/discord/tickets', 'icon' => 'life-buoy', 'when' => $this->can('discord.manage')],
             ]],
             ['key' => 'finance', 'label' => 'Finance', 'items' => [
                 ['label' => 'Bank transfers', 'href' => '/admin/bank', 'icon' => 'wallet', 'when' => $this->can('bank.import')],

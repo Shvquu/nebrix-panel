@@ -1,0 +1,43 @@
+{% extends 'layouts/admin.twig' %}
+{% block title %}{{ 'Tickets in Discord'|t }}{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ asset('css/discord.css') }}">
+<div class="page-header"><div><h1>{{ 'Tickets in Discord'|t }}</h1><p class="muted">{{ 'Customers open and answer support tickets in private Discord threads. The tickets stay in the panel; answers from the admin area appear in the thread.'|t }}</p></div>
+    <div class="header-actions"><a class="btn btn-outline" href="/admin/discord">{{ 'Discord bot'|t }}</a> <a class="btn btn-outline" href="/admin/settings/discord">{{ 'Settings'|t }}</a></div></div>
+
+<div class="grid grid-2">
+<div class="card">
+    <div class="card-header"><h2>{{ 'Ticket panel'|t }}</h2></div>
+    <ul class="discord-checks">
+        {% for c in checks %}<li class="{{ c.ok ? 'is-done' : '' }}"><span class="badge {{ c.ok ? 'badge-success' : 'badge-neutral' }}">{{ c.ok ? 'Done'|t : 'To do'|t }}</span> {{ c.label|t }}</li>{% endfor %}
+    </ul>
+    <p class="small muted mt-1">{{ 'Threads are created in channel'|t }} <code>{{ thread_channel ?: '–' }}</code>{% if staff_role %} · {{ 'support role'|t }} <code>{{ staff_role }}</code>{% endif %}{% if log_channel %} · {{ 'log channel'|t }} <code>{{ log_channel }}</code>{% endif %}</p>
+    <p class="small muted">{{ message_content ? 'Messages written in ticket threads are added to the ticket (message content is switched on).'|t : 'Customers answer with the Reply button; messages written in the thread are not read (message content is switched off).'|t }}</p>
+    {% for p in panels %}
+    <p class="small"><span class="badge {{ p.status == 'sent' ? 'badge-success' : (p.status == 'failed' ? 'badge-danger' : 'badge-warning') }}">{{ p.status|t }}</span> <code>{{ p.channel_id }}</code> · {{ p.updated_at|dt }}{% if p.last_error %} – {{ p.last_error }}{% endif %}</p>
+    {% else %}
+    <p class="small muted">{{ 'The ticket panel has not been posted yet.'|t }}</p>
+    {% endfor %}
+    <div class="form-actions">
+        <form method="post" action="/admin/discord/tickets/panel">{{ csrf_field() }}<button type="submit" class="btn btn-primary btn-sm"{{ enabled ? '' : ' disabled' }}>{{ panels ? 'Update the panel'|t : 'Post the panel'|t }}</button></form>
+        {% if panels %}<form method="post" action="/admin/discord/tickets/panel/remove" data-confirm="{{ 'Remove the ticket panel from Discord? Existing ticket threads stay.'|t }}">{{ csrf_field() }}<button type="submit" class="btn btn-outline btn-sm">{{ 'Remove the panel'|t }}</button></form>{% endif %}
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header"><h2>{{ 'Tickets from Discord'|t }}</h2></div>
+    <p><strong>{{ ':n open tickets'|t({n: overview.open}) }}</strong> · {{ ':n in total'|t({n: overview.total}) }}{% if overview.failed %} · <span class="badge badge-danger">{{ ':n without a thread'|t({n: overview.failed}) }}</span>{% endif %}</p>
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th>#</th><th>{{ 'Subject'|t }}</th><th>{{ 'Status'|t }}</th><th>{{ 'Thread'|t }}</th><th>{{ 'Last change'|t }}</th></tr></thead>
+        <tbody>
+        {% for t in overview.latest %}<tr><td class="mono">{{ t.id }}</td><td><a href="/admin/tickets/{{ t.id }}">{{ t.subject }}</a></td><td><span class="badge {{ t.status|status_class }}">{{ t.status|humanize|t }}</span></td><td>{{ ({'pending': 'Being created', 'open': 'Created', 'failed': 'Failed'}[t.thread_status] ?? t.thread_status)|t }}</td><td class="nowrap">{{ t.updated_at|dt }}</td></tr>
+        {% else %}<tr><td colspan="5" class="empty">{{ 'No ticket has been opened in Discord yet.'|t }}</td></tr>{% endfor %}
+        </tbody>
+    </table></div>
+    {% if overview.failures %}
+    <h3 class="mt-2">{{ 'Threads that could not be created'|t }}</h3>
+    <ul class="small">{% for f in overview.failures %}<li><a href="/admin/tickets/{{ f.id }}">#{{ f.id }}</a> {{ f.subject }}: {{ f.last_error }} ({{ f.created_at|dt }})</li>{% endfor %}</ul>
+    {% endif %}
+</div>
+</div>
+{% endblock %}
