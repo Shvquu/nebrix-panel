@@ -28,6 +28,9 @@ final class DiscordMessenger
 {
     public const JOB = 'discord.message';
 
+    /** Prefix of last_error for deliveries that may be retried. */
+    private const TEMPORARY = 'temporary: ';
+
     public function __construct(
         private readonly Connection $db,
         private readonly JobQueue $jobs,
@@ -135,7 +138,8 @@ final class DiscordMessenger
                 if ($messageId !== null) {
                     $this->client->deleteMessage($token, $channel, $messageId);
                 }
-                $this->db->update('nx_discord_messages', ['status' => 'deleted', 'updated_at' => $this->clock->nowString()], ['id' => $id]);
+                // Forget the old message: publishing the same content again posts a new one.
+                $this->db->update('nx_discord_messages', ['status' => 'deleted', 'message_id' => null, 'sent_hash' => null, 'updated_at' => $this->clock->nowString()], ['id' => $id]);
 
                 return;
             }
@@ -174,8 +178,47 @@ final class DiscordMessenger
         }
     }
 
+    /**
+     * The delivery job of $revision gave up (temporary errors until the last
+     * attempt). The row is marked failed – unless a newer revision is
+     * already queued – and retryFailed() queues it again later.
+     */
+    public function deliveryFailed(int $id, ?int $revision, string $error): void
+    {
+        if ($revision === null) {
+            return;
+        }
+        $this->db->run(
+            "UPDATE `nx_discord_messages` SET `status` = 'failed', `last_error` = ?, `updated_at` = ? WHERE `id` = ? AND `revision` = ? AND `status` IN ('pending', 'deleting')",
+            [self::TEMPORARY . mb_substr($error, 0, 480), $this->clock->nowString(), $id, $revision],
+        );
+    }
+
+    /**
+     * Queues deliveries again that failed for temporary reasons (Discord
+     * unreachable, server errors) within the last two days, at most every
+     * 15 minutes. Refusals (missing access, unknown channel) stay failed.
+     *
+     * @return int rows queued
+     */
+    public function retryFailed(int $limit = 50): int
+    {
+        $now = $this->clock->now();
+        $rows = $this->db->fetchAll(
+            "SELECT `id`, `revision`, `message_id` FROM `nx_discord_messages` WHERE `status` = 'failed' AND `last_error` LIKE ? AND `updated_at` < ? AND `created_at` > ? ORDER BY `id` LIMIT " . max(1, $limit),
+            [self::TEMPORARY . '%', $now->modify('-15 minutes')->format('Y-m-d H:i:s'), $now->modify('-2 days')->format('Y-m-d H:i:s')],
+        );
+        foreach ($rows as $row) {
+            $revision = (int) $row['revision'] + 1;
+            $this->db->update('nx_discord_messages', ['status' => 'pending', 'revision' => $revision, 'updated_at' => $this->clock->nowString()], ['id' => (int) $row['id'], 'status' => 'failed']);
+            $this->queue((int) $row['id'], $revision);
+        }
+
+        return count($rows);
+    }
+
     private function queue(int $id, int $revision): void
     {
-        $this->jobs->dispatch(self::JOB, ['id' => $id], self::JOB . ':' . $id . ':' . $revision);
+        $this->jobs->dispatch(self::JOB, ['id' => $id, 'rev' => $revision], self::JOB . ':' . $id . ':' . $revision);
     }
 }

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Nebrix\Discord\Tickets;
 
 use Nebrix\Audit\AuditLogger;
-use Nebrix\Authorization\Gate;
 use Nebrix\Authorization\Permission;
 use Nebrix\Core\Clock;
 use Nebrix\Database\Connection;
@@ -38,7 +37,6 @@ final class TicketThreadMessages implements GatewayEventHandler
         private readonly TicketRepository $tickets,
         private readonly TicketNotifier $notifier,
         private readonly BotContext $context,
-        private readonly Gate $gate,
         private readonly RateLimiter $limiter,
         private readonly AuditLogger $audit,
         private readonly Connection $db,
@@ -84,7 +82,7 @@ final class TicketThreadMessages implements GatewayEventHandler
         }
         if ($user->id === (int) $ticket['user_id']) {
             $staff = false;
-        } elseif ($user->roleIsStaff && $this->gate->allows($user, Permission::TICKETS_REPLY)) {
+        } elseif ($this->context->isStaffWith($user, Permission::TICKETS_REPLY)) {
             $staff = true;
         } else {
             // Other members (e.g. of the support role without a panel permission) are not part of the ticket.

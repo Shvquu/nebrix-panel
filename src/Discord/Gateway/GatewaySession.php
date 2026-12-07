@@ -66,8 +66,9 @@ final class GatewaySession
 
     /**
      * @param Closure(): bool $shouldStop
+     * @param (Closure(): bool)|null $stillValid checked every minute; false (gateway switched off, token or server changed) ends the session
      */
-    public function run(string $url, bool $resume, Closure $shouldStop): string
+    public function run(string $url, bool $resume, Closure $shouldStop, ?Closure $stillValid = null): string
     {
         $resume = $resume && $this->sessionId !== null && $this->sequence !== null;
         try {
@@ -108,6 +109,12 @@ final class GatewaySession
                     $nextBeat = $now + $interval;
                 }
                 if ($now >= $nextPresence) {
+                    if ($stillValid !== null && !$stillValid()) {
+                        $this->transport->close(1000);
+                        $this->forget();
+
+                        return self::IDENTIFY;
+                    }
                     $this->updatePresence();
                     $nextPresence = $now + 60;
                 }

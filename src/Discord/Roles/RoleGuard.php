@@ -25,7 +25,19 @@ use Psr\Log\LoggerInterface;
  */
 final class RoleGuard
 {
-    public const DANGEROUS = (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4) | (1 << 5) | (1 << 13) | (1 << 17) | (1 << 28) | (1 << 29) | (1 << 40);
+    /**
+     * Kick, Ban, Administrator, Manage Channels, Manage Server, View Audit
+     * Log, Manage Messages, Mention Everyone, Mute/Deafen/Move Members,
+     * Manage Nicknames, Manage Roles, Manage Webhooks, Manage Expressions,
+     * Manage Events, Manage Threads (would show every private ticket thread),
+     * Moderate Members, Create Expressions/Events.
+     */
+    public const DANGEROUS = (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4) | (1 << 5) | (1 << 7) | (1 << 13) | (1 << 17)
+        | (1 << 22) | (1 << 23) | (1 << 24) | (1 << 27) | (1 << 28) | (1 << 29) | (1 << 30) | (1 << 33) | (1 << 34)
+        | (1 << 40) | (1 << 43) | (1 << 44);
+
+    /** Roles the panel uses for its own purposes; members may never pick them themselves. */
+    private const RESERVED_SETTINGS = ['discord.tickets_staff_role', 'discord.role_linked', 'discord.role_active'];
     public const CACHE_SECONDS = 300;
     private const BOT_USER = 'bot.user_id';
 
@@ -70,6 +82,7 @@ final class RoleGuard
             }
             $reason = match (true) {
                 $id === $guild => 'everyone',
+                in_array($id, $this->reservedRoles(), true) => 'reserved',
                 (bool) ($role['managed'] ?? false) => 'managed',
                 (self::permissions($role['permissions'] ?? '0') & self::DANGEROUS) !== 0 => 'dangerous',
                 (int) ($role['position'] ?? 0) >= $highest => 'above_bot',
@@ -160,21 +173,50 @@ final class RoleGuard
      */
     public function botUserId(): string
     {
-        $known = $this->state->get(self::BOT_USER);
-        if ($known !== null && Interaction::isSnowflake($known)) {
+        $known = $this->knownBotUserId();
+        if ($known !== null) {
             return $known;
         }
         $me = $this->client->botRequest($this->context->botToken(), 'GET', '/users/@me');
         $id = DiscordClient::snowflake((string) ($me['id'] ?? ''));
-        $this->state->set(self::BOT_USER, $id);
+        $this->state->set(self::BOT_USER, $this->tokenTag() . ':' . $id);
 
         return $id;
     }
 
-    /** The bot's user ID if it is already known (no API call). */
+    /** The bot's user ID if it is already known for the current token (no API call). */
     public function knownBotUserId(): ?string
     {
-        return $this->state->get(self::BOT_USER);
+        $known = (string) $this->state->get(self::BOT_USER);
+        [$tag, $id] = array_pad(explode(':', $known, 2), 2, '');
+
+        // Remembered for another bot token: unknown (the token was changed).
+        return $tag === $this->tokenTag() && Interaction::isSnowflake($id) ? $id : null;
+    }
+
+    private function tokenTag(): string
+    {
+        return substr(hash('sha256', $this->context->botToken()), 0, 16);
+    }
+
+    /**
+     * The support role of the ticket threads and the roles of the account
+     * link: handing them out would grant access to tickets or fake a
+     * customer status.
+     *
+     * @return list<string>
+     */
+    private function reservedRoles(): array
+    {
+        $roles = [];
+        foreach (self::RESERVED_SETTINGS as $key) {
+            $value = $this->context->settings()->string($key);
+            if (Interaction::isSnowflake($value)) {
+                $roles[] = $value;
+            }
+        }
+
+        return $roles;
     }
 
     /** Admin text for a reason of problems(). */
@@ -182,6 +224,7 @@ final class RoleGuard
     {
         return match ($reason) {
             'everyone' => '@everyone cannot be handed out.',
+            'reserved' => 'The role :role is used by the panel itself (support role of the tickets or a role of the account link) and cannot be picked by members.',
             'managed' => 'The role :role is managed by an integration or a bot.',
             'dangerous' => 'The role :role has dangerous permissions (e.g. Administrator, Manage Roles, Ban members).',
             'above_bot' => 'The role :role is not below the bot\'s highest role. Move the bot\'s role above it in the server settings.',

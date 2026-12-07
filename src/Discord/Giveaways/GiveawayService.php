@@ -263,25 +263,32 @@ final class GiveawayService
     public function draw(int $id): ?array
     {
         $now = $this->clock->nowString();
-        $won = $this->db->run(
-            "UPDATE `nx_discord_giveaways` SET `status` = 'ended', `ended_at` = ?, `updated_at` = ? WHERE `id` = ? AND `status` = 'running'",
-            [$now, $now, $id],
-        )->rowCount() === 1;
-        if (!$won) {
+        // Ending and drawing in one transaction: a crash in between leaves the
+        // giveaway running, so the next scheduler run draws it again.
+        $drawn = $this->db->transaction(function () use ($id, $now): ?array {
+            $won = $this->db->run(
+                "UPDATE `nx_discord_giveaways` SET `status` = 'ended', `ended_at` = ?, `updated_at` = ? WHERE `id` = ? AND `status` = 'running'",
+                [$now, $now, $id],
+            )->rowCount() === 1;
+            $giveaway = $won ? $this->find($id) : null;
+            if ($giveaway === null) {
+                return null;
+            }
+            $candidates = $this->candidates($giveaway);
+            $picked = self::pick(array_keys($candidates), (int) $giveaway['winners_count']);
+            foreach ($picked as $discordId) {
+                $this->db->insert('nx_discord_giveaway_winners', [
+                    'giveaway_id' => $id, 'discord_user_id' => $discordId, 'user_id' => $candidates[$discordId],
+                    'round' => 1, 'rerolled' => 0, 'drawn_at' => $now,
+                ]);
+            }
+
+            return [$giveaway, $picked];
+        });
+        if ($drawn === null) {
             return null;
         }
-        $giveaway = $this->find($id);
-        if ($giveaway === null) {
-            return null;
-        }
-        $candidates = $this->candidates($giveaway);
-        $picked = self::pick(array_keys($candidates), (int) $giveaway['winners_count']);
-        foreach ($picked as $discordId) {
-            $this->db->insert('nx_discord_giveaway_winners', [
-                'giveaway_id' => $id, 'discord_user_id' => $discordId, 'user_id' => $candidates[$discordId],
-                'round' => 1, 'rerolled' => 0, 'drawn_at' => $now,
-            ]);
-        }
+        [$giveaway, $picked] = $drawn;
         $this->sync($id, true);
         if ($picked !== []) {
             $this->announce($giveaway, $picked, 1, false);

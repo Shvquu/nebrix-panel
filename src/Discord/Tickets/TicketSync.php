@@ -116,6 +116,11 @@ class TicketSync
                         $this->ticketChanged($ticketId);
                         $queued++;
                     }
+                    // Unlinked or blocked: the old Discord account leaves the thread.
+                    foreach ($this->threads->withUnlinkedMember() as $ticketId) {
+                        $this->jobs->dispatch(self::JOB, ['action' => 'sync', 'ticket' => $ticketId], self::JOB . ':detach:' . $ticketId);
+                        $queued++;
+                    }
                 }
 
                 return sprintf('%d ticket thread(s) checked, %d expired interaction token(s) removed', $queued, $this->threads->pruneTokens());
@@ -177,6 +182,19 @@ class TicketSync
         $token = $this->context->botToken();
         $closed = $ticket['status'] === 'closed';
         $language = $this->context->channelLanguage();
+
+        // Only while the Discord member is still the linked account of the
+        // ticket owner: after an unlink, a relink or a block nothing more is
+        // copied and the old account is removed from the thread.
+        $member = (string) $thread['discord_user_id'];
+        if ($this->context->linkedUser($member)?->id !== (int) $ticket['user_id']) {
+            // First stop the sync for good, then remove the member.
+            $this->threads->update($ticketId, ['status' => 'unlinked', 'last_error' => 'The Discord account is no longer linked with the ticket owner.']);
+            $this->logger->info('Discord ticket thread detached', ['ticket' => $ticketId]);
+            $this->discord(fn () => $this->client->botRequest($token, 'DELETE', '/channels/' . DiscordClient::snowflake($threadId) . '/thread-members/' . DiscordClient::snowflake($member), null, [204, 404], 'Ticket #' . $ticketId . ': Discord account no longer linked'), $ticketId);
+
+            return;
+        }
 
         if (!$closed && $thread['closed_at'] !== null) {
             $this->discord(fn () => $this->client->botRequest($token, 'PATCH', '/channels/' . DiscordClient::snowflake($threadId), ['archived' => false, 'locked' => false], [200], 'Ticket #' . $ticketId . ' reopened'), $ticketId);

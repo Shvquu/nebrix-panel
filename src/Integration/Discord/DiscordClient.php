@@ -332,7 +332,10 @@ class DiscordClient
                 'headers' => [],
             ] + ['headers' => []]);
         } catch (GuzzleException $exception) {
-            throw new IntegrationException('Discord is not reachable: ' . $exception->getMessage(), null, $exception);
+            // cURL errors contain the URL: interaction tokens (webhook paths)
+            // must not end up in logs, so the message is redacted and the
+            // original exception is not chained.
+            throw new IntegrationException('Discord is not reachable: ' . (string) preg_replace('#/webhooks/(\d+)/[^/\s?]+#', '/webhooks/$1/[token]', $exception->getMessage()));
         }
     }
 

@@ -35,7 +35,18 @@ Discord Markdown.
   roles and Discord permissions alone never authorize anything; they only hide
   staff commands from other members.
 - **Admin → Discord** needs the permission `discord.manage` (granted to the
-  Admin role by the migration).
+  Admin role by the migration). The bot credentials (*Account link & roles*:
+  application, secret, bot token, server; *Bot & commands*: public key,
+  gateway) additionally need `settings.system`, because they decide whom the
+  panel trusts; *Tickets in Discord* additionally needs `tickets.manage`.
+- Staff actions in Discord need the same as the admin area: a staff role with
+  `admin.access`, a second factor when *staff must use two-factor
+  authentication* is on, and the feature's permission. Role changes apply to
+  the running gateway worker at once.
+- Role panels never hand out roles the panel uses itself (support role of the
+  tickets, roles of the account link) or roles with moderation or management
+  permissions (including *Manage Threads*, which shows every private ticket
+  thread).
 
 ## Set-up
 
@@ -165,7 +176,11 @@ and its message. Roles members already have stay.
   task `discord.prune_interactions`.
 - Failed deliveries (missing access, unknown channel) are listed in
   Admin → Discord with Discord's error message; they are not retried until the
-  content changes again.
+  content changes again. Deliveries that failed for temporary reasons (Discord
+  unreachable, server errors) after all attempts are queued again by the
+  scheduler task `discord.retry_messages` (every 15 minutes, for two days).
+- Switching the gateway off, or changing the bot token, the server or the
+  message content setting, ends the gateway connection within a minute.
 
 ## Tickets
 
@@ -332,3 +347,11 @@ and whether the bot status shows the status page.
 
 All texts come from `StatusService::overview()`, i.e. only published entries
 and visible components – exactly what the public status page shows.
+
+### Unlinked accounts
+
+When the Discord account of a ticket owner is unlinked, linked to another
+customer or the customer account is blocked, the thread is no longer updated
+(state `unlinked`) and the old Discord account is removed from it – checked
+before every update and by the scheduler task `discord.ticket_threads`. The
+ticket itself continues in the customer area.

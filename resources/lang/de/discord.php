@@ -81,4 +81,9 @@ return [
     'Switch on "Message Content Intent" in the developer portal first; otherwise Discord closes the connection. Without it, customers answer tickets with the "Reply" button.' => 'Schalten Sie zuerst „Message Content Intent“ im Entwicklerportal ein, sonst beendet Discord die Verbindung. Ohne ihn antworten Kunden über die Schaltfläche „Antworten“.',
     'Bot status text' => 'Status-Text des Bots',
     'Shown as "Watching …". Empty: the bot shows the state of the status page.' => 'Wird als „Schaut …“ angezeigt. Leer: Der Bot zeigt den Zustand der Statusseite.',
+
+    // ------------------------------------------------------------ security review
+    'linked customer' => 'verknüpfter Kunde',
+    'unlinked' => 'nicht mehr verknüpft',
+    'The role :role is used by the panel itself (support role of the tickets or a role of the account link) and cannot be picked by members.' => 'Die Rolle :role verwendet das Panel selbst (Support-Rolle der Tickets oder eine Rolle der Kontoverknüpfung) und kann nicht von Mitgliedern gewählt werden.',
 ];

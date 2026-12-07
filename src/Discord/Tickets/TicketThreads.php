@@ -123,6 +123,26 @@ class TicketThreads
     }
 
     /**
+     * Open threads whose Discord member is no longer the linked account of
+     * the ticket owner (unlinked, linked to another account, blocked).
+     *
+     * @return list<int> ticket IDs
+     */
+    public function withUnlinkedMember(int $limit = 100): array
+    {
+        $rows = $this->db->fetchAll(
+            "SELECT d.`ticket_id` FROM `nx_discord_ticket_threads` d
+             JOIN `nx_tickets` t ON t.`id` = d.`ticket_id`
+             LEFT JOIN `nx_discord_links` l ON l.`user_id` = t.`user_id` AND l.`discord_id` = d.`discord_user_id`
+             LEFT JOIN `nx_users` u ON u.`id` = t.`user_id`
+             WHERE d.`status` = 'open' AND (l.`user_id` IS NULL OR u.`status` IS NULL OR u.`status` <> 'active')
+             ORDER BY d.`id` LIMIT " . max(1, $limit),
+        );
+
+        return array_map(static fn (array $row): int => (int) $row['ticket_id'], $rows);
+    }
+
+    /**
      * Admin → Discord → Tickets: counts and the latest tickets from Discord.
      *
      * @return array{open: int, total: int, failed: int, latest: list<array<string, mixed>>, failures: list<array<string, mixed>>}

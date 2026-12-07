@@ -342,7 +342,8 @@ final class RolePanelService
                 // Not an emoji of the panel: take it off again (needs "Manage Messages"; best effort).
                 $encoded = self::encodeReaction($emoji);
                 if ($encoded !== null) {
-                    $this->jobs->dispatch(self::JOB, ['op' => 'unreact', 'channel' => $channelId, 'message' => $messageId, 'emoji' => $encoded, 'user' => $userId]);
+                    // At most one job per member, message and emoji per minute (reaction spam).
+                    $this->jobs->dispatch(self::JOB, ['op' => 'unreact', 'channel' => $channelId, 'message' => $messageId, 'emoji' => $encoded, 'user' => $userId], self::JOB . ':unreact:' . $messageId . ':' . $userId . ':' . substr(hash('sha256', $encoded), 0, 12) . ':' . $this->clock->now()->format('YmdHi'));
                 }
             }
 

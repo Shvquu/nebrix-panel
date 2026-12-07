@@ -6,6 +6,7 @@ namespace Nebrix\Discord\Bot;
 
 use Nebrix\Auth\User;
 use Nebrix\Authorization\Gate;
+use Nebrix\Authorization\Permission;
 use Nebrix\Billing\Money;
 use Nebrix\Core\Config;
 use Nebrix\Database\Connection;
@@ -79,11 +80,27 @@ final class BotContext
     public function staff(Interaction $interaction, string $permission): ?User
     {
         $user = $this->linkedUser($interaction->userId);
-        if ($user === null || !$user->roleIsStaff || !$this->gate->allows($user, $permission)) {
-            return null;
+
+        return $user !== null && $this->isStaffWith($user, $permission) ? $user : null;
+    }
+
+    /**
+     * The same conditions as the admin area (RequireStaff): a staff role with
+     * admin access, the second factor when staff must use one, and the
+     * permission. Role permissions are re-read, so the long-running gateway
+     * worker sees changes to roles at once.
+     */
+    public function isStaffWith(User $user, string $permission): bool
+    {
+        if (!$user->roleIsStaff) {
+            return false;
+        }
+        $this->gate->flush();
+        if (!$this->gate->allows($user, Permission::ADMIN_ACCESS) || !$this->gate->allows($user, $permission)) {
+            return false;
         }
 
-        return $user;
+        return !$this->settings->bool('auth.staff_require_2fa') || $user->hasTwoFactor();
     }
 
     /**

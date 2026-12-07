@@ -39,6 +39,18 @@ final class SettingsController extends Controller
         'finance' => [Permission::FINANCE_SETTINGS, 'Finance', ['accounting' => 'Accounting export (DATEV)', 'lexoffice' => 'lexoffice', 'bank' => 'Bank statement import', 'giftcard' => 'Gift cards', 'partner' => 'Partner program', 'tiers' => 'Reseller tiers']],
     ];
 
+    /**
+     * Groups that need a further permission besides the page's one. The bot
+     * credentials decide who the panel trusts (public key, token, server), so
+     * Discord managers without system rights cannot change them.
+     */
+    private const GROUP_PERMISSIONS = [
+        'discord' => Permission::SETTINGS_SYSTEM,
+        'discord_bot' => Permission::SETTINGS_SYSTEM,
+        // The support role is added to every private ticket thread.
+        'discord_tickets' => Permission::TICKETS_MANAGE,
+    ];
+
     public function __construct(
         private readonly SettingsRepository $settings,
         private readonly BrandingAssets $assets,
@@ -59,6 +71,9 @@ final class SettingsController extends Controller
 
         $sections = [];
         foreach ($groups as $group => $label) {
+            if (isset(self::GROUP_PERMISSIONS[$group]) && !$this->can($request, self::GROUP_PERMISSIONS[$group])) {
+                continue;
+            }
             $definitions = $this->settings->definitions($group);
             $values = [];
             $secretsSet = [];
@@ -97,6 +112,9 @@ final class SettingsController extends Controller
         $group = $request->string('group');
         if (!array_key_exists($group, $groups)) {
             throw HttpException::badRequest();
+        }
+        if (isset(self::GROUP_PERMISSIONS[$group])) {
+            $this->authorize($request, self::GROUP_PERMISSIONS[$group]);
         }
 
         // Certificate checks may only be relaxed for a mail server on this machine.

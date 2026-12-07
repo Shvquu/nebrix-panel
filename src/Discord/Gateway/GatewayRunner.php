@@ -60,7 +60,7 @@ final class GatewayRunner
             $this->db->ensureAlive();
             $this->settings->flush();
             $token = $this->settings->string('discord.bot_token');
-            $key = hash('sha256', $token . '|' . $this->settings->string('discord.guild_id') . '|' . (int) $this->settings->bool('discord.message_content'));
+            $key = $this->settingsKey();
             if (!$this->settings->bool('discord.gateway_enabled') || $token === '' || $this->settings->string('discord.guild_id') === '') {
                 $this->state->set('gateway.connection', 'off');
                 $sleep(30.0);
@@ -93,7 +93,11 @@ final class GatewayRunner
 
             $this->state->set('gateway.connection', 'connecting');
             $started = microtime(true);
-            $mode = $session->run($url, $mode === GatewaySession::RESUME, $shouldStop);
+            $mode = $session->run($url, $mode === GatewaySession::RESUME, $shouldStop, function () use ($key): bool {
+                $this->settings->flush();
+
+                return $this->settings->bool('discord.gateway_enabled') && $this->settingsKey() === $key;
+            });
             if ($mode === GatewaySession::STOPPED) {
                 break;
             }
@@ -107,6 +111,12 @@ final class GatewayRunner
             $sleep($mode === GatewaySession::IDENTIFY ? max(1.0, $backoff) : $backoff);
         }
         $this->state->set('gateway.connection', 'stopped');
+    }
+
+    /** Settings that need a new connection when they change. */
+    private function settingsKey(): string
+    {
+        return hash('sha256', $this->settings->string('discord.bot_token') . '|' . $this->settings->string('discord.guild_id') . '|' . (int) $this->settings->bool('discord.message_content'));
     }
 
     /** Intents of all registered handlers, plus guilds. */
@@ -138,6 +148,8 @@ final class GatewayRunner
         foreach ($this->handlers() as $handler) {
             if (in_array($event, $handler->events(), true)) {
                 $this->db->ensureAlive();
+                // Settings changed in the admin area apply to the next event.
+                $this->settings->flush();
                 $handler->handle($event, $data);
             }
         }

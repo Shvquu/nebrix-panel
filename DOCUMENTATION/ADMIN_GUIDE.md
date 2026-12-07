@@ -271,6 +271,7 @@ The **Finance** section of the navigation; settings under **Settings → Finance
 * The customer dashboard shows a profile card (customer number, credit, customer since), the customer's services grouped by **Server**, **TeamSpeak**, **Web & domains** and **More services** (with order buttons when a group is empty), the support PIN, the number of products, the monthly costs (incl. VAT) and the Discord card. The order menu and the store filter use the same groups; the search field in the top bar searches product names, descriptions and features. The maintenance notice is the dashboard text from Settings → Branding.
 * **Support PIN**: when a customer calls, ask for the PIN shown on their dashboard and check it on the customer page (*Support PIN → Check PIN*). Staff never see the PIN.
 * **Discord**: see [INTEGRATIONS.md](INTEGRATIONS.md#discord-account-link-and-roles) for the set-up. The customer page shows the linked account, server membership and the last role sync; staff can unlink it.
+* **Discord bot** (Admin → Discord, permission `discord.manage`): slash commands, announcements (blog, changelog, manual posts), status board, tickets in private threads, giveaways and role panels – set-up, permissions and operation in [DISCORD.md](DISCORD.md).
 * Colours and logo come from Settings → Branding (primary = purple, accent = cyan by default; the portal uses a gradient of both).
 
 ## Team access
