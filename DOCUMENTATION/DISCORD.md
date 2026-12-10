@@ -92,6 +92,19 @@ Discord Markdown.
    the worker waits until the settings change (a scheduled run waits until its
    time is up, so Discord sees at most one attempt per hour).
 
+### Refused bot token (401)
+
+When Discord answers 401 – the token was reset in the developer portal or
+mistyped – the panel remembers it (a hash, in `nx_discord_state`) and pauses
+role syncs, message deliveries and the gateway instead of retrying them.
+Admin → Discord shows a red notice with where it was refused. Save a new
+token (Developer portal → Bot → Reset token) and everything continues: the
+messages that waited are delivered within 15 minutes, the roles at the next
+sync. *Check the token again* asks Discord (`GET /users/@me`) and clears
+the notice when the token works. Other refusals of a role sync (403 Missing
+Permissions, role above the bot's role) are not retried either; they are
+shown at the customer's Discord link.
+
 ### "The interactions endpoint URL could not be verified"
 
 When the URL is saved, Discord sends a signed PING (the panel answers PONG)

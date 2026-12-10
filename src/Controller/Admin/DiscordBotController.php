@@ -9,6 +9,7 @@ use Nebrix\Core\Clock;
 use Nebrix\Core\Config;
 use Nebrix\Database\Connection;
 use Nebrix\Discord\Bot\BotState;
+use Nebrix\Discord\Bot\BotTokenStatus;
 use Nebrix\Discord\Bot\CommandRegistrar;
 use Nebrix\Discord\Bot\InteractionDispatcher;
 use Nebrix\Http\Controller;
@@ -32,6 +33,7 @@ final class DiscordBotController extends Controller
         private readonly Config $config,
         private readonly Connection $db,
         private readonly Clock $clock,
+        private readonly BotTokenStatus $tokenStatus,
     ) {
     }
 
@@ -55,6 +57,7 @@ final class DiscordBotController extends Controller
                 ['label' => 'Slash commands and buttons switched on', 'ok' => $this->settings->bool('discord.commands_enabled')],
                 ['label' => 'Gateway switched on', 'ok' => $this->settings->bool('discord.gateway_enabled')],
             ],
+            'token_refused' => $this->tokenStatus->refusal(),
             'endpoint' => $endpoint = rtrim($this->config->string('app.url'), '/') . '/discord/interactions',
             'endpoint_https' => str_starts_with($endpoint, 'https://'),
             'endpoint_verified' => $state['endpoint.verified'] ?? null,
@@ -106,6 +109,21 @@ final class DiscordBotController extends Controller
         $time = strtotime($heartbeatAt);
 
         return $time === false || $this->clock->now()->getTimestamp() - $time > 180;
+    }
+
+    /** Asks Discord whether the saved bot token works; clears a remembered refusal. */
+    public function checkToken(Request $request): Response
+    {
+        $this->authorize($request, Permission::DISCORD_MANAGE);
+        $result = $this->tokenStatus->check();
+        $this->audit($request, 'discord.token_checked', null, null, ['result' => $result === null ? 'unreachable' : ($result ? 'valid' : 'refused')]);
+        match ($result) {
+            true => $this->flash($request, 'success', 'Discord accepted the bot token. Role sync and messages continue.'),
+            false => $this->flash($request, 'error', 'Discord refuses the bot token (401). Copy a new token in the developer portal (Bot → Reset token) and save it in the settings.'),
+            null => $this->flash($request, 'error', 'The token could not be checked: no token saved or Discord not reachable.'),
+        };
+
+        return $this->redirect('/admin/discord');
     }
 
     public function registerCommands(Request $request): Response

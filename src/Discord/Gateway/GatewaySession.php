@@ -46,6 +46,8 @@ final class GatewaySession
 
     private string $fatalReason = '';
 
+    private int $fatalCode = 0;
+
     /**
      * @param Closure(string, array<string, mixed>): void $dispatch event name, data
      * @param Closure(): (array{text: string, status: string}|null) $presence
@@ -167,6 +169,7 @@ final class GatewaySession
             ($this->status)('gateway.connection', 'disconnected');
             if (isset(self::FATAL_CODES[$closed->closeCode])) {
                 $this->fatalReason = self::FATAL_CODES[$closed->closeCode];
+                $this->fatalCode = $closed->closeCode;
                 ($this->status)('gateway.error', $this->fatalReason);
 
                 return self::FATAL;
@@ -216,6 +219,11 @@ final class GatewaySession
         $this->resumeUrl = is_string($url) && preg_match('#^wss://[a-z0-9.-]+\.discord(app)?\.(gg|com)$#', $url) === 1 ? $url : null;
 
         return true;
+    }
+
+    public function fatalCode(): int
+    {
+        return $this->fatalCode;
     }
 
     public function fatalReason(): string

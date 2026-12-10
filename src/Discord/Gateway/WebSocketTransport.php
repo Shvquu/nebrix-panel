@@ -103,11 +103,19 @@ final class WebSocketTransport implements GatewayTransport
             if ($ready === 0) {
                 return null;
             }
-            $chunk = fread($this->socket, 65536);
-            if ($chunk === false || ($chunk === '' && feof($this->socket))) {
-                $this->socket = null;
+            $chunk = @fread($this->socket, 65536);
+            if ($chunk === false || $chunk === '') {
+                if (feof($this->socket)) {
+                    $this->socket = null;
 
-                throw new GatewayClosed(0, 'connection lost');
+                    throw new GatewayClosed(0, 'connection lost');
+                }
+                // TLS: readable bytes that do not complete a record yet (non-blocking
+                // read "would block") – not a lost connection; a dead one is found
+                // by EOF or by the missing heartbeat acknowledgement.
+                usleep(10_000);
+
+                continue;
             }
             $this->buffer .= $chunk;
         }

@@ -37,6 +37,7 @@ final class DiscordMessenger
         private readonly Clock $clock,
         private readonly DiscordClient $client,
         private readonly SettingsRepository $settings,
+        private readonly BotTokenStatus $tokenStatus,
     ) {
     }
 
@@ -130,6 +131,12 @@ final class DiscordMessenger
             return;
         }
         $token = $this->settings->string('discord.bot_token');
+        if ($this->tokenStatus->isRefused($token)) {
+            // Delivered by retryFailed() once the token is replaced.
+            $this->markTemporaryFailure($id, 'Discord refused the bot token (401).');
+
+            return;
+        }
         $channel = (string) $row['channel_id'];
         $messageId = $row['message_id'] !== null ? (string) $row['message_id'] : null;
 
@@ -168,6 +175,12 @@ final class DiscordMessenger
         } catch (IntegrationException $exception) {
             $status = (int) $exception->httpStatus();
             $error = mb_substr($exception->getMessage(), 0, 500);
+            if ($status === 401) {
+                $this->tokenStatus->refused('messages', $token);
+                $this->markTemporaryFailure($id, $error);
+
+                throw new PermanentJobFailure($error, 0, $exception);
+            }
             $this->db->update('nx_discord_messages', ['last_error' => $error, 'updated_at' => $this->clock->nowString()] + ($status >= 400 && $status < 500 ? ['status' => 'failed'] : []), ['id' => $id]);
             if ($status >= 400 && $status < 500) {
                 // Missing access, unknown channel, invalid message: retrying cannot help.
@@ -203,6 +216,9 @@ final class DiscordMessenger
      */
     public function retryFailed(int $limit = 50): int
     {
+        if ($this->tokenStatus->isRefused()) {
+            return 0;
+        }
         $now = $this->clock->now();
         $rows = $this->db->fetchAll(
             "SELECT `id`, `revision`, `message_id` FROM `nx_discord_messages` WHERE `status` = 'failed' AND `last_error` LIKE ? AND `updated_at` < ? AND `created_at` > ? ORDER BY `id` LIMIT " . max(1, $limit),
@@ -215,6 +231,11 @@ final class DiscordMessenger
         }
 
         return count($rows);
+    }
+
+    private function markTemporaryFailure(int $id, string $error): void
+    {
+        $this->db->update('nx_discord_messages', ['status' => 'failed', 'last_error' => self::TEMPORARY . mb_substr($error, 0, 480), 'updated_at' => $this->clock->nowString()], ['id' => $id]);
     }
 
     private function queue(int $id, int $revision): void

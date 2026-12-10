@@ -10,6 +10,7 @@ use Nebrix\Core\Clock;
 use Nebrix\Core\Config;
 use Nebrix\Database\Connection;
 use Nebrix\Integration\Discord\DiscordClient;
+use Nebrix\Discord\Bot\BotTokenStatus;
 use Nebrix\Integration\IntegrationException;
 use Nebrix\Queue\JobQueue;
 use Nebrix\Session\Session;
@@ -48,6 +49,7 @@ class DiscordService
         private readonly AuditLogger $audit,
         private readonly Config $config,
         private readonly LoggerInterface $logger,
+        private readonly BotTokenStatus $tokenStatus,
     ) {
     }
 
@@ -60,9 +62,17 @@ class DiscordService
     }
 
     /** Server and bot are configured: members can be added and roles synced. */
+    /** Bot token and server are set, and Discord has not refused the token. */
     public function canManageServer(): bool
     {
-        return $this->settings->string('discord.bot_token') !== '' && $this->settings->string('discord.guild_id') !== '';
+        return $this->settings->string('discord.bot_token') !== '' && $this->settings->string('discord.guild_id') !== ''
+            && !$this->tokenStatus->isRefused();
+    }
+
+    /** A role sync that cannot succeed by retrying (missing permission, role above the bot): shown at the link. */
+    public function syncFailed(int $userId, string $error): void
+    {
+        $this->db->update('nx_discord_links', ['last_synced_at' => $this->clock->nowString(), 'sync_error' => mb_substr($error, 0, 250)], ['user_id' => $userId]);
     }
 
     public function redirectUri(): string

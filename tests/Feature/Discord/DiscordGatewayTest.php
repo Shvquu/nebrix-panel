@@ -187,6 +187,7 @@ final class DiscordGatewayTest extends FeatureTestCase
         $state = $this->app->container()->get(BotState::class);
         self::assertSame('stopped', $state->get('gateway.connection'));
         self::assertSame('The bot token was refused.', $state->get('gateway.error'));
+        self::assertTrue($this->app->container()->get(\Nebrix\Discord\Bot\BotTokenStatus::class)->isRefused(), 'Role sync and messages pause as well.');
 
         // Events of other servers never reach the handlers.
         $runner->dispatch('MESSAGE_REACTION_ADD', ['guild_id' => '999456789012345678']);
@@ -215,7 +216,7 @@ final class DiscordGatewayTest extends FeatureTestCase
 
         // Next run: resumes on the resume URL, no new identify.
         $second = $this->transport([self::hello(), self::frame(0, [], 'RESUMED', 6)]);
-        $next = new GatewayRunner($this->app->container(), $settings, $this->app->container()->get(\Nebrix\Integration\Discord\DiscordClient::class), $state, $this->db, new NullLogger());
+        $next = new GatewayRunner($this->app->container(), $settings, $this->app->container()->get(\Nebrix\Integration\Discord\DiscordClient::class), $state, $this->db, new NullLogger(), $this->app->container()->get(\Nebrix\Discord\Bot\BotTokenStatus::class));
         $next->useTransport(static fn (): GatewayTransport => $second);
         $next->run($second->drained(...), static function (): void {
         }, $deadline);

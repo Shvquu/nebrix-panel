@@ -5,6 +5,11 @@
 <div class="page-header"><div><h1>{{ 'Discord bot'|t }}</h1><p class="muted">{{ 'Slash commands, announcements, tickets, giveaways, role panels and the status of the panel on your Discord server.'|t }}</p></div>
     {% if can('discord.manage') %}<a class="btn btn-outline" href="/admin/settings/discord">{{ 'Settings'|t }}</a>{% endif %}</div>
 
+{% if token_refused %}<div class="alert alert-danger">
+    <p><strong>{{ 'Discord refuses the bot token.'|t }}</strong> {{ 'Role sync, messages and the gateway are paused until a valid token is saved (Developer portal → Bot → Reset token, then Admin → Settings → Discord).'|t }}</p>
+    <p class="small">{{ 'Refused at:'|t }} {{ token_refused.where|t }} · {{ token_refused.at }} UTC</p>
+    <form method="post" action="/admin/discord/token-check">{{ csrf_field() }}<button type="submit" class="btn btn-sm btn-outline">{{ 'Check the token again'|t }}</button></form>
+</div>{% endif %}
 <div class="grid grid-2">
 <div class="card">
     <div class="card-header"><h2>{{ 'Setup'|t }}</h2></div>

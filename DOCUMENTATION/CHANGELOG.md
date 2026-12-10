@@ -121,6 +121,16 @@ Complete modernization of the RED-Host panel as **Nebrix**. The legacy PHP 7 app
 - **Announcements in Discord** ([DISCORD.md](DISCORD.md#announcements-blog-changelog-and-manual-posts)): blog posts and changelog entries are posted when they become public, edited when they change and removed when deleted or set back to draft (scheduler task `discord.news` for scheduled entries); manual announcements with preview, edit and delete in Admin → Discord → Announcements (`nx_discord_announcements`, audit-logged); per kind a channel, a switch and at most one mentioned role.
 - **Status in Discord**: a status board message kept up to date (scheduler task `discord.status`, hooks in Admin → Status page), one message per incident or maintenance with its latest update, the state of the status page as bot status, and the commands `/status` and `/changelog`.
 
+### Fixed (refused Discord bot token)
+- A bot token refused by Discord (401) filled the log: each role sync was
+  retried five times and queued again every 30 minutes. Now the refusal is
+  remembered and role sync, message deliveries and the gateway pause until a
+  new token is saved or *Check the token again* in Admin → Discord succeeds;
+  waiting messages are delivered afterwards. Other refusals of a role sync
+  (403) are noted at the link instead of retried.
+- Gateway: a non-blocking TLS read that does not complete a record yet is no
+  longer treated as a lost connection.
+
 ### Fixed (Admin → Discord on Plesk)
 - Admin → Discord answered 500 on Plesk: the page checked with is_file()
   whether the PHP command line binary exists, which Plesk's open_basedir

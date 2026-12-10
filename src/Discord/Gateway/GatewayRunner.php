@@ -9,6 +9,7 @@ use Nebrix\Core\Container;
 use Nebrix\Database\Connection;
 use Nebrix\Discord\Bot\BotHandlers;
 use Nebrix\Discord\Bot\BotState;
+use Nebrix\Discord\Bot\BotTokenStatus;
 use Nebrix\Discord\Bot\GatewayEventHandler;
 use Nebrix\Discord\Bot\PresenceProvider;
 use Nebrix\Integration\Discord\DiscordClient;
@@ -40,6 +41,7 @@ final class GatewayRunner
         private readonly BotState $state,
         private readonly Connection $db,
         private readonly LoggerInterface $logger,
+        private readonly BotTokenStatus $tokenStatus,
     ) {
     }
 
@@ -105,6 +107,7 @@ final class GatewayRunner
                 $this->state->set('gateway.connection', 'disconnected');
                 $this->state->set('gateway.error', mb_substr($exception->getMessage(), 0, 300));
                 if ($exception->httpStatus() === 401) {
+                    $this->tokenStatus->refused('gateway', $token);
                     $fatalKey = $key;
                     continue;
                 }
@@ -131,6 +134,9 @@ final class GatewayRunner
                 break;
             }
             if ($mode === GatewaySession::FATAL) {
+                if ($session->fatalCode() === 4004) {
+                    $this->tokenStatus->refused('gateway', $token);
+                }
                 $fatalKey = $key;
                 $this->logger->error('Discord gateway refused the connection', ['reason' => $session->fatalReason()]);
                 continue;
@@ -243,7 +249,13 @@ final class GatewayRunner
             $this->intents(),
             $this->dispatch(...),
             $this->presence(...),
-            fn (string $name, ?string $value) => $this->state->set($name, $value),
+            function (string $name, ?string $value): void {
+                $this->state->set($name, $value);
+                if ($name === 'gateway.connection' && $value === 'connected' && $this->tokenStatus->isRefused()) {
+                    // Discord accepted the token (READY): role syncs and messages continue.
+                    $this->tokenStatus->clear();
+                }
+            },
             static fn (): float => microtime(true),
             $this->logger,
         );
