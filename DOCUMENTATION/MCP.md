@@ -109,6 +109,12 @@ described on the developer page `/developers#ai` of the installation.
   MCP Inspector in CLI mode (version 0.17.2, Streamable HTTP):
   `initialize`, `tools/list`, a read tool, and a write tool with
   confirmation, execution and refusal of changed arguments.
-* The client configurations for Claude Code, Codex, Cursor and VS Code on
-  the developer page follow the documentation of those clients; they have
-  not been tested with the clients themselves.
+* Claude Code 2.1.341: connected with exactly the command shown on the
+  developer page (`claude mcp add --transport http … --header
+  "Authorization: Bearer ${NEBRIX_API_KEY}"`); `claude mcp list` reports
+  the server as connected, a read tool (`get_account`) returned the account
+  data, and with `/mcp/write` Claude showed the confirmation summary of
+  `open_ticket`, asked the user and created the ticket only after the user
+  agreed.
+* The configurations for Codex, Cursor and VS Code follow the documentation
+  of those clients; they have not been tested with the clients themselves.

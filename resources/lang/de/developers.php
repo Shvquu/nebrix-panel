@@ -62,7 +62,7 @@ return [
     'Write tools can cost money (orders, payments, package changes). Read the summary before you agree.' => 'Schreibende Werkzeuge können Geld kosten (Bestellungen, Zahlungen, Paketwechsel). Lesen Sie die Zusammenfassung, bevor Sie zustimmen.',
     'AI assistants make mistakes. Check important results in the customer area.' => 'KI-Assistenten machen Fehler. Prüfen Sie wichtige Ergebnisse im Kundenbereich.',
     'Answers of the tools are sent to the provider of your AI model.' => 'Antworten der Werkzeuge werden an den Anbieter Ihres KI-Modells übertragen.',
-    'Changes made by an assistant are recorded in the log as made via MCP.' => 'Änderungen durch einen Assistenten werden im Protokoll als „über MCP“ vermerkt.',
+    'Entries in the audit log (orders, service actions and other changes) name the MCP server as their source.' => 'Einträge im Audit-Protokoll (Bestellungen, Dienstaktionen und andere Änderungen) nennen den MCP-Server als Quelle.',
     'The MCP server for AI assistants is not enabled on this installation. You can still give AI tools the documentation below and let them use the REST API.' => 'Der MCP-Server für KI-Assistenten ist auf dieser Installation nicht aktiviert. Sie können KI-Werkzeugen trotzdem die Dokumentation unten geben und sie die REST-API nutzen lassen.',
     'These files describe the API in a form AI tools read well:' => 'Diese Dateien beschreiben die API in einer Form, die KI-Werkzeuge gut lesen:',
     'Short overview with links' => 'Kurze Übersicht mit Links',
