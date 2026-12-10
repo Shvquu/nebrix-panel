@@ -70,7 +70,8 @@
     </div>
     {% endif %}
     <div class="card">
-        <div class="card-header"><h2>{{ 'Provisioning'|t }}</h2></div>
+        <div class="card-header"><h2>{{ 'Provisioning'|t }}</h2>{% if locations_supported %}<a class="btn btn-sm btn-outline" href="/admin/products/{{ product.id }}/locations">{{ 'Locations'|t }} ({{ location_count }})</a>{% endif %}</div>
+        {% if locations_supported and location_count > 0 %}<div class="card-body small muted">{{ 'This product is offered in :count locations. Their integration and placement values (e.g. node, storage) replace the values below for orders in that location.'|t({count: location_count}) }}</div>{% endif %}
         <div class="card-body">
             {% if definition.integration %}
                 <div class="form-grid">

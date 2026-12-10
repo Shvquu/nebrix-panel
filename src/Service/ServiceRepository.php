@@ -15,6 +15,7 @@ class ServiceRepository
         'recurring_amount', 'tax_rate_bp', 'currency', 'next_due_at', 'external_id', 'config', 'suspension_reason',
         'last_error', 'provisioned_at', 'suspended_at', 'terminated_at', 'cancelled_at', 'cancel_at', 'cancellation_id',
         'next_billing_cycle', 'next_recurring_amount', 'bundle_discount', 'game_id', 'game_name', 'game_variant_id', 'game_variant_name',
+        'location_id', 'location_name',
     ];
 
     public function __construct(

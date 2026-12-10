@@ -31,6 +31,7 @@ final class AdminNavigation extends Navigation
             ['key' => 'sales', 'label' => 'Sales', 'items' => [
                 ['label' => 'Products', 'href' => '/admin/products', 'icon' => 'box', 'when' => $this->can('products.view')],
                 ['label' => 'Games', 'href' => '/admin/games', 'icon' => 'gamepad-2', 'when' => $this->can('products.view')],
+                ['label' => 'Locations', 'href' => '/admin/locations', 'icon' => 'globe', 'when' => $this->can('products.view')],
                 ['label' => 'Coupons', 'href' => '/admin/coupons', 'icon' => 'tag', 'when' => $this->can('products.view')],
                 ['label' => 'Sales campaigns', 'href' => '/admin/sales', 'icon' => 'percent', 'when' => $this->can('products.view')],
                 ['label' => 'Bundles', 'href' => '/admin/bundles', 'icon' => 'layers', 'when' => $this->can('products.view')],

@@ -78,9 +78,10 @@ final class Resource
     /**
      * @param array<string, mixed> $product
      * @param array{price: int, setup_fee: int, discount: int, net: int, tax: int, total: int, recurring: int, tax_rate_bp?: int} $quote
+     * @param list<array<string, mixed>> $locations orderable locations (data centres) of the product
      * @return array<string, mixed>
      */
-    public static function product(array $product, array $quote): array
+    public static function product(array $product, array $quote, array $locations = []): array
     {
         $category = (string) $product['category'];
         $options = [];
@@ -100,6 +101,16 @@ final class Resource
                 'rules' => $definition['rules'],
                 'required' => str_contains($definition['rules'], 'required'),
                 'help' => $definition['help'] ?? null,
+            ];
+        }
+
+        if ($locations !== []) {
+            $options[] = [
+                'name' => 'location',
+                'label' => 'Location',
+                'rules' => 'nullable|in:' . implode(',', array_map(static fn (array $location): int => (int) $location['id'], $locations)),
+                'required' => false,
+                'help' => 'ID of one of the locations; empty = the first one.',
             ];
         }
 
@@ -126,6 +137,14 @@ final class Resource
             // Configurable servers: order options cores, memory_gb and disk_gb within these ranges
             // (price = base price + steps above the minimum × step price, net per billing period).
             'configurator' => ProductConfigurator::ranges($product),
+            // Data centres the product can be ordered in (same price everywhere); order option "location".
+            'locations' => array_map(static fn (array $location): array => [
+                'id' => (int) $location['id'],
+                'code' => (string) $location['code'],
+                'name' => (string) $location['name'],
+                'city' => self::nullableString($location['city'] ?? null),
+                'country' => (string) $location['country'],
+            ], $locations),
         ];
     }
 
@@ -192,6 +211,7 @@ final class Resource
                 'tax_rate_bp' => (int) $item['tax_rate_bp'],
                 'billing_cycle' => (string) $item['billing_cycle'],
                 'options' => self::publicOptions(self::decodeObject($item['options'] ?? null), null),
+                'location' => isset($item['location_name']) ? ['id' => isset($item['location_id']) ? (int) $item['location_id'] : null, 'name' => (string) $item['location_name']] : null,
                 'service_id' => isset($item['service_id']) ? (int) $item['service_id'] : null,
             ], $items),
         ];
@@ -218,6 +238,7 @@ final class Resource
             'next_due_at' => self::date($service->nextDueAt),
             'cancel_at' => self::date($service->attributes['cancel_at'] ?? null),
             'options' => self::publicOptions(is_array($options) ? $options : [], $service->category),
+            'location' => isset($service->attributes['location_name']) ? ['id' => isset($service->attributes['location_id']) ? (int) $service->attributes['location_id'] : null, 'name' => (string) $service->attributes['location_name']] : null,
             'has_credentials' => $service->hasCredentials,
             'created_at' => self::date($service->attributes['created_at'] ?? null),
         ];

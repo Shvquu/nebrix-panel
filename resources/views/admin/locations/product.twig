@@ -1,0 +1,51 @@
+{% extends 'layouts/admin.twig' %}
+{% block title %}{{ 'Locations'|t }} · {{ product.name }}{% endblock %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
+<div class="page-header"><div><h1>{{ 'Locations'|t }}: {{ product.name }}</h1><p class="muted"><a href="/admin/products/{{ product.id }}/edit">&larr; {{ 'Back to the product'|t }}</a></p></div></div>
+{% if not supported %}
+<div class="alert alert-info">{{ 'Products of this category have no locations.'|t }}</div>
+{% else %}
+<p class="muted">{{ 'Customers choose one of the ticked locations when they order (the first one is preselected). The price is the same in every location – create a separate product for a location with other prices. Empty fields use the value of the product.'|t }}</p>
+{% if locations is empty %}
+    <div class="card"><div class="card-body">{{ nxe.state({icon: 'globe', title: 'No locations yet.'|t, text: 'Create the data centres under Sales → Locations first.'|t}) }}{% if can('products.manage') %}<p><a class="btn btn-primary" href="/admin/locations">{{ 'Create a location'|t }}</a></p>{% endif %}</div></div>
+{% else %}
+<form method="post" action="/admin/products/{{ product.id }}/locations" novalidate>
+    {{ csrf_field() }}
+    <div class="card"><div class="table-wrap"><table class="table">
+        <thead><tr><th>{{ 'Offered'|t }}</th><th>{{ 'Location'|t }}</th>{% if integrations is not empty %}<th>{{ 'Integration'|t }}</th>{% endif %}{% for key, field in fields %}<th>{{ field.label|t }}</th>{% endfor %}<th>{{ 'Sort order'|t }}</th></tr></thead>
+        <tbody>
+        {% for l in locations %}
+            {% set offer = offers[l.id] ?? null %}
+            <tr>
+                <td><label class="checkbox"><input type="checkbox" name="offered[{{ l.id }}]" value="1"{% if offer and offer.offer_active %} checked{% endif %}><span class="sr-only">{{ 'Offered'|t }}</span></label></td>
+                <td><span aria-hidden="true">{{ country_flag(l.country) }}</span> <strong>{{ l.name }}</strong> <span class="small muted">{{ country_name(l.country)|t }}</span>
+                    {% if not l.is_active %}<div class="small muted">{{ 'Location inactive'|t }}</div>{% endif %}
+                    {% if offer and not offer.offer_active %}<div class="small muted">{{ 'No longer offered (ordered before)'|t }}</div>{% elseif ordered[l.id] is defined %}<div class="small muted">{{ 'Ordered before – unticking keeps it for existing services'|t }}</div>{% endif %}
+                    {% if error('integration_' ~ l.id) %}<div class="field-error">{{ error('integration_' ~ l.id)|t }}</div>{% endif %}
+                    {% for key, field in fields %}{% if error('placement_' ~ l.id ~ '_' ~ key) %}<div class="field-error">{{ field.label|t }}: {{ error('placement_' ~ l.id ~ '_' ~ key)|t }}</div>{% endif %}{% endfor %}</td>
+                {% if integrations is not empty %}
+                <td><select name="integration[{{ l.id }}]" aria-label="{{ 'Integration'|t }} {{ l.name }}">
+                    <option value="">{{ '– product default –'|t }}</option>
+                    {% for id, name in integrations %}<option value="{{ id }}"{% if offer and offer.offer_integration_id is not null and offer.offer_integration_id == id %} selected{% endif %}>{{ name }}</option>{% endfor %}
+                </select></td>
+                {% endif %}
+                {% for key, field in fields %}
+                <td>{% set current = offer ? (offer.offer_config[key] ?? '') : '' %}
+                    {% if field.options is defined %}
+                        <select name="placement[{{ l.id }}][{{ key }}]" aria-label="{{ field.label|t }} {{ l.name }}"><option value="">{{ '– product default –'|t }}</option>
+                        {% for value, text in field.options %}<option value="{{ value }}"{% if current ~ '' == value ~ '' %} selected{% endif %}>{{ text|t }}</option>{% endfor %}</select>
+                    {% else %}
+                        <input type="text" name="placement[{{ l.id }}][{{ key }}]" value="{{ current }}" placeholder="{{ product.provisioning_config[key] ?? '' }}" aria-label="{{ field.label|t }} {{ l.name }}">
+                    {% endif %}</td>
+                {% endfor %}
+                <td><input type="number" name="sort[{{ l.id }}]" value="{{ offer ? offer.offer_sort : 0 }}" min="-1000" max="1000" aria-label="{{ 'Sort order'|t }} {{ l.name }}"></td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table></div>
+    {% if can('products.manage') %}<div class="card-footer"><button class="btn btn-primary" type="submit">{{ 'Save locations'|t }}</button></div>{% endif %}
+    </div>
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

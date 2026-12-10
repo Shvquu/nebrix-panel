@@ -23,5 +23,13 @@ return static function (Router $r): void {
         $r->post('/products/{id:\d+}/restore', [Admin\ProductRemovalController::class, 'restore']);
         // Deleting a game: confirmation page (the deletion itself is POST /admin/games/{id}/delete in games.php).
         $r->get('/games/{id:\d+}/delete', [Admin\GameController::class, 'confirmDelete']);
+        // Locations (data centres) and the locations of a product; changes need products.manage (checked in the controller).
+        $r->get('/locations', [Admin\LocationController::class, 'index']);
+        $r->post('/locations', [Admin\LocationController::class, 'store']);
+        $r->get('/locations/{id:\d+}', [Admin\LocationController::class, 'edit']);
+        $r->post('/locations/{id:\d+}', [Admin\LocationController::class, 'update']);
+        $r->post('/locations/{id:\d+}/delete', [Admin\LocationController::class, 'delete']);
+        $r->get('/products/{id:\d+}/locations', [Admin\LocationController::class, 'product']);
+        $r->post('/products/{id:\d+}/locations', [Admin\LocationController::class, 'saveProduct']);
     });
 };

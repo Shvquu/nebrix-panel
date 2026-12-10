@@ -41,8 +41,12 @@ class ProvisioningService
         private readonly Connection $db,
         private readonly Clock $clock,
         private readonly Config $config,
+        private readonly \Nebrix\Catalog\Location\LocationRepository $locations,
     ) {
     }
+
+    /** last_error of a service whose ordered location the product no longer has (provisioned by hand). */
+    public const LOCATION_MISSING = 'The ordered location is no longer assigned to the product. Check the service configuration and set the service up by hand.';
 
     /**
      * Creates one service per paid order item (idempotent through the
@@ -62,7 +66,9 @@ class ProvisioningService
             }
 
             $product = $service->productId !== null ? $this->products->find($service->productId) : null;
-            $automatic = $product !== null && (bool) $product['auto_provision'] && $service->integrationId !== null && $this->provisioners->supports($service->category);
+            $automatic = $product !== null && (bool) $product['auto_provision'] && $service->integrationId !== null && $this->provisioners->supports($service->category)
+                // Never in another data centre than the one ordered.
+                && ($service->attributes['last_error'] ?? null) !== self::LOCATION_MISSING;
 
             if ($automatic && in_array($service->status, [Service::STATUS_PENDING, Service::STATUS_PROVISIONING], true)) {
                 $this->jobs->dispatch(self::JOB_PROVISION, ['service_id' => $service->id], self::JOB_PROVISION . ':' . $service->id);
@@ -84,6 +90,18 @@ class ProvisioningService
         $options = is_array($item['options']) ? $item['options'] : [];
         $cycle = (string) $item['billing_cycle'];
         $now = $this->clock->now();
+        // The location as ordered: its integration and placement values (also when it is no
+        // longer offered for new orders – the customer paid for this data centre).
+        $locationId = ($item['location_id'] ?? null) !== null ? (int) $item['location_id'] : null;
+        $location = null;
+        if ($locationId !== null) {
+            foreach ($this->locations->forProduct((int) $product['id'], false) as $offer) {
+                if ((int) $offer['id'] === $locationId) {
+                    $location = $offer;
+                }
+            }
+        }
+        $placed = \Nebrix\Catalog\Location\LocationChoice::effectiveProduct($product, $location);
 
         try {
             $id = $this->services->create([
@@ -95,8 +113,11 @@ class ProvisioningService
                 // The server software as ordered (its egg is used unless the product sets one).
                 'game_variant_id' => ($item['game_variant_id'] ?? null) !== null ? (int) $item['game_variant_id'] : null,
                 'game_variant_name' => ($item['game_variant_name'] ?? null) !== null ? (string) $item['game_variant_name'] : null,
+                'location_id' => $locationId,
+                'location_name' => ($item['location_name'] ?? null) !== null ? (string) $item['location_name'] : null,
+                'last_error' => $locationId !== null && $location === null ? self::LOCATION_MISSING : null,
                 'order_item_id' => (int) $item['id'],
-                'integration_id' => $product['integration_id'] !== null ? (int) $product['integration_id'] : null,
+                'integration_id' => $placed['integration_id'] !== null ? (int) $placed['integration_id'] : null,
                 'category' => (string) $product['category'],
                 'name' => mb_substr((string) ($options['hostname'] ?? $options['server_name'] ?? $options['domain'] ?? $product['name']), 0, 150),
                 'status' => Service::STATUS_PENDING,
@@ -108,7 +129,7 @@ class ProvisioningService
                 'tax_rate_bp' => (int) $item['tax_rate_bp'],
                 'currency' => (string) $order['currency'],
                 'next_due_at' => BillingCycle::isRecurring($cycle) ? BillingCycle::advance($now, $cycle)->format('Y-m-d H:i:s') : null,
-                'config' => ProductConfigurator::serviceConfig($product, $options),
+                'config' => ProductConfigurator::serviceConfig($placed, $options),
             ]);
         } catch (PDOException $exception) {
             // A concurrent run created it first (unique order_item_id).

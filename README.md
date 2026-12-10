@@ -69,6 +69,7 @@ Full instructions, including a manual installation: [INSTALLATION.md](DOCUMENTAT
 | [SERVER_FEATURES.md](DOCUMENTATION/SERVER_FEATURES.md) | DNS records, SSH keys, server templates, snapshots, graphs, reverse DNS, additional IPv4 |
 | [ORDERS.md](DOCUMENTATION/ORDERS.md) | Billing cycles, cart, bundles, add-ons |
 | [FINANCE.md](DOCUMENTATION/FINANCE.md) | Accounting export, lexoffice, bank import, gift cards, partner program, reseller tiers |
+| [LOCATIONS.md](DOCUMENTATION/LOCATIONS.md) | Locations (data centres in other countries) per product, location choice at the order |
 | [GAMES.md](DOCUMENTATION/GAMES.md) | Game catalog for Pterodactyl game servers, game picker on the website and in the store |
 | [AI_TEXTS.md](DOCUMENTATION/AI_TEXTS.md) | AI texts for staff with ChatGPT (OpenAI): setup, limits, data sent |
 | [SECURITY.md](DOCUMENTATION/SECURITY.md) | Protections and remaining risks |

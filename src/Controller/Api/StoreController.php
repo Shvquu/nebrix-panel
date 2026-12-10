@@ -24,6 +24,8 @@ final class StoreController extends ApiController
         private readonly ProductRepository $products,
         private readonly OrderService $orderService,
         private readonly OrderRepository $orders,
+        private readonly \Nebrix\Catalog\Location\LocationRepository $locations,
+        private readonly \Nebrix\Catalog\Location\LocationChoice $locationChoice,
     ) {
     }
 
@@ -39,7 +41,13 @@ final class StoreController extends ApiController
         }
 
         // One read of the running sales and the customer group for all prices of the page.
-        return $this->orderService->previewing(fn (): Response => $this->pageOf($request, $items, fn (array $product): array => Resource::product($product, $this->orderService->quote($product, $user->customerGroupId, $user))));
+        $locations = $this->locations->orderableByProduct();
+
+        return $this->orderService->previewing(fn (): Response => $this->pageOf($request, $items, fn (array $product): array => Resource::product(
+            $product,
+            $this->orderService->quote($product, $user->customerGroupId, $user),
+            \Nebrix\Catalog\Location\LocationChoice::supports((string) $product['category']) ? ($locations[(int) $product['id']] ?? []) : [],
+        )));
     }
 
     public function product(Request $request, int $id): Response
@@ -47,7 +55,7 @@ final class StoreController extends ApiController
         $user = $this->user($request);
         $product = $this->findOrderable($id, $user->customerGroupId);
 
-        return $this->data(Resource::product($product, $this->orderService->quote($product, $user->customerGroupId, $user)));
+        return $this->data(Resource::product($product, $this->orderService->quote($product, $user->customerGroupId, $user), $this->locationChoice->offered($product)));
     }
 
     public function orders(Request $request): Response
@@ -95,6 +103,11 @@ final class StoreController extends ApiController
                 $value = $input[$name] ?? null;
                 $options[$name] = is_int($value) ? (string) $value : $value;
             }
+        }
+        // Location (data centre): its ID, validated by the order service.
+        $location = $input['location'] ?? null;
+        if (is_int($location) || (is_string($location) && $location !== '')) {
+            $options['location'] = (string) $location;
         }
 
         try {

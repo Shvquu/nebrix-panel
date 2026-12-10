@@ -57,6 +57,7 @@
                 {% if live.storage_total|default(0) > 0 %}<div><dt>{{ 'Storage'|t }}</dt><dd>{{ live.storage_used|bytes }} / {{ live.storage_total|bytes }}</dd></div>{% endif %}
                 {% if live.clients_online is defined %}<div><dt>{{ 'Clients'|t }}</dt><dd>{{ live.clients_online }} / {{ live.slots }}</dd></div>{% endif %}
                 {% if live.uptime|default(0) > 0 %}<div><dt>{{ 'Uptime'|t }}</dt><dd>{{ (live.uptime / 3600)|round(1) }} h</dd></div>{% endif %}
+                {% if service.attributes.location_name|default(null) %}<div><dt>{{ 'Location'|t }}</dt><dd>{{ service.attributes.location_name }}</dd></div>{% endif %}
                 <div><dt>{{ 'Next due date'|t }}</dt><dd>{{ service.nextDueAt|d }}</dd></div>
                 <div><dt>{{ 'Billing'|t }}</dt><dd>{% if service.recurringAmount > 0 %}{{ service.recurringAmount|money(service.currency) }} {{ 'net'|t }} / {{ service.billingCycle|humanize|t }}{% else %}{{ 'one-time'|t }}{% endif %}</dd></div>
             </dl>

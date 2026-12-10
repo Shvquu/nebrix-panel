@@ -28,6 +28,7 @@
                 <dl class="details">
                     <dt>{{ 'Billing cycle'|t }}</dt><dd>{{ cycles[e.item.billing_cycle]|default(e.item.billing_cycle)|t }}</dd>
                     {% if e.software %}<dt>{{ 'Server software'|t }}</dt><dd>{{ e.software }}</dd>{% endif %}
+                    {% if e.location %}<dt>{{ 'Location'|t }}</dt><dd><span aria-hidden="true">{{ country_flag(e.location.country) }}</span> {{ e.location.name }} ({{ country_name(e.location.country)|t }})</dd>{% endif %}
                     {% if e.item.configuration is not empty %}<dt>{{ 'Configuration'|t }}</dt><dd>{% for name, value in e.item.configuration %}{{ name|humanize|t }}: {{ value }}{{ loop.last ? '' : ', ' }}{% endfor %}</dd>{% endif %}
                     {% if line %}
                         {% if line.setup_fee > 0 %}<dt>{{ 'Setup fee'|t }}</dt><dd>{{ line.setup_fee|money(currency) }}</dd>{% endif %}

@@ -74,6 +74,7 @@ class OrderService
         private readonly AddonRepository $addons,
         private readonly \Nebrix\Settings\SettingsRepository $settings,
         private readonly \Nebrix\Game\VariantChoice $variantChoice,
+        private readonly \Nebrix\Catalog\Location\LocationChoice $locationChoice,
     ) {
     }
 
@@ -291,13 +292,20 @@ class OrderService
         if ($variant !== null) {
             $options['server_software'] = (int) $variant['id'];
         }
+        // Location (data centre): one the product offers; without a choice its first one.
+        $location = $this->locationChoice->resolve($product, $input['location'] ?? null);
+        unset($options['location']);
+        if ($location !== null) {
+            $options['location'] = (int) $location['id'];
+        }
         $cycle = $cycle !== null && $cycle !== '' ? $cycle : (string) $product['billing_cycle'];
         if (!ProductPricing::offersCycle($product, $cycle)) {
             throw new OrderException('This billing cycle is not available for this product.');
         }
         $booked = $this->validateAddons($product, $addons, $cycle);
         if ($precheck) {
-            $this->prechecks->check($product, $user, $options);
+            // The provisioner checks the product as it is set up in the chosen location.
+            $this->prechecks->check(\Nebrix\Catalog\Location\LocationChoice::effectiveProduct($product, $location), $user, $options);
         }
         $transfer = is_array($options['auth_code'] ?? null) || (is_string($options['auth_code'] ?? null) && $options['auth_code'] !== '');
 
@@ -673,6 +681,17 @@ class OrderService
                     $lines[$index]['options']['server_software'] = (int) $variant['id'];
                 }
                 $lines[$index]['variant'] = $variant;
+                // ... and the location may have been withdrawn.
+                try {
+                    $location = $this->locationChoice->resolve($product, $line['options']['location'] ?? null);
+                } catch (ValidationException) {
+                    throw new OrderException('The location you chose is no longer available. Please check your order.');
+                }
+                unset($lines[$index]['options']['location']);
+                if ($location !== null) {
+                    $lines[$index]['options']['location'] = (int) $location['id'];
+                }
+                $lines[$index]['location'] = $location;
                 $lines[$index]['product'] = $product;
                 $units[(int) $product['id']] = ($units[(int) $product['id']] ?? 0) + 1;
             }
@@ -712,6 +731,9 @@ class OrderService
                 }
                 $variant = $line['variant'] ?? null;
                 $softwareNote = is_array($variant) ? ' · ' . $this->translator->translateTo($language, 'Server software: :name', ['name' => (string) $variant['name']]) : '';
+                $location = $line['location'] ?? null;
+                $locationName = is_array($location) ? \Nebrix\Catalog\Location\LocationChoice::label($this->translator, $language, $location) : null;
+                $locationNote = $locationName !== null ? ' · ' . $this->translator->translateTo($language, 'Location: :name', ['name' => $locationName]) : '';
                 $promoBp = max($priced['promo_bp'], $priced['first_promo'] > 0 ? $priced['first_bp'] : 0);
                 $promoNote = $promoBp > 0 ? ' · ' . ($priced['sale'] !== null ? (string) $priced['sale']['name'] . ' ' : '') . $this->translator->translateTo($language, 'Promotion −:percent %', ['percent' => rtrim(rtrim(number_format($promoBp / 100, 2, '.', ''), '0'), '.')]) : '';
                 $bundleNote = $priced['bundle_discount'] > 0 && $prices['bundle'] !== null ? ' · ' . $this->translator->translateTo($language, 'Bundle :name', ['name' => (string) $prices['bundle']['name']]) : '';
@@ -727,7 +749,10 @@ class OrderService
                     // The server software with its name as ordered.
                     'game_variant_id' => is_array($variant) ? (int) $variant['id'] : null,
                     'game_variant_name' => is_array($variant) ? mb_substr((string) $variant['name'], 0, 100) : null,
-                    'description' => mb_substr(trim(sprintf('%s (%s)%s', $product['name'], $cycleLabel, $label !== '' ? ' – ' . $label : '')) . $softwareNote . $domainNote . $resources . $promoNote . $bundleNote . ($priced['coupon'] > 0 || $priced['coupon_recurring'] > 0 || count($prices['lines']) === 1 ? $couponNote : ''), 0, 255),
+                    // The location with its name as ordered.
+                    'location_id' => is_array($location) ? (int) $location['id'] : null,
+                    'location_name' => $locationName !== null ? mb_substr($locationName, 0, 150) : null,
+                    'description' => mb_substr(trim(sprintf('%s (%s)%s', $product['name'], $cycleLabel, $label !== '' ? ' – ' . $label : '')) . $softwareNote . $locationNote . $domainNote . $resources . $promoNote . $bundleNote . ($priced['coupon'] > 0 || $priced['coupon_recurring'] > 0 || count($prices['lines']) === 1 ? $couponNote : ''), 0, 255),
                     'quantity' => 1,
                     'unit_price' => $priced['price'],
                     'setup_fee' => $priced['setup_fee'],

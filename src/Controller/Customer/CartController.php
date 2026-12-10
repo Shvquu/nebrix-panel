@@ -34,6 +34,7 @@ final class CartController extends Controller
         private readonly ProductRepository $products,
         private readonly RateLimiter $limiter,
         private readonly \Nebrix\Game\GameVariantRepository $variants,
+        private readonly \Nebrix\Catalog\Location\LocationRepository $locations,
     ) {
     }
 
@@ -52,6 +53,8 @@ final class CartController extends Controller
                 'problem' => $preview['problems'][$item['id']] ?? null,
                 // The server software chosen for the item (checked again by the preview and the checkout).
                 'software' => $this->softwareName($item['input']['server_software'] ?? null),
+                // The location chosen for the item (checked again by the preview and the checkout).
+                'location' => is_string($item['input']['location'] ?? null) && ctype_digit($item['input']['location']) ? $this->locations->find((int) $item['input']['location']) : null,
             ];
         }
 

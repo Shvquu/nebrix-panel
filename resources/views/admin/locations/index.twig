@@ -1,0 +1,39 @@
+{% extends 'layouts/admin.twig' %}
+{% import 'macros/forms.twig' as f %}
+{% block title %}{{ 'Locations'|t }}{% endblock %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
+<div class="page-header"><div><h1>{{ 'Locations'|t }}</h1><p class="muted">{{ 'Data centres customers can choose when they order, e.g. a server in Finland. Assign them to products on the product page (Locations).'|t }}</p></div></div>
+<div class="grid grid-2">
+    <div class="card"><div class="table-wrap"><table class="table">
+        <thead><tr><th>{{ 'Location'|t }}</th><th>{{ 'Country'|t }}</th><th>{{ 'Products'|t }}</th><th>{{ 'Services'|t }}</th><th>{{ 'Status'|t }}</th><th></th></tr></thead>
+        <tbody>
+        {% for l in locations %}
+            <tr><td><strong>{{ l.name }}</strong>{% if l.city %}<div class="small muted">{{ l.city }}</div>{% endif %}<div class="small muted"><code>{{ l.code }}</code></div></td>
+                <td><span aria-hidden="true">{{ country_flag(l.country) }}</span> {{ country_name(l.country)|t }}</td>
+                <td>{{ l.product_count }}</td><td>{{ l.service_count }}</td>
+                <td>{% if l.is_active %}<span class="badge badge-success">{{ 'Active'|t }}</span>{% else %}<span class="badge">{{ 'Inactive'|t }}</span>{% endif %}</td>
+                <td class="actions">{% if can('products.manage') %}<a class="btn btn-sm btn-outline" href="/admin/locations/{{ l.id }}">{{ 'Edit'|t }}</a>
+                    {% if l.product_count == 0 %}<form method="post" action="/admin/locations/{{ l.id }}/delete" class="inline" data-confirm="{{ 'Delete this location? Orders and services keep its name.'|t }}">{{ csrf_field() }}<button class="btn btn-sm btn-outline" type="submit">{{ 'Delete'|t }}</button></form>{% endif %}{% endif %}</td></tr>
+        {% else %}{{ nxe.row(6, {icon: 'globe', title: 'No locations yet.'|t, text: 'Products without locations are ordered as before.'|t}) }}{% endfor %}
+        </tbody>
+    </table></div></div>
+    {% if can('products.manage') %}
+    <form method="post" action="{{ editing ? '/admin/locations/' ~ editing.id : '/admin/locations' }}" novalidate>
+        {{ csrf_field() }}
+        <div class="card">
+            <div class="card-header"><h2>{{ editing ? 'Edit location'|t : 'New location'|t }}</h2>{% if editing %}<a href="/admin/locations" class="small">{{ 'Cancel'|t }}</a>{% endif %}</div>
+            <div class="card-body">
+                {{ f.input('name', 'Name', editing.name|default(''), 'text', {required: true, help: 'Shown to customers, e.g. "Helsinki" or "Falkenstein".'}) }}
+                {{ f.select('country', 'Country', countries, editing.country|default('DE'), {required: true}) }}
+                {{ f.input('city', 'City (optional)', editing.city|default('')) }}
+                {{ f.input('code', 'Code', editing.code|default(''), 'text', {required: true, help: 'Short unique name in lowercase letters, digits and dashes, e.g. "hel1".'}) }}
+                {{ f.textarea('description', 'Description (optional)', editing.description|default(''), {help: 'Shown in the shop below the location choice, e.g. the network or the latency.'}) }}
+                {{ f.input('sort_order', 'Sort order', editing.sort_order|default('0'), 'number') }}
+                {{ f.checkbox('is_active', 'Active (can be ordered)', editing ? editing.is_active : true, {help: 'Inactive locations are no longer offered; existing services keep running there.'}) }}
+            </div>
+            <div class="card-footer"><button class="btn btn-primary" type="submit">{{ 'Save'|t }}</button></div>
+        </div>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}

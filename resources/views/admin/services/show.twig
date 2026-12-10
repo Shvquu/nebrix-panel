@@ -13,6 +13,7 @@
     <div class="card"><div class="card-body"><dl class="details">
         <dt>{{ 'Customer'|t }}</dt><dd>{% if customer %}<a href="/admin/customers/{{ customer.id }}">{{ customer.email }}</a>{% endif %}</dd>
         <dt>{{ 'Integration'|t }}</dt><dd>{% if integration %}<a href="/admin/integrations/{{ integration.id }}">{{ integration.name }}</a> ({{ integration.type }}){% else %}{{ 'manual'|t }}{% endif %}</dd>
+        {% if service.attributes.location_name|default(null) %}<dt>{{ 'Location'|t }}</dt><dd>{{ service.attributes.location_name }}</dd>{% endif %}
         <dt>{{ 'External ID'|t }}</dt><dd class="mono">{{ service.externalId|default('–') }}</dd>
         <dt>{{ 'Remote state'|t }}</dt><dd class="mono small">{% for k, v in service.remote %}{{ k }}={{ v is iterable ? v|json_encode : v }} {% endfor %}</dd>
         <dt>{{ 'Customer options'|t }}</dt><dd class="mono small">{% for k, v in options %}{{ k }}={{ v is iterable ? (v.encrypted is defined ? '[encrypted]' : v|json_encode) : v }} {% endfor %}</dd>

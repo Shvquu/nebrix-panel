@@ -231,6 +231,11 @@ class CartService
             }
             $options[$name] = ($definition['secret'] ?? false) === true ? ['encrypted' => $this->encrypter->encrypt($value, 'cart-option:' . $name)] : $value;
         }
+        // The location (data centre) chosen for the item – checked again at the checkout.
+        $location = $input['location'] ?? null;
+        if (is_string($location) && preg_match('/^\d{1,10}$/', $location) === 1) {
+            $options['location'] = $location;
+        }
 
         return $options !== [] ? json_encode($options, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
     }

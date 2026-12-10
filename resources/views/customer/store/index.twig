@@ -66,6 +66,7 @@
                 <div class="product-card__cycle">{{ cycles[p.billing_cycle]|default(p.billing_cycle)|t }} {{ 'incl. tax'|t }}{% if p.setup_fee > 0 %} · {{ 'setup fee'|t }} {{ p.setup_fee|money(p.currency) }}{% endif %}</div>
                 {% if p.cycle_count > 1 %}<div class="small">{% if p.max_cycle_bp > 0 %}<span class="badge badge-success badge-sentence">{{ 'Save up to :percent % with a longer billing cycle'|t({percent: p.max_cycle_bp / 100}) }}</span>{% else %}{{ 'Several billing cycles available'|t }}{% endif %}</div>{% endif %}
                 {% if p.description %}<p class="mt-1">{{ p.description }}</p>{% endif %}
+                {% if p.locations|default([]) is not empty %}<p class="small product-card__locations">{{ i.icon('globe') }} {{ (p.locations|length > 1 ? 'Locations' : 'Location')|t }}: {% for l in p.locations %}<span class="product-card__location"><span aria-hidden="true">{{ l.flag }}</span> {{ l.name }}</span>{{ loop.last ? '' : ', ' }}{% endfor %}</p>{% endif %}
                 {% if p.feature_list|length > 0 %}<ul>{% for feature in p.feature_list %}<li>{{ feature }}</li>{% endfor %}</ul>{% endif %}
             </div>
             {% if p.software|default([])|length > 1 %}

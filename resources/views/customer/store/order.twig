@@ -33,6 +33,7 @@
             {% for v in software.choices|filter(v => v.id == software.selected and v.description) %}<div class="help">{{ v.description }}</div>{% endfor %}
         </div>
         {% elseif software.selected %}<input type="hidden" name="server_software" value="{{ software.selected }}">{% endif %}
+        {% if locations|length > 1 and selected_location %}<input type="hidden" name="location" value="{{ selected_location }}">{% endif %}
         {% set labels = {'cores': 'CPU cores', 'memory_gb': 'Memory (GB)', 'disk_gb': 'Disk size (GB)', 'slots': 'Slots', 'cpu_cores': 'CPU cores', 'backups': 'Backups', 'databases': 'Databases', 'ports': 'Additional ports'} %}
         {% set units = {'cores': '', 'memory_gb': ' GB', 'disk_gb': ' GB', 'slots': '', 'cpu_cores': '', 'backups': '', 'databases': '', 'ports': ''} %}
         {% for name, range in ranges %}
@@ -60,6 +61,7 @@
         {% if cart_item %}<input type="hidden" name="cart_item" value="{{ cart_item.id }}">{% endif %}
         {% if cfg %}{% for name, value in cfg %}{% if name != 'price' %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}{% endif %}
         {% if software.selected %}<input type="hidden" name="server_software" value="{{ software.selected }}">{% endif %}
+        {% if locations|length > 1 and selected_location %}<input type="hidden" name="location" value="{{ selected_location }}">{% endif %}
         <div class="p-cycle-options">
         {% for key, c in cycle_quotes %}
             <label class="p-cycle-option{{ key == cycle ? ' is-active' : '' }}">
@@ -81,6 +83,7 @@
         {% if cycle != product.billing_cycle %}<input type="hidden" name="cycle" value="{{ cycle }}">{% endif %}
         {% if cart_item %}<input type="hidden" name="cart_item" value="{{ cart_item.id }}">{% endif %}
         {% if software.selected %}<input type="hidden" name="server_software" value="{{ software.selected }}">{% endif %}
+        {% if locations|length > 1 and selected_location %}<input type="hidden" name="location" value="{{ selected_location }}">{% endif %}
         <div class="form-row">
             <label for="f-coupon-code">{{ 'Coupon code'|t }}</label>
             <input id="f-coupon-code" type="text" name="coupon" value="{{ coupon }}" maxlength="40" autocomplete="off" class="{{ quote.coupon_error ? 'is-invalid' : '' }}">
@@ -105,6 +108,23 @@
             <div class="card-body">
                 {% if product.description %}<p>{{ product.description }}</p>{% endif %}
                 {% if game %}<p class="small muted">{{ 'Game'|t }}: <strong>{{ game.name }}</strong></p>{% endif %}
+                {% if locations is not empty %}
+                {# Location (data centre): the same price everywhere; the order checks the choice again. #}
+                {% set current_location = old('location', selected_location ~ '') ~ '' %}
+                <fieldset class="form-row p-locations">
+                    <legend>{{ 'Location'|t }}</legend>
+                    <div class="p-location-options">
+                    {% for l in locations %}
+                        <label class="p-location-option">
+                            <input type="radio" name="location" value="{{ l.id }}"{% if current_location == (l.id ~ '') or (current_location == '' and loop.first) %} checked{% endif %}>
+                            <span class="p-location-flag" aria-hidden="true">{{ l.flag }}</span>
+                            <span class="p-location-name"><strong>{{ l.name }}</strong><span class="small muted d-block">{% if l.city and l.city != l.name %}{{ l.city }}, {% endif %}{{ l.country_name|t }}</span>{% if l.description %}<span class="small d-block">{{ l.description }}</span>{% endif %}</span>
+                        </label>
+                    {% endfor %}
+                    </div>
+                    {% if error('location') %}<div class="field-error">{{ error('location')|t }}</div>{% endif %}
+                </fieldset>
+                {% endif %}
                 {% if cfg and configuration_summary is not empty %}<p><span class="badge badge-info badge-sentence">{% for part in configuration_summary %}{{ part.text|plural(part.count, part.params) }}{{ loop.last ? '' : ', ' }}{% endfor %}</span></p>{% endif %}
                 {% for name, option in options %}
                     {% if option.type|default('') in ['os_template', 'ssh_keys'] %}

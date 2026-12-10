@@ -34,6 +34,8 @@ final class StoreController extends Controller
         private readonly CartService $carts,
         private readonly GameRepository $games,
         private readonly \Nebrix\Game\VariantChoice $variants,
+        private readonly \Nebrix\Catalog\Location\LocationRepository $locations,
+        private readonly \Nebrix\Catalog\Location\LocationChoice $locationChoice,
     ) {
     }
 
@@ -65,6 +67,8 @@ final class StoreController extends Controller
         $gameCards = [];
         $grouped = [];
         $moreDomains = 0;
+        // Locations (data centres) of every product: flags on the cards (one query).
+        $locations = $this->locations->orderableByProduct();
         foreach ($this->products->orderable($user->customerGroupId) as $product) {
             if ($group !== '' && !in_array((string) $product['category'], $groups[$group]['categories'], true)) {
                 continue;
@@ -96,6 +100,7 @@ final class StoreController extends Controller
             $choice = $gameId !== null ? $this->softwareChoice($product, null, $noConfiguration) : null;
             $product['software'] = $choice['choices'] ?? [];
             $product['software_selected'] = $choice['selected'] ?? null;
+            $product['locations'] = \Nebrix\Catalog\Location\LocationChoice::supports((string) $product['category']) ? ($locations[(int) $product['id']] ?? []) : [];
             // Section headings of the website ("# Network") are not repeated in the shop cards.
             $product['feature_list'] = array_values(array_filter(array_map('trim', explode("\n", (string) $product['features'])), static fn (string $line): bool => $line !== '' && !str_starts_with($line, '#')));
             if ($gameId !== null && $game === null && $search === '') {
@@ -175,6 +180,16 @@ final class StoreController extends Controller
         // configurator starts at the memory the chosen software needs.
         $software = $this->softwareChoice($product, $request->query('server_software') ?? ($cartItem['input']['server_software'] ?? null), $configuration);
 
+        // Location (data centre): the choice from the website or the cart item, else the first one.
+        $locationChoices = $this->locationChoice->offered($product);
+        $requestedLocation = $request->query('location') ?? ($cartItem['input']['location'] ?? null);
+        $selectedLocation = $locationChoices[0]['id'] ?? null;
+        foreach ($locationChoices as $choice) {
+            if (is_string($requestedLocation) && $requestedLocation === (string) $choice['id']) {
+                $selectedLocation = $choice['id'];
+            }
+        }
+
         // Billing cycle: chosen here or on the website (only cycles the product offers).
         $offered = ProductPricing::cycles($product);
         $cycle = $request->string('cycle');
@@ -231,6 +246,8 @@ final class StoreController extends Controller
             // Servers: offered templates and the customer's SSH keys.
             'server_order' => $this->container->get(\Nebrix\Server\ServerOrderOptions::class)->forProduct($product, $user),
             'software' => $software,
+            'locations' => $locationChoices,
+            'selected_location' => $selectedLocation !== null ? (int) $selectedLocation : null,
         ]);
     }
 
@@ -331,6 +348,11 @@ final class StoreController extends Controller
             foreach (ProductConfigurator::optionNames((string) $product['category']) as $name) {
                 $options[$name] = $request->input($name);
             }
+        }
+        // The location (data centre), validated by the order service.
+        $location = $request->input('location');
+        if (is_string($location) && $location !== '') {
+            $options['location'] = $location;
         }
 
         return $options;

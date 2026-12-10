@@ -36,6 +36,9 @@ final class TwigExtension extends AbstractExtension
             new TwigFunction('app_query', fn (string $key): string => is_string($value = $this->view->currentRequest()?->allQuery()[$key] ?? null) ? $value : ''),
             new TwigFunction('portal_groups', static fn (): array => \Nebrix\Catalog\ProductCategory::groups()),
             // Where "Wallet" links lead (one place to switch once the wallet page exists).
+            // Locations (data centres): flag emoji and English name of an ISO country code (translate with |t).
+            new TwigFunction('country_flag', static fn (mixed $code): string => \Nebrix\Catalog\Location\Countries::flag(is_string($code) ? $code : '')),
+            new TwigFunction('country_name', static fn (mixed $code): string => \Nebrix\Catalog\Location\Countries::name(is_string($code) ? $code : '')),
             new TwigFunction('wallet_url', static fn (bool $topUp = false): string => $topUp ? \Nebrix\Shell\WalletLink::TOP_UP_URL : \Nebrix\Shell\WalletLink::URL),
         ];
     }

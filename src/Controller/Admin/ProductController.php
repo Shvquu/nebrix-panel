@@ -164,6 +164,9 @@ final class ProductController extends Controller
             'offers_cycles' => $category !== ProductCategory::DOMAIN,
             // Game servers: the game the product belongs to (Admin → Games).
             'games' => $category === ProductCategory::MINECRAFT ? array_map(static fn (array $game): string => $game['name'] . ($game['active'] ? '' : ' (inactive)'), $this->games->options()) : null,
+            // Locations (data centres) the product is offered in (Admin → Products → Locations).
+            'locations_supported' => $product !== null && \Nebrix\Catalog\Location\LocationChoice::supports($category),
+            'location_count' => $product !== null ? (int) $this->db->fetchValue('SELECT COUNT(*) FROM `nx_product_locations` WHERE `product_id` = ? AND `is_active` = 1', [(int) $product['id']]) : 0,
             // Previous lowest price that the website shows next to a running promotion (§ 11 PAngV).
             'reference_price' => $product !== null ? $this->products->lowestPriceBefore((int) $product['id'], (string) ($product['promo_starts_at'] ?? '') !== '' ? (string) $product['promo_starts_at'] : $this->clock()) : null,
         ]);

@@ -75,6 +75,7 @@ class ServiceChangeService
         private readonly Translator $translator,
         private readonly Config $config,
         private readonly LoggerInterface $logger,
+        private readonly \Nebrix\Catalog\Location\LocationRepository $locations,
     ) {
     }
 
@@ -706,6 +707,11 @@ class ServiceChangeService
             if ($gameId > 0 && (int) ($product['game_id'] ?? 0) !== $gameId) {
                 continue;
             }
+            // A service stays in its location (data centre): the package must be offered there,
+            // provisioned through the same integration.
+            if (!$this->offersLocationOf($service, $product)) {
+                continue;
+            }
             // ... and keeps at least the memory its server software (game variant) needs – with the
             // configuration that actually applies (a configurator product: its included memory).
             if (!$this->meetsVariantMinimum($service, $this->newConfig($service, $product, $changer))) {
@@ -847,6 +853,7 @@ class ServiceChangeService
      */
     private function newConfig(Service $service, array $product, ?PackageChangeable $provisioner): array
     {
+        $product = $this->placed($service, $product);
         $config = $service->config;
         $target = is_array($product['provisioning_config']) ? $product['provisioning_config'] : [];
         $keys = $provisioner !== null ? $provisioner->packageKeys($service) : array_keys($target);
@@ -857,6 +864,60 @@ class ServiceChangeService
         }
 
         return $config;
+    }
+
+    /**
+     * The service's location as the product offers it (assignment, also
+     * when no longer offered for new orders), null for a service without
+     * location or a product without that location.
+     *
+     * @param array<string, mixed> $product
+     * @return array<string, mixed>|null
+     */
+    private function locationOffer(Service $service, array $product, bool $orderableOnly): ?array
+    {
+        $locationId = (int) ($service->attributes['location_id'] ?? 0);
+        if ($locationId <= 0) {
+            return null;
+        }
+        foreach ($this->locations->forProduct((int) $product['id'], $orderableOnly) as $offer) {
+            if ((int) $offer['id'] === $locationId) {
+                return $offer;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether a package can take the service in its location: services
+     * without a location can switch to packages as before.
+     *
+     * @param array<string, mixed> $product
+     */
+    private function offersLocationOf(Service $service, array $product): bool
+    {
+        if ((int) ($service->attributes['location_id'] ?? 0) <= 0) {
+            return true;
+        }
+        $offer = $this->locationOffer($service, $product, true);
+        if ($offer === null) {
+            return false;
+        }
+        $integration = \Nebrix\Catalog\Location\LocationChoice::effectiveProduct($product, $offer)['integration_id'];
+
+        return $integration !== null && $service->integrationId !== null && (int) $integration === $service->integrationId;
+    }
+
+    /**
+     * The product as it is set up in the service's location.
+     *
+     * @param array<string, mixed> $product
+     * @return array<string, mixed>
+     */
+    private function placed(Service $service, array $product): array
+    {
+        return \Nebrix\Catalog\Location\LocationChoice::effectiveProduct($product, $this->locationOffer($service, $product, false));
     }
 
     /**

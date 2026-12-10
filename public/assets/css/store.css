@@ -95,6 +95,18 @@
 .p-cycle-name { font-weight: 600; padding-right: 1.5rem; }
 .p-cycle-price strong { font-size: var(--ui-text-md); }
 .p-addon-option select { max-width: 100%; }
+/* Location (data centre) choice of the order form */
+.p-locations { border: 0; padding: 0; margin: 0 0 1rem; min-width: 0; }
+.p-locations legend { font-weight: 600; margin-bottom: .5rem; padding: 0; }
+.p-location-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .75rem; }
+.p-location-option { position: relative; display: flex; align-items: flex-start; gap: .65rem; padding: .85rem 2.25rem .85rem 1rem; border: 1px solid var(--ui-border-strong); border-radius: var(--ui-radius-md); background: var(--ui-card); cursor: pointer; }
+.p-location-option input { position: absolute; top: .9rem; right: .9rem; margin: 0; accent-color: var(--ui-accent); }
+.p-location-option:hover { border-color: var(--ui-accent); }
+.p-location-option:has(input:checked) { border-color: var(--ui-accent); background: var(--ui-accent-bg); box-shadow: 0 0 0 1px var(--ui-accent) inset; }
+.p-location-option:focus-within { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
+.p-location-flag { font-size: 1.5rem; line-height: 1; }
+.product-card__locations { color: var(--ui-text-muted, inherit); }
+.product-card__location { white-space: nowrap; }
 
 /* ------------------------------------------------------------ cart */
 .p-cart { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 1.25rem; align-items: start; }
