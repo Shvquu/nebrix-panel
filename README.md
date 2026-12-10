@@ -23,7 +23,7 @@ It is the modernized successor of the open-source **RED-Host Panel** by Björn S
 * **Server self-service** – DNS records for SKRIME/INWX domains, SSH keys, server templates, Proxmox snapshots and resource graphs, reverse DNS through Hetzner Robot (also for IP pools), additional IPv4 addresses.
 * **Orders** – several billing cycles per product with discounts, cart with one checkout, bundles and bookable add-ons with their own renewal and cancellation.
 * **Finance** – DATEV and CSV accounting export, lexoffice transfer, bank statement import (CAMT.053/CSV) with automatic matching, gift cards, partner program with cash commissions and SEPA payouts, reseller tiers.
-* **REST API** – token-authenticated JSON API (`/api/v1`, OpenAPI 3.1) for customers (orders, services and actions, invoices and payment, tickets) and staff (customers, services, orders, invoices, tickets) with scoped, expiring tokens, rate limits and idempotency keys.
+* **REST API** – token-authenticated JSON API (`/api/v1`, OpenAPI 3.1) for customers (orders, services and actions, invoices and payment, tickets) and staff (customers, services, orders, invoices, tickets) with scoped, expiring tokens, rate limits and idempotency keys; developer documentation at `/developers` (incl. `llms.txt` and a skill file) and an MCP server for AI assistants (Claude Code, Codex, Cursor, VS Code).
 
 ## Security highlights
 
@@ -75,7 +75,8 @@ Full instructions, including a manual installation: [INSTALLATION.md](DOCUMENTAT
 | [SECURITY.md](DOCUMENTATION/SECURITY.md) | Protections and remaining risks |
 | [ARCHITECTURE.md](DOCUMENTATION/ARCHITECTURE.md) | Code structure and main flows |
 | [DATABASE.md](DOCUMENTATION/DATABASE.md) | Schema, migrations, backups |
-| [API.md](DOCUMENTATION/API.md) | REST API (tokens, scopes, endpoints), webhooks, health check, CLI, extension points |
+| [API.md](DOCUMENTATION/API.md) | REST API (tokens, scopes, endpoints), developer page, webhooks, health check, CLI, extension points |
+| [MCP.md](DOCUMENTATION/MCP.md) | MCP server for AI assistants (/mcp/read, /mcp/write, confirmation of write tools) |
 | [UPGRADE_GUIDE.md](DOCUMENTATION/UPGRADE_GUIDE.md) | Migration from RED-Host and updates |
 | [AUDIT.md](DOCUMENTATION/AUDIT.md) | Security audit of the legacy code base |
 | [IMPLEMENTATION_ROADMAP.md](DOCUMENTATION/IMPLEMENTATION_ROADMAP.md) | Modernization progress and open items |

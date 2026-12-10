@@ -243,7 +243,7 @@ return [
     'No API tokens.' => 'Keine API-Tokens.',
     'REST API' => 'REST-API',
     'Enable the REST API' => 'REST-API aktivieren',
-    'Token-authenticated JSON API under /api/v1 (documentation: /api/v1/openapi.json).' => 'Per Token authentifizierte JSON-API unter /api/v1 (Dokumentation: /api/v1/openapi.json).',
+    'Token-authenticated JSON API under /api/v1 (documentation: /developers, machine-readable: /api/v1/openapi.json).' => 'Per Token authentifizierte JSON-API unter /api/v1 (Dokumentation: /developers, maschinenlesbar: /api/v1/openapi.json).',
     'Customers may create API tokens' => 'Kunden dürfen API-Tokens erstellen',
     'When disabled, only staff tokens work.' => 'Wenn deaktiviert, funktionieren nur Tokens von Mitarbeitern.',
     'Requests per minute and token' => 'Anfragen pro Minute und Token',

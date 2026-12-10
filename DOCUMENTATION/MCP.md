@@ -99,3 +99,16 @@ described on the developer page `/developers#ai` of the installation.
   (orders, payments, package changes).
 * Assistants make mistakes – read the confirmation summary before agreeing.
 * Data returned by the tools is sent to the provider of the AI model.
+
+## Test status
+
+* Automated tests: `tests/Feature/McpTest.php` (protocol, tool lists per
+  endpoint/scope/permission, read calls, confirmation flow, replay, expiry,
+  origin and switch checks).
+* Interoperability: checked against a local installation with the official
+  MCP Inspector in CLI mode (version 0.17.2, Streamable HTTP):
+  `initialize`, `tools/list`, a read tool, and a write tool with
+  confirmation, execution and refusal of changed arguments.
+* The client configurations for Claude Code, Codex, Cursor and VS Code on
+  the developer page follow the documentation of those clients; they have
+  not been tested with the clients themselves.

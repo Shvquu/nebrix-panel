@@ -87,7 +87,7 @@ final class AccountPagesTest extends FeatureTestCase
 
         $tokens = $this->get('/account/api-tokens')->body();
         self::assertStringContainsString('You have not created any API tokens yet.', $tokens);
-        self::assertStringContainsString('href="/api/v1/openapi.json"', $tokens);
+        self::assertStringContainsString('href="/developers"', $tokens);
         self::assertStringContainsString('name="password"', $tokens, 'Creating a token still asks for the password.');
 
         $referrals = $this->get('/account/referrals')->body();

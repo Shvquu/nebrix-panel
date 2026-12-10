@@ -6,7 +6,7 @@
 {% block title %}{{ 'API tokens'|t }}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="{{ asset('css/account.css') }}">{% endblock %}
 {% block page_header %}
-{% set actions %}<a class="ui-btn" href="/api/v1/openapi.json">{{ i.icon('code') }} {{ 'API documentation'|t }}</a>{% endset %}
+{% set actions %}<a class="ui-btn" href="/developers">{{ i.icon('code') }} {{ 'API documentation'|t }}</a>{% endset %}
 {{ ui.page_header({title: 'API tokens'|t, subtitle: 'Personal access tokens for the REST API. Send a token as "Authorization: Bearer …".'|t}, actions) }}
 {% include 'partials/ui/account_nav.twig' %}
 {% endblock %}

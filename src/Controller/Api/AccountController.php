@@ -20,12 +20,23 @@ final class AccountController extends ApiController
             'name' => 'Nebrix API',
             'version' => 'v1',
             'documentation' => '/api/v1/openapi.json',
+            'documentation_read_only' => '/api/v1/openapi-read.json',
+            'developers' => '/developers',
         ]);
     }
 
     public function openApi(Request $request): Response
     {
         $response = Response::json(OpenApi::document());
+        $response->setHeader('Cache-Control', 'public, max-age=300');
+
+        return $response;
+    }
+
+    /** GET endpoints only, without access data (for AI tools and read-only integrations). */
+    public function openApiRead(Request $request): Response
+    {
+        $response = Response::json(OpenApi::document(true));
         $response->setHeader('Cache-Control', 'public, max-age=300');
 
         return $response;

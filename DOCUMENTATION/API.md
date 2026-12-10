@@ -6,6 +6,19 @@ This document describes the **REST API** (`/api/v1`), the other machine-facing e
 
 A token-authenticated JSON API for customers (their own account, orders, services, invoices and tickets) and for staff (customers, services, orders, invoices, tickets – limited by their role). The machine-readable description is served at **`GET /api/v1/openapi.json`** (OpenAPI 3.1).
 
+### Developer documentation and AI tools
+
+While the API is enabled, the installation serves a **developer page at `/developers`** (linked from Account → API tokens): introduction, authentication and scopes, conventions, the guide *AI and MCP* (environment variable, configuration for Claude Code, Codex, Cursor, VS Code and other clients, read vs. write endpoint, security notes) and every endpoint with scope, parameters, body fields, MCP tool name and a copyable curl example; a search in the sidebar filters the endpoints (`/` focuses it). Everything is generated from the endpoint table in `Nebrix\Api\OpenApi` (`Nebrix\Api\ApiReference`), so it cannot drift from the routes. Files for AI tools:
+
+| Path | Content |
+|---|---|
+| `/llms.txt` | short index ([llmstxt.org](https://llmstxt.org) format) |
+| `/llms-full.txt` | every endpoint with parameters, body fields and curl example |
+| `/api/v1/openapi-read.json` | OpenAPI document with the GET endpoints only, without the access-data endpoint |
+| `/developers/skill.md` | `SKILL.md` for Claude Code (`~/.claude/skills/<name>-api/SKILL.md`) and compatible assistants |
+
+The **MCP server** for AI assistants (`/mcp/read`, `/mcp/write`) is described in [MCP.md](MCP.md).
+
 ### Enabling
 
 The API is **off by default**. Enable it in Admin → Settings → System → *REST API* (`api.enabled`). There you can also restrict token use to staff (`api.customer_tokens`; customer tokens also stop working while *Allow customer logins* is off) and set the rate limit per user (`api.rate_limit`, requests per minute for all tokens of an account together, default 120). With the API disabled every `/api/v1` request answers `404 {"error": {"code": "api_disabled"}}`.
@@ -97,7 +110,7 @@ All paths are relative to `/api/v1`. Customer endpoints only ever return the tok
 * **Errors**: `{"error": {"code": "…", "message": "…"}}`, validation errors with `"fields"`, server errors with a `"reference"` for the log. Codes: `unauthenticated` (401), `insufficient_scope`/`forbidden`/`two_factor_required`/`email_unverified`/`api_access_disabled` (403), `not_found`/`api_disabled` (404), `method_not_allowed` (405), `conflict` (409), `validation_failed`/`unprocessable`/`confirmation_required`/`order_rejected`/`payment_method_unavailable`/`idempotency_key_reused` (422), `rate_limited` (429, with `Retry-After`), `upstream_error` (502), `unavailable` (503, maintenance – staff tokens keep working), `document_unavailable` (503).
 * **Rate limits**: per user and minute, shared by all tokens of the account (`X-RateLimit-Limit`, `X-RateLimit-Remaining`); additionally the same per-user limits as the web interface (orders, tickets, payments, service actions). After 30 failed authentications per IP within 5 minutes, further failures answer `429` (valid tokens from the same address keep working).
 * **Idempotency**: `POST` requests accept an `Idempotency-Key` header (8–128 characters). The first response is stored for 24 hours per token and returned again for retries with the same key and body (`Idempotent-Replayed: true`) – only after the scope and permission checks have passed again; the same key with a different body answers `422 idempotency_key_reused`, a request still running `409` (a request without a response after 5 minutes is treated as abandoned and may be retried). Responses containing one-time login URLs are never stored.
-* **Audit**: write operations are recorded in the audit log like their web counterparts; service actions and admin service operations get an additional entry with `via: api` and the token ID; token creation and revocation are logged.
+* **Audit**: write operations are recorded in the audit log like their web counterparts; service actions and admin service operations get an additional entry with `via: api` (or `via: mcp` for calls of the MCP server) and the token ID; token creation and revocation are logged.
 
 ### Not available through the API
 
@@ -107,7 +120,9 @@ Token management itself, the graphical console (it needs a browser session), pro
 
 | Method | Path | Authentication | Purpose |
 |---|---|---|---|
-| `GET` | `/api/v1`, `/api/v1/openapi.json` | none (API enabled) | API index and OpenAPI 3.1 document. |
+| `GET` | `/api/v1`, `/api/v1/openapi.json`, `/api/v1/openapi-read.json` | none (API enabled) | API index, OpenAPI 3.1 document and its read-only subset. |
+| `GET` | `/developers`, `/llms.txt`, `/llms-full.txt`, `/developers/skill.md` | none (API enabled) | Developer documentation and files for AI tools. |
+| `POST` | `/mcp/read`, `/mcp/write` | API token (API and MCP server enabled) | MCP server for AI assistants ([MCP.md](MCP.md)). |
 | `GET` | `/health` | none | Liveness/readiness check. `200 {"status":"ok","database":"ok"}` or `503 {"status":"degraded",…}`. Contains no version or configuration details. |
 | `POST` | `/webhooks/stripe` | Stripe signature (`Stripe-Signature`, signing secret) | Stripe events – see [PAYMENTS.md](PAYMENTS.md). |
 | `POST` | `/webhooks/paypal` | PayPal transmission headers verified via PayPal's API and the configured webhook ID | PayPal events – see [PAYMENTS.md](PAYMENTS.md). |

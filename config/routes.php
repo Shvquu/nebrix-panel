@@ -8,6 +8,7 @@ use Nebrix\Controller\Api;
 use Nebrix\Controller\Auth;
 use Nebrix\Controller\BrandingController;
 use Nebrix\Controller\ContractController;
+use Nebrix\Controller\DeveloperController;
 use Nebrix\Controller\Customer;
 use Nebrix\Controller\HealthController;
 use Nebrix\Controller\Mcp;
@@ -39,6 +40,7 @@ return static function (Router $r): void {
     $r->group(['prefix' => '/api/v1', 'stateless' => true], static function (Router $r): void {
         $r->get('', [Api\AccountController::class, 'index']);
         $r->get('/openapi.json', [Api\AccountController::class, 'openApi']);
+        $r->get('/openapi-read.json', [Api\AccountController::class, 'openApiRead']);
 
         // POST routes list 'api.idempotent' after their scope, so a stored
         // response is only replayed when the scope/permission check passes.
@@ -97,6 +99,12 @@ return static function (Router $r): void {
             });
         });
     });
+
+    // Developer documentation and files for AI tools (only while the API is enabled).
+    $r->get('/developers', [DeveloperController::class, 'index']);
+    $r->get('/developers/skill.md', [DeveloperController::class, 'skill']);
+    $r->get('/llms.txt', [DeveloperController::class, 'llms']);
+    $r->get('/llms-full.txt', [DeveloperController::class, 'llmsFull']);
 
     // MCP server for AI assistants (DOCUMENTATION/MCP.md): API token like the
     // REST API; /mcp/read offers the read tools only, /mcp/write all tools.

@@ -439,7 +439,7 @@ final class ApiTest extends FeatureTestCase
 
         $routed = [];
         foreach ($this->app->container()->get(Router::class)->routes() as $route) {
-            if (!$route->stateless || in_array($route->path, ['/api/v1', '/api/v1/openapi.json'], true)) {
+            if (!$route->stateless || in_array($route->path, ['/api/v1', '/api/v1/openapi.json', '/api/v1/openapi-read.json'], true)) {
                 continue;
             }
             if (str_starts_with($route->path, '/mcp/')) {

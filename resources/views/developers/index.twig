@@ -1,0 +1,295 @@
+{% extends 'layouts/base.twig' %}
+{% block title %}{{ 'API documentation'|t }}{% endblock %}
+{% block body_class %}dev-body{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ asset('css/developers.css') }}">{% endblock %}
+{% block head_extra %}<script src="{{ asset('js/developers.js') }}" defer></script>{% endblock %}
+{% block body %}
+{% set query_help = {
+    page: 'Page, starting at 1',
+    per_page: 'Entries per page (at most 100)',
+    status: 'Only entries with this status',
+    category: 'Only products of this category',
+    search: 'Search term',
+    user_id: 'Only entries of this customer',
+    customer_group_id: 'Only customers of this group',
+    integration_id: 'Only services of this integration',
+    assigned_to: 'Only tickets assigned to this staff member',
+} %}
+{% set mcp_read = base ~ '/mcp/read' %}
+{% set mcp_write = base ~ '/mcp/write' %}
+<div class="dev-page">
+    <header class="dev-header">
+        <a class="dev-brand" href="/developers">
+            {% if brand.logo %}<img src="{{ brand.logo }}" alt="{{ brand.name }}">{% else %}<span class="brand-mark">{{ brand.name|first|upper }}</span> <span>{{ brand.name }}</span>{% endif %}
+            <span class="dev-brand-sub">{{ 'Developers'|t }}</span>
+        </a>
+        <nav class="dev-header-nav">
+            <a class="btn btn-sm btn-ghost" href="/api/v1/openapi.json">OpenAPI</a>
+            {% if auth_user %}<a class="btn btn-sm btn-outline" href="/account/api-tokens">{{ 'API tokens'|t }}</a>{% else %}<a class="btn btn-sm btn-outline" href="/login">{{ 'Sign in'|t }}</a>{% endif %}
+        </nav>
+    </header>
+
+    <div class="dev-layout">
+        <aside class="dev-sidebar" aria-label="{{ 'Contents'|t }}">
+            <label class="dev-search">
+                <span class="sr-only">{{ 'Search endpoints'|t }}</span>
+                <input type="search" id="dev-search" placeholder="{{ 'Search endpoints…'|t }}" autocomplete="off" spellcheck="false">
+            </label>
+            <nav class="dev-toc">
+                <p class="dev-toc-title">{{ 'Getting started'|t }}</p>
+                <a href="#introduction">{{ 'Introduction'|t }}</a>
+                <a href="#authentication">{{ 'Authentication and scopes'|t }}</a>
+                <a href="#conventions">{{ 'Requests, errors and limits'|t }}</a>
+                <a href="#ai">{{ 'AI and MCP'|t }}</a>
+                <a href="#without-mcp">{{ 'AI tools without MCP'|t }}</a>
+                <p class="dev-toc-title">{{ 'Endpoints'|t }} <span class="dev-count">{{ endpoint_count }}</span></p>
+                {% for group in groups %}
+                <details class="dev-toc-group" data-dev-group="{{ group.key }}"{% if not group.admin %} open{% endif %}>
+                    <summary>{{ group.title|t }} <span class="dev-count">{{ group.endpoints|length }}</span></summary>
+                    {% for e in group.endpoints %}
+                    <a href="#{{ e.id }}" data-dev-item data-dev-search="{{ (e.method ~ ' ' ~ e.path ~ ' ' ~ e.summary ~ ' ' ~ e.summary|t ~ ' ' ~ e.scope ~ ' ' ~ (e.tool ?? ''))|lower }}"><span class="dev-method dev-method-{{ e.method|lower }}">{{ e.method }}</span> <span>{{ e.summary|t }}</span></a>
+                    {% endfor %}
+                </details>
+                {% endfor %}
+                <p class="dev-empty" id="dev-search-empty" hidden>{{ 'No endpoint matches the search.'|t }}</p>
+            </nav>
+        </aside>
+
+        <main class="dev-main">
+            <section class="dev-section dev-intro" id="introduction">
+                <h1>{{ ':name API'|t({name: brand.name}) }}</h1>
+                <p class="dev-lead">{{ 'With the REST API you manage your account without the web interface: read products, place orders, control services, pay invoices and answer tickets – from your own scripts, tools or an AI assistant.'|t }}</p>
+                <div class="dev-facts">
+                    <div><span class="dev-fact-label">{{ 'Base URL'|t }}</span><code>{{ base }}/api/v1</code></div>
+                    <div><span class="dev-fact-label">{{ 'Format'|t }}</span><span>JSON · OpenAPI 3.1</span></div>
+                    <div><span class="dev-fact-label">{{ 'Endpoints'|t }}</span><span>{{ endpoint_count }}</span></div>
+                    {% if mcp_enabled %}<div><span class="dev-fact-label">MCP</span><span>{{ 'Available'|t }}</span></div>{% endif %}
+                </div>
+                <ol class="dev-steps">
+                    <li><strong>{{ 'Create a token'|t }}</strong> – {{ 'under Account → API tokens. Choose only the scopes you need and a lifetime; the token is shown once.'|t }}{% if not customer_tokens %} {{ 'On this installation only staff members can use API tokens.'|t }}{% endif %}</li>
+                    <li><strong>{{ 'Send it with every request'|t }}</strong> – {{ 'in the Authorization header.'|t }}</li>
+                    <li><strong>{{ 'Start with your account'|t }}</strong> – {{ 'GET /me shows your profile and the scopes of the token.'|t }}</li>
+                </ol>
+                <div class="dev-code"><button type="button" class="dev-copy btn btn-sm btn-ghost" data-dev-copy data-copied="{{ 'Copied'|t }}">{{ 'Copy'|t }}</button><pre>curl {{ base }}/api/v1/me \
+  -H "Authorization: Bearer $NEBRIX_API_KEY"</pre></div>
+            </section>
+
+            <section class="dev-section" id="authentication">
+                <h2>{{ 'Authentication and scopes'|t }}</h2>
+                <p>{{ 'Every request needs a personal API token (nbx_ followed by 48 characters) in the header Authorization: Bearer. Tokens expire, can be limited to IP addresses and are revoked automatically when the password changes. Treat a token like a password: never put it into code, repositories or chats.'|t }}</p>
+                <div class="dev-table-wrap">
+                    <table class="dev-table">
+                        <thead><tr><th>{{ 'Scope'|t }}</th><th>{{ 'Allows'|t }}</th></tr></thead>
+                        <tbody>
+                            {% for scope, description in customer_scopes %}<tr><td><code>{{ scope }}</code></td><td>{{ description|t }}</td></tr>{% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <details class="dev-details">
+                    <summary>{{ 'Scopes for staff members'|t }}</summary>
+                    <p class="muted small">{{ 'Only offered to staff members and only with the matching permissions of their role.'|t }}</p>
+                    <div class="dev-table-wrap">
+                        <table class="dev-table">
+                            <tbody>{% for scope, description in admin_scopes %}<tr><td><code>{{ scope }}</code></td><td>{{ description|t }}</td></tr>{% endfor %}</tbody>
+                        </table>
+                    </div>
+                </details>
+            </section>
+
+            <section class="dev-section" id="conventions">
+                <h2>{{ 'Requests, errors and limits'|t }}</h2>
+                <ul class="dev-list">
+                    <li>{{ 'Request bodies are JSON objects (Content-Type: application/json, at most 1 MiB).'|t }}</li>
+                    <li>{{ 'Amounts are integers in cents with a currency (1999 = 19.99 EUR); times are ISO 8601 in UTC.'|t }}</li>
+                    <li>{{ 'Lists are paginated with page and per_page (at most 100) and return data and meta.'|t }}</li>
+                    <li>{{ 'Errors return the HTTP status and {"error": {"code", "message"}}; validation errors (422) also list the fields.'|t }}</li>
+                    <li>{{ 'Rate limit: :count requests per minute for all tokens of an account. The headers X-RateLimit-Remaining and Retry-After show the state.'|t({count: rate_limit}) }}</li>
+                    <li>{{ 'POST requests accept an Idempotency-Key header: a repeated request with the same key returns the first answer instead of ordering or paying twice.'|t }}</li>
+                </ul>
+                <div class="dev-code"><button type="button" class="dev-copy btn btn-sm btn-ghost" data-dev-copy data-copied="{{ 'Copied'|t }}">{{ 'Copy'|t }}</button><pre>{
+  "error": {
+    "code": "insufficient_scope",
+    "message": "This token lacks the scope services:manage."
+  }
+}</pre></div>
+            </section>
+
+            <section class="dev-section" id="ai">
+                <h2>{{ 'AI and MCP'|t }}</h2>
+                {% if mcp_enabled %}
+                <p>{{ 'Connect AI assistants such as Claude Code, Codex, Cursor or VS Code with our MCP server (Model Context Protocol). The assistant then uses the API as tools – for example: "Which of my servers are due next month?"'|t }}</p>
+
+                <h3>{{ '1. Store the API token as an environment variable'|t }}</h3>
+                <p>{{ 'Create a separate token for the assistant with only the scopes it needs. The configurations below read it from the variable NEBRIX_API_KEY, so it never ends up in a configuration file of a project.'|t }}</p>
+                <div class="dev-tabs" data-dev-tabs>
+                    <div class="dev-tablist" role="tablist">
+                        <button type="button" role="tab" data-dev-tab="unix">macOS / Linux</button>
+                        <button type="button" role="tab" data-dev-tab="windows">Windows</button>
+                    </div>
+                    <div class="dev-tabpanel" role="tabpanel" data-dev-panel="unix">
+                        <h4 class="dev-tabtitle">macOS / Linux</h4>
+                        <div class="dev-code"><button type="button" class="dev-copy btn btn-sm btn-ghost" data-dev-copy data-copied="{{ 'Copied'|t }}">{{ 'Copy'|t }}</button><pre>export NEBRIX_API_KEY="nbx_…"</pre></div>
+                        <p class="muted small">{{ 'Add the line to ~/.zshrc or ~/.bashrc so it is set in every new terminal.'|t }}</p>
+                    </div>
+                    <div class="dev-tabpanel" role="tabpanel" data-dev-panel="windows">
+                        <h4 class="dev-tabtitle">Windows</h4>
+                        <div class="dev-code"><button type="button" class="dev-copy btn btn-sm btn-ghost" data-dev-copy data-copied="{{ 'Copied'|t }}">{{ 'Copy'|t }}</button><pre>setx NEBRIX_API_KEY "nbx_…"</pre></div>
+                        <p class="muted small">{{ 'Open a new terminal afterwards; setx only applies to new windows.'|t }}</p>
+                    </div>
+                </div>
+
+                <h3>{{ '2. Connect your assistant'|t }}</h3>
+                <p>{{ 'The examples use the read-only endpoint. Replace /mcp/read with /mcp/write once the assistant should also change things.'|t }}</p>
+                <div class="dev-tabs" data-dev-tabs>
+                    <div class="dev-tablist" role="tablist">
+                        <button type="button" role="tab" data-dev-tab="claude">Claude Code</button>
+                        <button type="button" role="tab" data-dev-tab="codex">Codex</button>
+                        <button type="button" role="tab" data-dev-tab="cursor">Cursor</button>
+                        <button type="button" role="tab" data-dev-tab="vscode">VS Code</button>
+                        <button type="button" role="tab" data-dev-tab="other">{{ 'Other'|t }}</button>
+                    </div>
+                    <div class="dev-tabpanel" role="tabpanel" data-dev-panel="claude">
+                        <h4 class="dev-tabtitle">Claude Code</h4>
+                        <div class="dev-code"><button type="button" class="dev-copy btn btn-sm btn-ghost" data-dev-copy data-copied="{{ 'Copied'|t }}">{{ 'Copy'|t }}</button><pre>claude mcp add --transport http {{ slug }} {{ mcp_read }} \
+  --header "Authorization: Bearer ${NEBRIX_API_KEY}"</pre></div>
+                        <p class="muted small">{{ 'The shell inserts the token when the command runs; Claude Code keeps it in its own configuration. Check the connection with /mcp in Claude Code.'|t }}</p>
+                    </div>
+                    <div class="dev-tabpanel" role="tabpanel" data-dev-panel="codex">
+                        <h4 class="dev-tabtitle">Codex</h4>
+                        <p class="small">{{ 'In ~/.codex/config.toml:'|t }}</p>
+                        <div class="dev-code"><button type="button" class="dev-copy btn btn-sm btn-ghost" data-dev-copy data-copied="{{ 'Copied'|t }}">{{ 'Copy'|t }}</button><pre>[mcp_servers.{{ slug }}]
+url = "{{ mcp_read }}"
+bearer_token_env_var = "NEBRIX_API_KEY"</pre></div>
+                    </div>
+                    <div class="dev-tabpanel" role="tabpanel" data-dev-panel="cursor">
+                        <h4 class="dev-tabtitle">Cursor</h4>
+                        <p class="small">{{ 'In ~/.cursor/mcp.json (all projects) or .cursor/mcp.json (one project):'|t }}</p>
+                        <div class="dev-code"><button type="button" class="dev-copy btn btn-sm btn-ghost" data-dev-copy data-copied="{{ 'Copied'|t }}">{{ 'Copy'|t }}</button><pre>{
+  "mcpServers": {
+    "{{ slug }}": {
+      "url": "{{ mcp_read }}",
+      "headers": { "Authorization": "Bearer ${env:NEBRIX_API_KEY}" }
+    }
+  }
+}</pre></div>
+                    </div>
+                    <div class="dev-tabpanel" role="tabpanel" data-dev-panel="vscode">
+                        <h4 class="dev-tabtitle">VS Code</h4>
+                        <p class="small">{{ 'In .vscode/mcp.json – VS Code asks for the token once and stores it securely:'|t }}</p>
+                        <div class="dev-code"><button type="button" class="dev-copy btn btn-sm btn-ghost" data-dev-copy data-copied="{{ 'Copied'|t }}">{{ 'Copy'|t }}</button><pre>{
+  "inputs": [
+    { "type": "promptString", "id": "{{ slug }}-token", "description": "{{ brand.name }} API token", "password": true }
+  ],
+  "servers": {
+    "{{ slug }}": {
+      "type": "http",
+      "url": "{{ mcp_read }}",
+      "headers": { "Authorization": "Bearer ${input:{{ slug }}-token}" }
+    }
+  }
+}</pre></div>
+                    </div>
+                    <div class="dev-tabpanel" role="tabpanel" data-dev-panel="other">
+                        <h4 class="dev-tabtitle">{{ 'Other'|t }}</h4>
+                        <p class="small">{{ 'Clients with Streamable HTTP support need the URL and the header:'|t }}</p>
+                        <div class="dev-code"><button type="button" class="dev-copy btn btn-sm btn-ghost" data-dev-copy data-copied="{{ 'Copied'|t }}">{{ 'Copy'|t }}</button><pre>URL:    {{ mcp_read }}
+Header: Authorization: Bearer nbx_…</pre></div>
+                        <p class="small">{{ 'Clients that only start local programs (stdio) can use the bridge mcp-remote (requires Node.js):'|t }}</p>
+                        <div class="dev-code"><button type="button" class="dev-copy btn btn-sm btn-ghost" data-dev-copy data-copied="{{ 'Copied'|t }}">{{ 'Copy'|t }}</button><pre>npx -y mcp-remote {{ mcp_read }} --header "Authorization: Bearer ${NEBRIX_API_KEY}"</pre></div>
+                    </div>
+                </div>
+
+                <h3>{{ '3. Read only or also write'|t }}</h3>
+                <div class="dev-cards">
+                    <div class="dev-card">
+                        <h4><code>/mcp/read</code> <span class="badge badge-success">{{ 'Recommended'|t }}</span></h4>
+                        <p>{{ 'Only tools that read: account, products, orders, services, invoices and tickets. Nothing can be changed.'|t }}</p>
+                    </div>
+                    <div class="dev-card">
+                        <h4><code>/mcp/write</code> <span class="badge badge-warning">{{ 'With confirmation'|t }}</span></h4>
+                        <p>{{ 'Also tools that change things – orders, payments, cancellations, service actions, tickets. Every change first returns a summary; it is only carried out when the assistant repeats the call with the confirmationToken after you agreed.'|t }}</p>
+                    </div>
+                </div>
+                <p class="muted small">{{ 'The assistant only sees the tools the token allows. Access data of services (passwords) is never offered to AI tools.'|t }}</p>
+
+                <h3>{{ 'Security'|t }}</h3>
+                <ul class="dev-list dev-list-warn">
+                    <li>{{ 'The token has all rights of its scopes. Use a separate token with few scopes and a short lifetime for AI tools and revoke it when you no longer need it.'|t }}</li>
+                    <li>{{ 'Write tools can cost money (orders, payments, package changes). Read the summary before you agree.'|t }}</li>
+                    <li>{{ 'AI assistants make mistakes. Check important results in the customer area.'|t }}</li>
+                    <li>{{ 'Answers of the tools are sent to the provider of your AI model.'|t }}</li>
+                    <li>{{ 'Changes made by an assistant are recorded in the log as made via MCP.'|t }}</li>
+                </ul>
+                {% else %}
+                <p>{{ 'The MCP server for AI assistants is not enabled on this installation. You can still give AI tools the documentation below and let them use the REST API.'|t }}</p>
+                {% endif %}
+            </section>
+
+            <section class="dev-section" id="without-mcp">
+                <h2>{{ 'AI tools without MCP'|t }}</h2>
+                <p>{{ 'These files describe the API in a form AI tools read well:'|t }}</p>
+                <div class="dev-files">
+                    <a class="dev-file" href="/llms.txt"><code>llms.txt</code><span>{{ 'Short overview with links'|t }}</span></a>
+                    <a class="dev-file" href="/llms-full.txt"><code>llms-full.txt</code><span>{{ 'Every endpoint with parameters in one file'|t }}</span></a>
+                    <a class="dev-file" href="/api/v1/openapi.json"><code>openapi.json</code><span>{{ 'Complete OpenAPI 3.1 description'|t }}</span></a>
+                    <a class="dev-file" href="/api/v1/openapi-read.json"><code>openapi-read.json</code><span>{{ 'Read-only endpoints, without access data'|t }}</span></a>
+                    <a class="dev-file" href="/developers/skill.md"><code>SKILL.md</code><span>{{ 'Skill for Claude Code and compatible assistants'|t }}</span></a>
+                </div>
+
+                <h3>{{ 'Install the skill'|t }}</h3>
+                <div class="dev-code"><button type="button" class="dev-copy btn btn-sm btn-ghost" data-dev-copy data-copied="{{ 'Copied'|t }}">{{ 'Copy'|t }}</button><pre>mkdir -p ~/.claude/skills/{{ slug }}-api
+curl -o ~/.claude/skills/{{ slug }}-api/SKILL.md {{ base }}/developers/skill.md</pre></div>
+
+                <h3>{{ 'Prompt template'|t }}</h3>
+                <p>{{ 'For chat assistants: paste this text at the start of a conversation.'|t }}</p>
+                <div class="dev-code"><button type="button" class="dev-copy btn btn-sm btn-ghost" data-dev-copy data-copied="{{ 'Copied'|t }}">{{ 'Copy'|t }}</button><pre>You help me with my {{ brand.name }} account via its REST API.
+Documentation: {{ base }}/llms-full.txt
+Base URL: {{ base }}/api/v1 – the API token is in the environment variable NEBRIX_API_KEY (header "Authorization: Bearer").
+Rules: never show the token. Read with GET first. Ask me before every POST request and tell me exactly what it does and whether it costs money. Amounts are in cents.</pre></div>
+            </section>
+
+            {% for group in groups %}
+            <section class="dev-section dev-group" id="group-{{ group.key|replace({'/': '-'}) }}" data-dev-group="{{ group.key }}">
+                <h2>{{ group.title|t }}{% if group.admin %} <span class="badge badge-neutral">{{ 'Staff only'|t }}</span>{% endif %}</h2>
+                {% for e in group.endpoints %}
+                <article class="dev-endpoint" id="{{ e.id }}" data-dev-item data-dev-search="{{ (e.method ~ ' ' ~ e.path ~ ' ' ~ e.summary ~ ' ' ~ e.summary|t ~ ' ' ~ e.scope ~ ' ' ~ (e.tool ?? ''))|lower }}">
+                    <header class="dev-endpoint-head">
+                        <span class="dev-method dev-method-{{ e.method|lower }}">{{ e.method }}</span>
+                        <code class="dev-path">{{ e.path }}</code>
+                        <a class="dev-anchor" href="#{{ e.id }}" aria-label="{{ 'Link to this endpoint'|t }}">#</a>
+                    </header>
+                    <p class="dev-summary">{{ e.summary|t }}</p>
+                    <dl class="dev-meta">
+                        <div><dt>{{ 'Scope'|t }}</dt><dd><code>{{ e.scope }}</code></dd></div>
+                        {% if e.permissions|length > 0 %}<div><dt>{{ 'Staff permissions'|t }}</dt><dd>{% for p in e.permissions %}<code>{{ p }}</code> {% endfor %}</dd></div>{% endif %}
+                        <div><dt>{{ 'Success'|t }}</dt><dd>HTTP {{ e.status }}</dd></div>
+                        {% if mcp_enabled %}<div><dt>{{ 'MCP tool'|t }}</dt><dd>{% if e.tool %}<code>{{ e.tool }}</code>{% if e.write %} <span class="dev-hint">{{ 'needs confirmation'|t }}</span>{% endif %}{% else %}<span class="dev-hint">{{ 'not available for AI tools'|t }}</span>{% endif %}</dd></div>{% endif %}
+                    </dl>
+                    {% if e.path_params|length > 0 or e.query|length > 0 or e.fields|length > 0 or e.more_fields %}
+                    <div class="dev-table-wrap">
+                        <table class="dev-table dev-params">
+                            <thead><tr><th>{{ 'Parameter'|t }}</th><th>{{ 'In'|t }}</th><th>{{ 'Type'|t }}</th><th>{{ 'Description'|t }}</th></tr></thead>
+                            <tbody>
+                                {% for p in e.path_params %}<tr><td><code>{{ p }}</code> <span class="dev-req">{{ 'required'|t }}</span></td><td>{{ 'Path'|t }}</td><td>{{ p == 'action' ? 'string' : 'integer' }}</td><td>{{ (p == 'action' ? 'Key of the action (see the actions of the service)' : 'ID')|t }}</td></tr>{% endfor %}
+                                {% for q in e.query %}<tr><td><code>{{ q }}</code></td><td>{{ 'Query'|t }}</td><td>{{ q in ['page', 'per_page', 'user_id', 'customer_group_id', 'integration_id', 'assigned_to'] ? 'integer' : 'string' }}</td><td>{{ (query_help[q] ?? '')|t }}</td></tr>{% endfor %}
+                                {% for f in e.fields %}<tr><td><code>{{ f.name }}</code>{% if f.required %} <span class="dev-req">{{ 'required'|t }}</span>{% endif %}</td><td>{{ 'Body'|t }}</td><td>{{ f.type }}</td><td>{{ f.description ? f.description|t : '' }}</td></tr>{% endfor %}
+                                {% if e.more_fields %}<tr><td><code>…</code></td><td>{{ 'Body'|t }}</td><td>–</td><td>{{ e.body_description|t }}</td></tr>{% endif %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% endif %}
+                    <div class="dev-code"><button type="button" class="dev-copy btn btn-sm btn-ghost" data-dev-copy data-copied="{{ 'Copied'|t }}">{{ 'Copy'|t }}</button><pre>{{ e.curl }}</pre></div>
+                </article>
+                {% endfor %}
+            </section>
+            {% endfor %}
+        </main>
+    </div>
+
+    <footer class="dev-footer">
+        {% if brand.imprint_url %}<a href="{{ brand.imprint_url }}" rel="noopener">{{ 'Imprint'|t }}</a>{% endif %}
+        {% if brand.privacy_url %}<a href="{{ brand.privacy_url }}" rel="noopener">{{ 'Privacy policy'|t }}</a>{% endif %}
+        <a href="/status">{{ 'Status'|t }}</a>
+    </footer>
+</div>
+{% endblock %}

@@ -110,14 +110,23 @@ final class OpenApi
         ];
     }
 
+    /** Endpoints left out of the read-only document (secret fields). */
+    public const SECRET_ENDPOINTS = ['/services/{id}/credentials'];
+
     /**
+     * The OpenAPI document; $readOnly: only GET endpoints without secret
+     * fields (openapi-read.json, for AI tools and read-only integrations).
+     *
      * @return array<string, mixed>
      */
-    public static function document(): array
+    public static function document(bool $readOnly = false): array
     {
         $paths = [];
         foreach (self::endpoints() as $endpoint) {
             [$method, $path, $scope, $summary, $schema] = $endpoint;
+            if ($readOnly && ($method !== 'GET' || in_array($path, self::SECRET_ENDPOINTS, true))) {
+                continue;
+            }
             $body = $endpoint[5] ?? [];
             $query = $endpoint[6] ?? [];
 
@@ -161,7 +170,7 @@ final class OpenApi
         return [
             'openapi' => '3.1.0',
             'info' => [
-                'title' => 'Nebrix API',
+                'title' => $readOnly ? 'Nebrix API (read-only)' : 'Nebrix API',
                 'version' => '1.0.0',
                 'description' => "Token-authenticated JSON API. Create a token under Account → API tokens and send it as `Authorization: Bearer nbx_…`.\n\n"
                     . "Amounts are integers in minor units (cents) with a `currency`; timestamps are ISO 8601 in UTC. Lists are paginated (`page`, `per_page` ≤ 100) and return `data` and `meta`. "
@@ -179,7 +188,7 @@ final class OpenApi
         ];
     }
 
-    private static function successStatus(string $method, string $path): string
+    public static function successStatus(string $method, string $path): string
     {
         if ($method !== 'POST') {
             return '200';
