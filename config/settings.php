@@ -159,6 +159,7 @@ $settings = [
     'api.enabled' => ['group' => 'api', 'type' => 'bool', 'default' => false, 'label' => 'Enable the REST API', 'help' => 'Token-authenticated JSON API under /api/v1 (documentation: /api/v1/openapi.json).'],
     'api.customer_tokens' => ['group' => 'api', 'type' => 'bool', 'default' => true, 'label' => 'Customers may create API tokens', 'help' => 'When disabled, only staff tokens work.'],
     'api.rate_limit' => ['group' => 'api', 'type' => 'int', 'default' => 120, 'label' => 'Requests per minute and user (all tokens together)', 'rules' => 'required|int|min:10|max:6000'],
+    'api.mcp_enabled' => ['group' => 'api', 'type' => 'bool', 'default' => false, 'label' => 'Enable the MCP server for AI assistants', 'help' => 'Endpoints /mcp/read and /mcp/write (Model Context Protocol) with the same API tokens; requires the REST API. Write tools need a confirmation.'],
     // ---------------------------------------------------------------- discord
     'discord.enabled' => ['group' => 'discord', 'type' => 'bool', 'default' => false, 'label' => 'Customers can link their Discord account', 'help' => 'Uses Discord OAuth2 (scope "identify", plus "guilds.join" when customers are added to the server). Register the redirect URI shown below in the Discord developer portal.'],
     'discord.client_id' => ['group' => 'discord', 'type' => 'string', 'default' => '', 'label' => 'Application (client) ID', 'rules' => 'nullable|regex:/^(\d{17,20})?$/'],

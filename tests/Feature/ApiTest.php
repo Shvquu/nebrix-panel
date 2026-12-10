@@ -442,6 +442,11 @@ final class ApiTest extends FeatureTestCase
             if (!$route->stateless || in_array($route->path, ['/api/v1', '/api/v1/openapi.json'], true)) {
                 continue;
             }
+            if (str_starts_with($route->path, '/mcp/')) {
+                // MCP endpoints (McpTest): token required, tools carry the scopes.
+                self::assertTrue($route->methods[0] === 'GET' || in_array('api.auth', $route->middleware, true), $route->path);
+                continue;
+            }
             $path = (string) preg_replace('/\{([a-zA-Z_]\w*)(?::((?:[^{}]+|\{[^{}]*\})+))?\}/', '{$1}', $route->path);
             $scopes = array_values(array_filter($route->middleware, static fn (string $m): bool => str_starts_with($m, 'api.scope:')));
             self::assertCount(1, $scopes, $route->path . ' must declare exactly one scope.');

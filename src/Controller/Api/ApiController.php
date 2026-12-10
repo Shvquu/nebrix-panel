@@ -123,7 +123,7 @@ abstract class ApiController extends Controller
             $action,
             $targetType,
             $targetId,
-            $details + ['via' => 'api', 'token_id' => $token instanceof ApiToken ? $token->id : null],
+            $details + ['via' => $request->attribute('mcp') === true ? 'mcp' : 'api', 'token_id' => $token instanceof ApiToken ? $token->id : null],
             $request->clientIp(),
         );
     }

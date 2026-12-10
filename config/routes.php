@@ -10,6 +10,7 @@ use Nebrix\Controller\BrandingController;
 use Nebrix\Controller\ContractController;
 use Nebrix\Controller\Customer;
 use Nebrix\Controller\HealthController;
+use Nebrix\Controller\Mcp;
 use Nebrix\Controller\StatusController;
 use Nebrix\Controller\WebhookController;
 use Nebrix\Controller\WebsiteController;
@@ -95,6 +96,17 @@ return static function (Router $r): void {
                 $r->post('/tickets/{id:\d+}/replies', [Api\Admin\TicketController::class, 'reply'], ['middleware' => ['api.scope:admin:tickets:write', 'api.idempotent']]);
             });
         });
+    });
+
+    // MCP server for AI assistants (DOCUMENTATION/MCP.md): API token like the
+    // REST API; /mcp/read offers the read tools only, /mcp/write all tools.
+    $r->group(['prefix' => '/mcp', 'stateless' => true], static function (Router $r): void {
+        $r->group(['middleware' => ['api.auth']], static function (Router $r): void {
+            $r->post('/read', [Mcp\McpController::class, 'read']);
+            $r->post('/write', [Mcp\McpController::class, 'write']);
+        });
+        $r->get('/read', [Mcp\McpController::class, 'stream']);
+        $r->get('/write', [Mcp\McpController::class, 'stream']);
     });
 
     // Cancellation button (§ 312k BGB) and withdrawal function: reachable
