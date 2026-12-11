@@ -30,7 +30,7 @@ The administration area is available at `/admin` for staff accounts. What a staf
 
   | Group | Permission | Built-in roles |
   |---|---|---|
-  | Marketing | `content.view`, `content.manage` (landing pages, blog), `newsletter.view`, `newsletter.manage`, `newsletter.export` | Administrator |
+  | Marketing | `content.view`, `content.manage` (landing pages, blog), `newsletter.view`, `newsletter.manage`, `newsletter.export`, `whatsapp.post` (prepared WhatsApp posts; also Support) | Administrator |
   | Support | `help_center.manage`, `canned_responses.manage` | Administrator, Support |
   | Finance | `accounting.export`, `bank.import`, `gift_cards.manage`, `partners.manage` | Administrator, Finance |
   | Finance | `finance.settings` (Settings → Finance) | Administrator |
@@ -136,7 +136,7 @@ Settings: **Settings → Marketing** (*Configuration → Marketing* in the navig
 * **Blog**: switch on *Show the blog on the website*; posts with Markdown, cover image and a publication date (a future date schedules the post).
 * **Review invitations**: switch on *Invite customers to write a review* and enter your Trustpilot review link. Only customers who ticked the consent checkbox (registration, order) or switched it on in Account → E-mail preferences get one e-mail, *N* days after their first service became active.
 * **Newsletter**: switch on *Offer the newsletter*; subscribers confirm by double opt-in. Subscriber list (`newsletter.view`), CSV export (`newsletter.export`), campaigns and deletion (`newsletter.manage`); campaigns are sent in batches (*E-mails per batch*, *Seconds between two batches*) through the queue – the worker must run.
-* **WhatsApp community**: paste the invitation link of your WhatsApp community or channel; customers then find the join page `/whatsapp` (with QR code), a dashboard widget, a footer link and a button on the status page (each switchable). Posts are written in WhatsApp itself – see [MARKETING.md](MARKETING.md#whatsapp-community-or-channel).
+* **WhatsApp community**: paste the invitation link of your WhatsApp community or channel; customers then find the join page `/whatsapp` (with QR code), a dashboard widget, a footer link and a button on the status page (each switchable). WhatsApp cannot be posted to automatically, so the panel prepares a text for every maintenance/incident update, blog post and changelog entry and notifies you; under **Marketing → WhatsApp posts** copy it, post it in WhatsApp and mark it as posted (permission `whatsapp.post`) – see [MARKETING.md](MARKETING.md#prepared-whatsapp-posts).
 * Uploaded images are kept in `storage/uploads/marketing` – include it in your backups.
 
 ## Orders, invoices and transactions

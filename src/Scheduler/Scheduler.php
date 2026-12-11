@@ -78,6 +78,7 @@ class Scheduler
         private readonly \Nebrix\Discord\Tickets\TicketSync $discordTickets,
         private readonly \Nebrix\Discord\Giveaways\GiveawayTasks $discordGiveaways,
         private readonly \Nebrix\Discord\Announce\AnnounceTasks $discordAnnounce,
+        private readonly \Nebrix\Community\WhatsAppPosts $whatsappPosts,
     ) {
     }
 
@@ -151,6 +152,12 @@ class Scheduler
             ...$this->discordGiveaways->tasks(),
             // Discord: blog, changelog and status messages (DOCUMENTATION/DISCORD.md).
             ...$this->discordAnnounce->tasks(),
+            // Texts for the WhatsApp channel (posted by staff; WhatsApp has no posting API).
+            'whatsapp.posts' => [1, function (): string {
+                $result = $this->whatsappPosts->sync();
+
+                return sprintf('%d WhatsApp post(s) prepared, %d updated, %d removed', $result['created'], $result['updated'], $result['removed']);
+            }],
             'maintenance.cleanup' => [1440, $this->cleanup(...)],
         ];
     }

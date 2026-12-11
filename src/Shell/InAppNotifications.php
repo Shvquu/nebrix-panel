@@ -54,6 +54,7 @@ class InAppNotifications
         'staff_ticket_assigned' => ['title' => 'Ticket #:id has been assigned to you', 'icon' => 'support'],
         'staff_fraud_review' => ['title' => 'Order :number is held for fraud review', 'icon' => 'shield'],
         'staff_addon_setup' => ['title' => 'Add-on “:addon” is waiting for manual setup', 'icon' => 'plug'],
+        'staff_whatsapp_post' => ['title' => 'Ready to post in WhatsApp: :title', 'icon' => 'bell'],
     ];
 
     /**
@@ -86,6 +87,7 @@ class InAppNotifications
         'staff_ticket_assigned' => \Nebrix\Authorization\Permission::TICKETS_VIEW,
         'staff_fraud_review' => \Nebrix\Authorization\Permission::ORDERS_VIEW,
         'staff_addon_setup' => \Nebrix\Authorization\Permission::SERVICES_VIEW,
+        'staff_whatsapp_post' => \Nebrix\Authorization\Permission::WHATSAPP_POST,
     ];
 
     public function __construct(

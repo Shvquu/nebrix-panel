@@ -52,7 +52,8 @@
     button.addEventListener('click', function () {
       var target = document.querySelector(button.getAttribute('data-copy'));
       if (!target || !navigator.clipboard) { return; }
-      navigator.clipboard.writeText(target.textContent.trim()).then(function () {
+      var text = target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement ? target.value : target.textContent;
+      navigator.clipboard.writeText(text.trim()).then(function () {
         var label = button.textContent;
         button.textContent = button.getAttribute('data-copied') || 'Copied';
         window.setTimeout(function () { button.textContent = label; }, 1500);

@@ -1,0 +1,61 @@
+{% extends 'layouts/admin.twig' %}
+{% import 'macros/icons.twig' as i %}
+{% block title %}{{ 'WhatsApp posts'|t }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ asset('css/community.css') }}">{% endblock %}
+{% block content %}{% import 'macros/empty.twig' as nxe %}
+<div class="page-header">
+    <div>
+        <h1>{{ 'WhatsApp posts'|t }}</h1>
+        <p class="muted">{{ 'Texts for your WhatsApp channel or community, prepared from maintenance, incidents, blog posts and changelog entries. WhatsApp has no interface for posting automatically: copy the text, post it in WhatsApp and mark it as posted.'|t }}</p>
+    </div>
+    <div class="actions">
+        <a class="btn btn-outline" href="https://web.whatsapp.com/" target="_blank" rel="noopener noreferrer">{{ i.icon('external-link') }} {{ 'Open WhatsApp Web'|t }}</a>
+    </div>
+</div>
+
+{% if not enabled %}
+<div class="alert alert-info">{{ 'Preparing WhatsApp posts is switched off or no WhatsApp link is set. Set it up in Settings → Marketing → WhatsApp community.'|t }}{% if can('settings.branding') %} <a href="/admin/settings/marketing">{{ 'Open settings'|t }}</a>{% endif %}</div>
+{% endif %}
+
+<h2 class="wa-admin-heading">{{ 'To post'|t }} <span class="badge badge-info">{{ pending|length }}</span></h2>
+{% for p in pending %}
+<article class="card wa-post" id="post-{{ p.id }}">
+    <div class="card-header">
+        <div>
+            <span class="badge badge-neutral">{{ {'status': 'Status page', 'blog': 'Blog', 'changelog': 'Changelog'}[p.source]|t }}</span>
+            <h3>{{ p.title }}</h3>
+        </div>
+        <span class="muted small nowrap">{{ p.created_at|dt }}</span>
+    </div>
+    <div class="card-body">
+        <label class="sr-only" for="wa-text-{{ p.id }}">{{ 'Text to post'|t }}</label>
+        <textarea id="wa-text-{{ p.id }}" class="wa-post__text" rows="{{ min(14, (p.body|split("\n")|length) + 1) }}">{{ p.body }}</textarea>
+        <p class="muted small">{{ 'You can adjust the text before copying; changes here are not saved.'|t }}</p>
+    </div>
+    <div class="card-footer wa-post__actions">
+        <button type="button" class="btn btn-primary" data-copy="#wa-text-{{ p.id }}" data-copied="{{ 'Copied'|t }}">{{ i.icon('copy') }} {{ 'Copy text'|t }}</button>
+        <form method="post" action="/admin/whatsapp/{{ p.id }}/posted" class="inline">{{ csrf_field() }}<button class="btn btn-outline" type="submit">{{ i.icon('check') }} {{ 'Mark as posted'|t }}</button></form>
+        <form method="post" action="/admin/whatsapp/{{ p.id }}/skip" class="inline">{{ csrf_field() }}<button class="btn btn-ghost" type="submit">{{ 'Skip'|t }}</button></form>
+    </div>
+</article>
+{% else %}
+<div class="card"><div class="card-body">{{ nxe.state({icon: 'check', title: 'Nothing to post right now.'|t, text: 'New maintenance, incidents, blog posts and changelog entries appear here within a minute.'|t}) }}</div></div>
+{% endfor %}
+
+<div class="card mt-2">
+    <div class="card-header"><h2>{{ 'Done'|t }}</h2></div>
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th>{{ 'Title'|t }}</th><th>{{ 'Status'|t }}</th><th>{{ 'By'|t }}</th><th>{{ 'Date'|t }}</th></tr></thead>
+        <tbody>
+        {% for h in history %}
+            <tr>
+                <td>{{ h.title }}</td>
+                <td>{% if h.status == 'posted' %}<span class="badge badge-success">{{ 'posted'|t }}</span>{% else %}<span class="badge badge-neutral">{{ 'skipped'|t }}</span>{% endif %}</td>
+                <td class="small">{{ (h.first_name ~ ' ' ~ h.last_name)|trim ?: (h.email ?? '–') }}</td>
+                <td class="nowrap small">{{ h.handled_at|dt }}</td>
+            </tr>
+        {% else %}{{ nxe.row(4, {icon: 'list', title: 'No posts marked yet.'|t}) }}{% endfor %}
+        </tbody>
+    </table></div>
+</div>
+{% endblock %}

@@ -70,6 +70,7 @@ final class Permission
     public const PARTNERS_MANAGE = 'partners.manage';
     public const FINANCE_SETTINGS = 'finance.settings';
     public const DISCORD_MANAGE = 'discord.manage';
+    public const WHATSAPP_POST = 'whatsapp.post';
 
     /**
      * @return array<string, array<string, string>> group => [permission => description]
@@ -143,6 +144,7 @@ final class Permission
                 self::NEWSLETTER_EXPORT => 'Export the newsletter subscriber list (CSV)',
                 self::AI_USE => 'Generate text drafts with AI (OpenAI)',
                 self::DISCORD_MANAGE => 'Configure the Discord bot, post announcements, run giveaways and role panels',
+                self::WHATSAPP_POST => 'See the prepared WhatsApp posts and mark them as posted',
             ],
             'Finance' => [
                 self::ACCOUNTING_EXPORT => 'Export accounting data (DATEV, CSV) and sync invoices to lexoffice',
@@ -182,7 +184,7 @@ final class Permission
                 self::ADMIN_ACCESS, self::DASHBOARD_VIEW, self::CUSTOMERS_VIEW, self::SERVICES_VIEW,
                 self::SERVICES_MANAGE, self::ORDERS_VIEW, self::INVOICES_VIEW, self::PRODUCTS_VIEW,
                 self::INTEGRATIONS_VIEW, self::TICKETS_VIEW, self::TICKETS_REPLY, self::TICKETS_MANAGE, self::STATUS_MANAGE,
-                self::HELP_CENTER_MANAGE, self::CANNED_RESPONSES_MANAGE,
+                self::HELP_CENTER_MANAGE, self::CANNED_RESPONSES_MANAGE, self::WHATSAPP_POST,
             ],
             'finance' => [
                 self::ADMIN_ACCESS, self::DASHBOARD_VIEW, self::CUSTOMERS_VIEW, self::CUSTOMERS_CREDIT,

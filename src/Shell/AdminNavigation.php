@@ -47,6 +47,7 @@ final class AdminNavigation extends Navigation
                 ['label' => 'Blog', 'href' => '/admin/blog', 'icon' => 'file-text', 'when' => $this->can('content.view')],
                 ['label' => 'Changelog', 'href' => '/admin/changelog', 'icon' => 'list', 'when' => $this->can('content.view')],
                 ['label' => 'Newsletter', 'href' => '/admin/newsletter', 'icon' => 'mail', 'when' => $this->can('newsletter.view')],
+                ['label' => 'WhatsApp posts', 'href' => '/admin/whatsapp', 'icon' => 'message-circle', 'when' => $this->can('whatsapp.post') && $this->setting('whatsapp.post_drafts') && $this->setting('whatsapp.invite_url')],
                 ['label' => 'AI text studio', 'href' => '/admin/ai', 'icon' => 'sparkles', 'when' => $this->can('ai.use') && $this->setting('ai.enabled')],
             ]],
             ['key' => 'discord', 'label' => 'Discord', 'items' => [

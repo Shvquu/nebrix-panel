@@ -37,5 +37,7 @@ return [
     'whatsapp.text' => ['group' => 'whatsapp', 'type' => 'text', 'default' => '', 'label' => 'Text of the invitation (empty = default text)', 'rules' => 'nullable|string|max:300'],
     'whatsapp.show_dashboard' => ['group' => 'whatsapp', 'type' => 'bool', 'default' => true, 'label' => 'Show the invitation in the customer dashboard'],
     'whatsapp.show_website' => ['group' => 'whatsapp', 'type' => 'bool', 'default' => true, 'label' => 'Link the invitation in the footer of the website'],
+    'whatsapp.post_drafts' => ['group' => 'whatsapp', 'type' => 'bool', 'default' => true, 'label' => 'Prepare WhatsApp posts for maintenance, incidents, blog posts and changelog entries', 'help' => 'WhatsApp has no interface for posting automatically: the panel prepares the text, notifies the staff with the permission "whatsapp.post" and lists it under Marketing → WhatsApp posts to copy and mark as posted.'],
+    'whatsapp.post_language' => ['group' => 'whatsapp', 'type' => 'select', 'default' => 'de', 'label' => 'Language of the WhatsApp posts', 'options' => ['de' => 'Deutsch', 'en' => 'English']],
     'whatsapp.show_status' => ['group' => 'whatsapp', 'type' => 'bool', 'default' => true, 'label' => 'Show the invitation on the status page'],
 ];

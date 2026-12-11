@@ -44,3 +44,12 @@
   .wa-qr { display: none; }
   .wa-join { width: 100%; justify-content: center; }
 }
+
+/* Admin: Marketing → WhatsApp posts */
+.wa-admin-heading { display: flex; align-items: center; gap: .5rem; font-size: 1.1rem; margin: 1.25rem 0 .75rem; }
+.wa-post { margin-bottom: 1rem; border-left: 4px solid #25d366; }
+.wa-post .card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+.wa-post h3 { margin: .35rem 0 0; font-size: 1rem; overflow-wrap: anywhere; }
+.wa-post__text { width: 100%; font: inherit; line-height: 1.5; white-space: pre-wrap; resize: vertical; }
+.wa-post__actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.wa-post__actions form { margin: 0; }

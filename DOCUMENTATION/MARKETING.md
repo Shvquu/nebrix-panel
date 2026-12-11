@@ -75,7 +75,18 @@ With a link the public page `/whatsapp` exists (404 otherwise): benefits, the jo
 
 **Privacy:** the panel only links to WhatsApp; it sends no data to WhatsApp or Meta and loads nothing from them. Joining happens in the WhatsApp app under WhatsApp's terms. Mention the community/channel in your privacy policy (phone numbers are visible to the community admins). Contract notices (invoices, maintenance of a service, cancellations) are still sent by e-mail – WhatsApp is an additional channel.
 
-**Limitation:** WhatsApp offers no API to add people to a community or to post into a channel from the panel. Posts are written by your admins in WhatsApp; the panel does not post maintenance or blog entries there automatically. Revoking the invitation link in WhatsApp makes the old link invalid – paste the new one.
+**Limitation:** WhatsApp offers no API to add people to a community or to post into a channel (the official Business Platform has no Channels API, and its Groups API only covers small groups created through the API). Revoking the invitation link in WhatsApp makes the old link invalid – paste the new one.
+
+### Prepared WhatsApp posts
+
+Because posting cannot be automated, the panel prepares the texts and staff post them (about 30 seconds per post). Setting *Prepare WhatsApp posts …* (`whatsapp.post_drafts`, on by default, only active while a WhatsApp link is set) and *Language of the WhatsApp posts* (`whatsapp.post_language`, German or English).
+
+* **Sources:** every update of a **published** status page entry (planned maintenance, start and end of the maintenance, incidents and their follow-ups, resolution), **public blog posts** (while the blog is shown on the website) and **public changelog entries**. Only recent records get a text – status updates of the last 24 hours, blog posts and changelog entries of the last 7 days – so switching the feature on creates no backlog.
+* **Text:** WhatsApp formatting (`*bold*`), emoji, the maintenance window in the panel's time zone, the affected *visible* components (hidden components are never named), the staff message (automatic messages translated) and a link to `/status`, the blog post or the changelog entry.
+* **Notification:** staff with the permission `whatsapp.post` get an entry in the bell (“Ready to post in WhatsApp: …”). The migration grants `whatsapp.post` to every role that holds `status.manage` or `content.manage`; new support roles get it by default.
+* **Marketing → WhatsApp posts** (`/admin/whatsapp`): the texts to post with *Copy text* (the text can be adjusted before copying; the change is not saved), *Mark as posted* and *Skip*, plus *Open WhatsApp Web*; below the last 30 handled texts with who handled them. Marking is audit-logged (`whatsapp.post_posted`, `whatsapp.post_skipped`) and works once (a colleague who marked it first wins).
+* **Updates:** a scheduler task (`whatsapp.posts`, every minute) and opening the page prepare new texts. A pending text follows changes of its source (title, times, language) and disappears when the source is unpublished or deleted; posted and skipped texts stay unchanged as a record. Every update gets its own text – skip superseded ones.
+* Table `nx_whatsapp_posts` (migration `2026_12_11_000200_create_whatsapp_posts`).
 
 ## Mailer extension
 
@@ -90,13 +101,14 @@ With a link the public page `/whatsapp` exists (404 otherwise): benefits, the jo
 | `newsletter.view` | Subscriber list and campaigns |
 | `newsletter.manage` | Write, test, send and stop campaigns, delete subscribers |
 | `newsletter.export` | CSV export of the subscribers |
+| `whatsapp.post` | Marketing → WhatsApp posts: see, copy, mark as posted or skip the prepared texts |
 | `settings.branding` (existing) | Settings → Marketing and the preview image |
 
 The migrations grant all five new permissions to the built-in administrator role.
 
 ## Tested against
 
-Everything is covered by feature tests against MariaDB. E-mails are checked in the job queue; delivery with the unsubscribe headers is tested against a local fake SMTP server (`tests/Support/smtp_capture_server.php`). The CAPTCHA provider is mocked (`FakeHttp`). Trustpilot and WhatsApp are only linked – no API is called (the WhatsApp settings validation, page, QR code, widget, footer and status links are covered by `WhatsAppCommunityTest`; a real invitation link was not opened); real delivery to mail providers and their one-click handling was not tested.
+Everything is covered by feature tests against MariaDB. E-mails are checked in the job queue; delivery with the unsubscribe headers is tested against a local fake SMTP server (`tests/Support/smtp_capture_server.php`). The CAPTCHA provider is mocked (`FakeHttp`). Trustpilot and WhatsApp are only linked – no API is called (the WhatsApp settings validation, page, QR code, widget, footer and status links are covered by `WhatsAppCommunityTest`, the prepared posts by `WhatsAppPostsTest`; a real invitation link was not opened and nothing was posted to a real channel); real delivery to mail providers and their one-click handling was not tested.
 
 ## Limitations
 

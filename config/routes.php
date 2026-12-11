@@ -7,7 +7,6 @@ use Nebrix\Controller\Admin;
 use Nebrix\Controller\Api;
 use Nebrix\Controller\Auth;
 use Nebrix\Controller\BrandingController;
-use Nebrix\Controller\CommunityController;
 use Nebrix\Controller\ContractController;
 use Nebrix\Controller\DeveloperController;
 use Nebrix\Controller\Customer;
@@ -100,9 +99,6 @@ return static function (Router $r): void {
             });
         });
     });
-
-    // Join page of the WhatsApp community or channel (only while a link is set).
-    $r->get('/whatsapp', [CommunityController::class, 'whatsapp']);
 
     // Developer documentation and files for AI tools (only while the API is enabled).
     $r->get('/developers', [DeveloperController::class, 'index']);
