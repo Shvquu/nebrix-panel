@@ -62,6 +62,21 @@ Switch on in Settings → Marketing (*Offer the newsletter*).
 * **Campaigns** (`newsletter.manage`): subject, text in Markdown, audience (all confirmed subscribers or one language), preview of the rendered text, test e-mail to the staff member's own address (max. 10 per hour), sending after typing `SEND`. Sending creates one delivery per confirmed subscriber (unique per campaign and subscriber) and the job `newsletter.batch`, which queues *E-mails per batch* e-mails under a row lock of the campaign and schedules the next batch *Seconds between two batches* later. Every e-mail is a `mail.send` job with the key `newsletter-mail:{campaign}:{subscriber}` – a retried or duplicated batch never queues a second e-mail. Recipients who unsubscribed in the meantime are skipped. The overview shows recipients, queued, delivered and failed e-mails (from the job queue). A running campaign can be stopped; only drafts can be changed or deleted (sent e-mails keep working unsubscribe links). Every newsletter uses the mail template `newsletter` (de/en frame with the unsubscribe link).
 * Account closure deletes the subscription (by account and address) and all marketing consents.
 
+## WhatsApp community or channel
+
+Customers can follow the provider's news on their phone. Settings: **Configuration → Marketing → WhatsApp community** (`settings.branding`).
+
+1. In WhatsApp create a **community** (announcements group, only admins write) or a **channel** (one-way broadcast; followers cannot see each other and the channel admins do not see their phone numbers). For a pure news feed a channel is the more privacy-friendly choice.
+2. Copy the invitation link – community: *Invite members → Copy link* (`https://chat.whatsapp.com/…`); channel: *Share → Copy link* (`https://whatsapp.com/channel/…`) – and paste it into *Invitation link*. Other addresses (other hosts, `http`, query strings) are refused when saving and ignored if they reach the database another way.
+3. Optional: your own invitation text (max. 300 characters, shown as plain text; empty = default text).
+4. Choose where the invitation is shown: customer dashboard (widget *WhatsApp community*, customers can hide it under *Customize*), website footer (*News on WhatsApp*), status page (*Updates via WhatsApp*, next to the e-mail subscription).
+
+With a link the public page `/whatsapp` exists (404 otherwise): benefits, the join button (opens WhatsApp in a new tab, `rel="noopener noreferrer"`), a QR code of the link for visitors on a computer (generated locally as SVG, no external service) and notes on privacy. The page and the texts adapt to community or channel.
+
+**Privacy:** the panel only links to WhatsApp; it sends no data to WhatsApp or Meta and loads nothing from them. Joining happens in the WhatsApp app under WhatsApp's terms. Mention the community/channel in your privacy policy (phone numbers are visible to the community admins). Contract notices (invoices, maintenance of a service, cancellations) are still sent by e-mail – WhatsApp is an additional channel.
+
+**Limitation:** WhatsApp offers no API to add people to a community or to post into a channel from the panel. Posts are written by your admins in WhatsApp; the panel does not post maintenance or blog entries there automatically. Revoking the invitation link in WhatsApp makes the old link invalid – paste the new one.
+
 ## Mailer extension
 
 `Mailer::queue()` takes optional named arguments: `headers` (only `List-Unsubscribe` and `List-Unsubscribe-Post`, no line breaks; added with PHPMailer's `addCustomHeader()` on delivery), `html` (placeholders replaced by HTML that code produced safely, e.g. the Markdown of a campaign – never user input; in the subject their plain text) and `uniqueKey` (job key for per-recipient idempotency). Existing callers are unchanged.
@@ -81,7 +96,7 @@ The migrations grant all five new permissions to the built-in administrator role
 
 ## Tested against
 
-Everything is covered by feature tests against MariaDB. E-mails are checked in the job queue; delivery with the unsubscribe headers is tested against a local fake SMTP server (`tests/Support/smtp_capture_server.php`). The CAPTCHA provider is mocked (`FakeHttp`). Trustpilot is only linked – no API is called; real delivery to mail providers and their one-click handling was not tested.
+Everything is covered by feature tests against MariaDB. E-mails are checked in the job queue; delivery with the unsubscribe headers is tested against a local fake SMTP server (`tests/Support/smtp_capture_server.php`). The CAPTCHA provider is mocked (`FakeHttp`). Trustpilot and WhatsApp are only linked – no API is called (the WhatsApp settings validation, page, QR code, widget, footer and status links are covered by `WhatsAppCommunityTest`; a real invitation link was not opened); real delivery to mail providers and their one-click handling was not tested.
 
 ## Limitations
 

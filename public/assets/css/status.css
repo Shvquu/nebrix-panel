@@ -63,7 +63,7 @@
 /* ------------------------------------------------------------ subscribe, footer */
 .st-subscribe { max-width: 34rem; }
 .st-subscribe form .btn + .btn { margin-left: .5rem; }
-.st-subscribe-link { text-align: center; margin: 2rem 0; }
+.st-subscribe-link { display: flex; gap: .5rem; justify-content: center; flex-wrap: wrap; margin: 2rem 0; }
 .st-footer { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; margin-top: 2rem; font-size: var(--ui-text-sm); color: var(--ui-text-muted); }
 .st-footer a { color: var(--ui-text-muted); }
 .st-footer a:hover { color: var(--ui-text); }

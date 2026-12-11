@@ -55,6 +55,7 @@ class DashboardWidgets
         private readonly \Nebrix\Payment\PaymentMethodRepository $methods,
         private readonly \Nebrix\Payment\Stripe\StripeGateway $stripe,
         private readonly ActivityFeed $activity,
+        private readonly \Nebrix\Community\WhatsAppCommunity $whatsapp,
     ) {
     }
 
@@ -74,6 +75,7 @@ class DashboardWidgets
                 'onboarding' => $this->onboardingMemo[$user->id] !== null,
                 'tickets' => $this->settings->bool('system.tickets_enabled'),
                 'community' => $this->discord->isEnabled() || $this->discord->inviteUrl() !== '' || $this->discord->link($user->id) !== null,
+                'whatsapp' => $this->whatsapp->shownOn('dashboard'),
                 default => true,
             };
             if ($offered) {
@@ -208,6 +210,10 @@ class DashboardWidgets
 
         if (in_array('status', $visible, true)) {
             $data['system_status'] = $this->systemStatus();
+        }
+
+        if (in_array('whatsapp', $visible, true)) {
+            $data['whatsapp'] = $this->whatsapp->view();
         }
 
         if (in_array('community', $visible, true)) {

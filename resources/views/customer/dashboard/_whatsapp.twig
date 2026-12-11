@@ -1,0 +1,13 @@
+{# Dashboard widget "WhatsApp community / channel". Only a link: nothing is sent to WhatsApp. #}
+{% import 'macros/icons.twig' as i %}
+<div class="ui-card dash-whatsapp">
+    <span class="dash-whatsapp__icon" aria-hidden="true">{{ i.icon('message-circle') }}</span>
+    <div class="dash-whatsapp__body">
+        <h2 id="widget-whatsapp-title">{{ whatsapp.type == 'channel' ? 'Follow our WhatsApp channel'|t : 'Join our WhatsApp community'|t }}</h2>
+        <p>{{ whatsapp.text ?: 'Stay up to date on your phone: maintenance, new products, offers and important notices – directly from our team.'|t }}</p>
+        <div class="dash-whatsapp__actions">
+            <a class="btn dash-whatsapp__join" href="{{ whatsapp.url }}" target="_blank" rel="noopener noreferrer">{{ whatsapp.type == 'channel' ? 'Follow in WhatsApp'|t : 'Join in WhatsApp'|t }} {{ i.icon('external-link') }}</a>
+            <a class="btn btn-ghost" href="/whatsapp">{{ 'Show QR code'|t }}</a>
+        </div>
+    </div>
+</div>

@@ -29,6 +29,7 @@ class DashboardLayout
         'tickets' => ['label' => 'Support tickets', 'size' => 'half'],
         'status' => ['label' => 'System status', 'size' => 'half'],
         'community' => ['label' => 'Discord community', 'size' => 'wide'],
+        'whatsapp' => ['label' => 'WhatsApp community', 'size' => 'half'],
     ];
 
     /**

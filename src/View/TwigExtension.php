@@ -39,6 +39,8 @@ final class TwigExtension extends AbstractExtension
             // Locations (data centres): flag emoji and English name of an ISO country code (translate with |t).
             new TwigFunction('country_flag', static fn (mixed $code): string => \Nebrix\Catalog\Location\Countries::flag(is_string($code) ? $code : '')),
             new TwigFunction('country_name', static fn (mixed $code): string => \Nebrix\Catalog\Location\Countries::name(is_string($code) ? $code : '')),
+            // WhatsApp community/channel: link shown in the given place (website, status).
+            new TwigFunction('whatsapp_shown', fn (string $place): bool => (new \Nebrix\Community\WhatsAppCommunity($this->view->settings()))->shownOn($place)),
             new TwigFunction('wallet_url', static fn (bool $topUp = false): string => $topUp ? \Nebrix\Shell\WalletLink::TOP_UP_URL : \Nebrix\Shell\WalletLink::URL),
         ];
     }

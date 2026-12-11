@@ -71,7 +71,10 @@
     <p class="muted">{{ 'No incidents in the past 14 days.'|t }}</p>
     {% endfor %}
 </section>
-{% if setting('notifications.status_subscriptions') %}
-<p class="st-subscribe-link"><a class="btn btn-sm btn-outline" href="/status/subscribe">{{ 'Subscribe to updates by e-mail'|t }}</a></p>
+{% if setting('notifications.status_subscriptions') or whatsapp_shown('status') %}
+<p class="st-subscribe-link">
+    {% if setting('notifications.status_subscriptions') %}<a class="btn btn-sm btn-outline" href="/status/subscribe">{{ 'Subscribe to updates by e-mail'|t }}</a>{% endif %}
+    {% if whatsapp_shown('status') %}<a class="btn btn-sm btn-outline" href="/whatsapp">{{ 'Updates via WhatsApp'|t }}</a>{% endif %}
+</p>
 {% endif %}
 {% endblock %}

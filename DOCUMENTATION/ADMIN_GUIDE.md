@@ -136,6 +136,7 @@ Settings: **Settings → Marketing** (*Configuration → Marketing* in the navig
 * **Blog**: switch on *Show the blog on the website*; posts with Markdown, cover image and a publication date (a future date schedules the post).
 * **Review invitations**: switch on *Invite customers to write a review* and enter your Trustpilot review link. Only customers who ticked the consent checkbox (registration, order) or switched it on in Account → E-mail preferences get one e-mail, *N* days after their first service became active.
 * **Newsletter**: switch on *Offer the newsletter*; subscribers confirm by double opt-in. Subscriber list (`newsletter.view`), CSV export (`newsletter.export`), campaigns and deletion (`newsletter.manage`); campaigns are sent in batches (*E-mails per batch*, *Seconds between two batches*) through the queue – the worker must run.
+* **WhatsApp community**: paste the invitation link of your WhatsApp community or channel; customers then find the join page `/whatsapp` (with QR code), a dashboard widget, a footer link and a button on the status page (each switchable). Posts are written in WhatsApp itself – see [MARKETING.md](MARKETING.md#whatsapp-community-or-channel).
 * Uploaded images are kept in `storage/uploads/marketing` – include it in your backups.
 
 ## Orders, invoices and transactions

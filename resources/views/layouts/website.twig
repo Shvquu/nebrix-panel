@@ -104,6 +104,7 @@
                 {% if setting('blog.enabled') %}<li><a href="/blog">{{ 'Blog'|t }}</a></li>{% endif %}
                 {% if setting('changelog.enabled') %}<li><a href="/changelog">{{ 'Changelog'|t }}</a></li>{% endif %}
                 {% if setting('newsletter.enabled') %}<li><a href="/newsletter">{{ 'Newsletter'|t }}</a></li>{% endif %}
+                {% if whatsapp_shown('website') %}<li><a href="/whatsapp">{{ 'News on WhatsApp'|t }}</a></li>{% endif %}
                 <li><a href="/status">{{ 'Service status'|t }}</a></li>
                 {% if setting('support.help_center_enabled') %}<li><a href="/help">{{ 'Help center'|t }}</a></li>{% endif %}
                 <li><a href="{{ auth_user ? '/dashboard' : '/login' }}">{{ 'Customer area'|t }}</a></li>

@@ -1,0 +1,46 @@
+/*
+ * Nebrix – join page of the WhatsApp community or channel (/whatsapp,
+ * community/whatsapp.twig) and the WhatsApp dashboard widget. Colours come
+ * from the ui.css tokens (light + dark); the WhatsApp green marks the
+ * invitation.
+ */
+
+:root { --wa-green: #25d366; --wa-green-dark: #128c4b; }
+
+.wa-body { background: var(--ui-bg); }
+.wa-page { max-width: 880px; margin: 0 auto; padding: 1.5rem 16px 2.5rem; display: flex; flex-direction: column; gap: 1.25rem; min-height: 100vh; min-height: 100dvh; }
+.wa-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.wa-brand { display: inline-flex; align-items: center; gap: .55rem; font-weight: 700; font-size: var(--ui-text-md); color: var(--ui-text); }
+.wa-brand:hover { text-decoration: none; }
+.wa-brand img { max-height: 36px; max-width: 160px; }
+
+.wa-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2rem; align-items: center; background: var(--ui-card); border: 1px solid var(--ui-border); border-radius: var(--ui-radius-xl, 18px); box-shadow: var(--ui-shadow-md); padding: 2rem; position: relative; overflow: hidden; }
+.wa-card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: linear-gradient(90deg, var(--wa-green), var(--wa-green-dark)); }
+.wa-intro h1 { margin: .75rem 0 .5rem; font-size: var(--ui-text-xl); letter-spacing: -.01em; }
+.wa-lead { color: var(--ui-text-muted); font-size: var(--ui-text-md); line-height: 1.55; margin: 0 0 1rem; }
+.wa-icon { width: 52px; height: 52px; border-radius: 16px; display: inline-flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--wa-green) 16%, transparent); color: var(--wa-green-dark); }
+.wa-icon .icon { width: 26px; height: 26px; }
+.wa-benefits { list-style: none; margin: 0 0 1.25rem; padding: 0; display: flex; flex-direction: column; gap: .45rem; }
+.wa-benefits li { display: flex; gap: .5rem; align-items: flex-start; line-height: 1.45; }
+.wa-benefits .icon { width: 18px; height: 18px; flex-shrink: 0; margin-top: .1rem; color: var(--wa-green-dark); }
+.wa-join { background: var(--wa-green-dark); border-color: var(--wa-green-dark); color: #fff; display: inline-flex; align-items: center; gap: .45rem; }
+.wa-join:hover { background: #0e7a40; border-color: #0e7a40; color: #fff; text-decoration: none; }
+.wa-join .icon { width: 16px; height: 16px; }
+
+.wa-qr { margin: 0; display: flex; flex-direction: column; align-items: center; gap: .6rem; max-width: 260px; text-align: center; }
+.wa-qr img { width: 240px; height: 240px; padding: 10px; background: #fff; border-radius: var(--ui-radius-lg); border: 1px solid var(--ui-border); }
+.wa-qr figcaption { font-size: var(--ui-text-sm); color: var(--ui-text-muted); }
+
+.wa-notes { background: var(--ui-card); border: 1px solid var(--ui-border); border-radius: var(--ui-radius-lg); padding: 1.25rem 1.5rem; }
+.wa-notes h2 { margin: 0 0 .6rem; font-size: var(--ui-text-md); }
+.wa-notes ul { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: .4rem; color: var(--ui-text-muted); font-size: var(--ui-text-sm); line-height: 1.55; }
+
+.wa-footer { display: flex; gap: 1.25rem; justify-content: center; flex-wrap: wrap; margin-top: auto; font-size: var(--ui-text-sm); }
+.wa-footer a { color: var(--ui-text-muted); }
+
+@media (max-width: 700px) {
+  .wa-card { grid-template-columns: minmax(0, 1fr); padding: 1.5rem 1.25rem; }
+  /* On a phone the button is the way in; the QR code is for desktop visitors. */
+  .wa-qr { display: none; }
+  .wa-join { width: 100%; justify-content: center; }
+}

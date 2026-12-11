@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * German texts of the WhatsApp community/channel invitation (join page
+ * /whatsapp, dashboard widget, website footer, status page, settings).
+ * English source text => German translation.
+ */
+
+return [
+    // ------------------------------------------------------------ settings
+    'WhatsApp community' => 'WhatsApp-Community',
+    'Invitation link of the WhatsApp community or channel' => 'Einladungslink der WhatsApp-Community oder des Kanals',
+    'In WhatsApp: community → Invite members → Copy link (https://chat.whatsapp.com/…) or channel → Share → Copy link (https://whatsapp.com/channel/…). Empty = no WhatsApp offer. Adds the page /whatsapp with a QR code.' => 'In WhatsApp: Community → Mitglieder einladen → Link kopieren (https://chat.whatsapp.com/…) oder Kanal → Teilen → Link kopieren (https://whatsapp.com/channel/…). Leer = kein WhatsApp-Angebot. Fügt die Seite /whatsapp mit QR-Code hinzu.',
+    'Text of the invitation (empty = default text)' => 'Text der Einladung (leer = Standardtext)',
+    'Show the invitation in the customer dashboard' => 'Einladung im Kunden-Dashboard anzeigen',
+    'Link the invitation in the footer of the website' => 'Einladung im Footer der Website verlinken',
+    'Show the invitation on the status page' => 'Einladung auf der Statusseite anzeigen',
+
+    // ------------------------------------------------------------ join page and widget
+    'Our WhatsApp channel' => 'Unser WhatsApp-Kanal',
+    'Our WhatsApp community' => 'Unsere WhatsApp-Community',
+    'Follow our WhatsApp channel' => 'Folgen Sie unserem WhatsApp-Kanal',
+    'Join our WhatsApp community' => 'Treten Sie unserer WhatsApp-Community bei',
+    'Stay up to date on your phone: maintenance, new products, offers and important notices – directly from our team.' => 'Bleiben Sie auf dem Smartphone immer auf dem Laufenden: Wartungen, neue Produkte, Angebote und wichtige Hinweise – direkt von unserem Team.',
+    'Maintenance and disruptions as soon as we know about them' => 'Wartungen und Störungen, sobald wir davon wissen',
+    'New products, locations and features' => 'Neue Produkte, Standorte und Funktionen',
+    'Offers and promotions for members' => 'Angebote und Aktionen für Mitglieder',
+    'Follow in WhatsApp' => 'In WhatsApp folgen',
+    'Join in WhatsApp' => 'In WhatsApp beitreten',
+    'QR code of the invitation link' => 'QR-Code des Einladungslinks',
+    'On your computer? Scan the code with the camera of your phone.' => 'Am Computer? Scannen Sie den Code mit der Kamera Ihres Smartphones.',
+    'Good to know' => 'Gut zu wissen',
+    'The button only opens WhatsApp. We do not pass on any of your data to WhatsApp.' => 'Die Schaltfläche öffnet nur WhatsApp. Wir geben keine Ihrer Daten an WhatsApp weiter.',
+    'Followers of a channel cannot see each other, and the admins of the channel do not see your phone number.' => 'Follower eines Kanals sehen sich gegenseitig nicht, und die Admins des Kanals sehen Ihre Telefonnummer nicht.',
+    'In the community only the admins write announcements. The admins of the community can see your phone number; other members cannot see it in the announcements.' => 'In der Community schreiben nur die Admins Ankündigungen. Die Admins der Community können Ihre Telefonnummer sehen; andere Mitglieder sehen sie in den Ankündigungen nicht.',
+    'WhatsApp is a service of WhatsApp Ireland Limited (Meta); its terms and privacy policy apply.' => 'WhatsApp ist ein Dienst der WhatsApp Ireland Limited (Meta); es gelten deren Nutzungsbedingungen und Datenschutzrichtlinie.',
+    'Our privacy policy' => 'Unsere Datenschutzerklärung',
+    'You can unfollow the channel in WhatsApp at any time.' => 'Sie können dem Kanal in WhatsApp jederzeit wieder entfolgen.',
+    'You can leave the community in WhatsApp at any time.' => 'Sie können die Community in WhatsApp jederzeit wieder verlassen.',
+    'Important notices about your contracts still reach you by e-mail.' => 'Wichtige Hinweise zu Ihren Verträgen erhalten Sie weiterhin per E-Mail.',
+    'Back to the website' => 'Zurück zur Website',
+    'Show QR code' => 'QR-Code anzeigen',
+    'News on WhatsApp' => 'News auf WhatsApp',
+    'Updates via WhatsApp' => 'Updates per WhatsApp',
+];

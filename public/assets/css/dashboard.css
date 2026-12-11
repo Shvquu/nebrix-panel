@@ -279,6 +279,18 @@
 .dash-community .btn-ghost:hover { background: rgba(255, 255, 255, .2); color: #fff; }
 .dash-community a:focus-visible, .dash-community button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
+/* WhatsApp community / channel */
+.dash-whatsapp { display: flex; gap: 1rem; align-items: flex-start; padding: 1.25rem 1.35rem; border-top: 4px solid #25d366; }
+.dash-whatsapp__icon { flex-shrink: 0; width: 46px; height: 46px; border-radius: 14px; background: color-mix(in srgb, #25d366 16%, transparent); color: #1a9e55; display: inline-flex; align-items: center; justify-content: center; }
+.dash-whatsapp__icon .icon { width: 24px; height: 24px; }
+.dash-whatsapp__body { min-width: 0; }
+.dash-whatsapp h2 { font-size: var(--ui-text-lg); margin: 0 0 .35rem; }
+.dash-whatsapp p { margin: 0; color: var(--text-muted); }
+.dash-whatsapp__actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .85rem; }
+.dash-whatsapp__actions .icon { width: 16px; height: 16px; }
+.dash-whatsapp__join { background: #128c4b; color: #fff; border: 0; }
+.dash-whatsapp__join:hover { background: #0e743e; color: #fff; }
+
 /* Customize panel */
 .dash-customize { padding: 1.1rem 1.25rem; margin-bottom: 1rem; }
 .dash-customize .dash-widget-head { align-items: baseline; }

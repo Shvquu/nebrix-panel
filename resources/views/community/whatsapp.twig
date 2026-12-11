@@ -1,0 +1,56 @@
+{% extends 'layouts/base.twig' %}
+{% import 'macros/icons.twig' as i %}
+{% set channel = whatsapp.type == 'channel' %}
+{% block title %}{{ (channel ? 'Our WhatsApp channel' : 'Our WhatsApp community')|t }}{% endblock %}
+{% block body_class %}wa-body{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ asset('css/community.css') }}">{% endblock %}
+{% block body %}
+<div class="wa-page">
+    <header class="wa-header">
+        <a class="wa-brand" href="{{ auth_user ? '/dashboard' : '/' }}">
+            {% if brand.logo %}<img src="{{ brand.logo }}" alt="{{ brand.name }}">{% else %}<span class="brand-mark">{{ brand.name|first|upper }}</span> <span>{{ brand.name }}</span>{% endif %}
+        </a>
+        {% if auth_user %}<a class="btn btn-sm btn-outline" href="/dashboard">{{ 'Back to the panel'|t }}</a>{% else %}<a class="btn btn-sm btn-outline" href="/">{{ 'Back to the website'|t }}</a>{% endif %}
+    </header>
+
+    <main class="wa-card">
+        <div class="wa-intro">
+            <span class="wa-icon" aria-hidden="true">{{ i.icon('message-circle') }}</span>
+            <h1>{{ (channel ? 'Follow our WhatsApp channel' : 'Join our WhatsApp community')|t }}</h1>
+            <p class="wa-lead">{{ whatsapp.text ?: 'Stay up to date on your phone: maintenance, new products, offers and important notices – directly from our team.'|t }}</p>
+            <ul class="wa-benefits">
+                <li>{{ i.icon('check') }} {{ 'Maintenance and disruptions as soon as we know about them'|t }}</li>
+                <li>{{ i.icon('check') }} {{ 'New products, locations and features'|t }}</li>
+                <li>{{ i.icon('check') }} {{ 'Offers and promotions for members'|t }}</li>
+            </ul>
+            <a class="btn btn-primary wa-join" href="{{ whatsapp.url }}" target="_blank" rel="noopener noreferrer">{{ i.icon('external-link') }} {{ (channel ? 'Follow in WhatsApp' : 'Join in WhatsApp')|t }}</a>
+        </div>
+
+        <figure class="wa-qr">
+            <img src="{{ qr }}" alt="{{ 'QR code of the invitation link'|t }}" width="240" height="240">
+            <figcaption>{{ 'On your computer? Scan the code with the camera of your phone.'|t }}</figcaption>
+        </figure>
+    </main>
+
+    <section class="wa-notes" aria-label="{{ 'Privacy'|t }}">
+        <h2>{{ 'Good to know'|t }}</h2>
+        <ul>
+            <li>{{ 'The button only opens WhatsApp. We do not pass on any of your data to WhatsApp.'|t }}</li>
+            {% if channel %}
+            <li>{{ 'Followers of a channel cannot see each other, and the admins of the channel do not see your phone number.'|t }}</li>
+            {% else %}
+            <li>{{ 'In the community only the admins write announcements. The admins of the community can see your phone number; other members cannot see it in the announcements.'|t }}</li>
+            {% endif %}
+            <li>{{ 'WhatsApp is a service of WhatsApp Ireland Limited (Meta); its terms and privacy policy apply.'|t }}{% if brand.privacy_url %} <a href="{{ brand.privacy_url }}" rel="noopener">{{ 'Our privacy policy'|t }}</a>{% endif %}</li>
+            <li>{{ (channel ? 'You can unfollow the channel in WhatsApp at any time.' : 'You can leave the community in WhatsApp at any time.')|t }}</li>
+            <li>{{ 'Important notices about your contracts still reach you by e-mail.'|t }}</li>
+        </ul>
+    </section>
+
+    <footer class="wa-footer">
+        {% if brand.imprint_url %}<a href="{{ brand.imprint_url }}" rel="noopener">{{ 'Imprint'|t }}</a>{% endif %}
+        {% if brand.privacy_url %}<a href="{{ brand.privacy_url }}" rel="noopener">{{ 'Privacy policy'|t }}</a>{% endif %}
+        <a href="/status">{{ 'Service status'|t }}</a>
+    </footer>
+</div>
+{% endblock %}

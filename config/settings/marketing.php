@@ -31,4 +31,11 @@ return [
     'reviews.enabled' => ['group' => 'reviews', 'type' => 'bool', 'default' => false, 'label' => 'Invite customers to write a review', 'help' => 'Only customers who agreed (checkbox at registration or order, or in their account) receive one e-mail, a few days after their first service became active. Review requests by e-mail are advertising (§ 7 UWG): without consent nothing is sent.'],
     'reviews.delay_days' => ['group' => 'reviews', 'type' => 'int', 'default' => 14, 'label' => 'Send the invitation … days after the first service became active', 'rules' => 'required|int|min:1|max:180'],
     'reviews.review_url' => ['group' => 'reviews', 'type' => 'url', 'default' => '', 'label' => 'Review link (Trustpilot)', 'rules' => 'nullable|max:300|regex:#^https://([a-z]{2,3}\.)?trustpilot\.com/[A-Za-z0-9._~/?=&%+-]*$#', 'help' => 'E.g. https://de.trustpilot.com/evaluate/example.com – without a link no invitations are sent.'],
+
+    // ------------------------------------------------- WhatsApp community
+    'whatsapp.invite_url' => ['group' => 'whatsapp', 'type' => 'url', 'default' => '', 'label' => 'Invitation link of the WhatsApp community or channel', 'rules' => 'nullable|max:200|regex:#^https://(chat\\.whatsapp\\.com/[A-Za-z0-9]{10,40}|(www\\.)?whatsapp\\.com/channel/[A-Za-z0-9]{10,40})$#', 'help' => 'In WhatsApp: community → Invite members → Copy link (https://chat.whatsapp.com/…) or channel → Share → Copy link (https://whatsapp.com/channel/…). Empty = no WhatsApp offer. Adds the page /whatsapp with a QR code.'],
+    'whatsapp.text' => ['group' => 'whatsapp', 'type' => 'text', 'default' => '', 'label' => 'Text of the invitation (empty = default text)', 'rules' => 'nullable|string|max:300'],
+    'whatsapp.show_dashboard' => ['group' => 'whatsapp', 'type' => 'bool', 'default' => true, 'label' => 'Show the invitation in the customer dashboard'],
+    'whatsapp.show_website' => ['group' => 'whatsapp', 'type' => 'bool', 'default' => true, 'label' => 'Link the invitation in the footer of the website'],
+    'whatsapp.show_status' => ['group' => 'whatsapp', 'type' => 'bool', 'default' => true, 'label' => 'Show the invitation on the status page'],
 ];
