@@ -1,0 +1,225 @@
+/*
+ * Nebrix – Pterodactyl 2.0 theme. Colours, type and shape follow the design tokens of the Nebrix
+ * panel and website (nebrix-panel: public/assets/css/ui.css): dark is the primary scheme, the
+ * sidebar stays dark in both schemes, Inter is the typeface, cards are rounded at 10–14 px.
+ * The "primary" and "accent" settings write --nebrix-primary and --nebrix-accent.
+ */
+@import '@pterodactyl/sdk/theme-entry.css';
+
+/* Inter (variable, SIL OFL 1.1 – fonts/Inter-LICENSE.txt), the same file the Nebrix panel ships. */
+@font-face {
+    font-family: 'Inter';
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url('./fonts/InterVariable.woff2') format('woff2');
+}
+
+@theme {
+    --font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+    --font-header: 'Inter', 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+    /* Nebrix --ui-shadow-sm/-md/-lg (light values; the dark scheme retunes them below). */
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+    --shadow-md: 0 1px 2px rgba(15, 23, 42, 0.06), 0 4px 14px rgba(15, 23, 42, 0.05);
+    --shadow-lg: 0 18px 48px rgba(15, 23, 42, 0.18), 0 2px 8px rgba(15, 23, 42, 0.08);
+
+    /* Brand colours as utilities: bg-brand, text-brand-accent, from-brand … */
+    --color-brand: var(--primary);
+    --color-brand-accent: var(--nebrix-accent-color);
+    --color-brand-ink: var(--nebrix-ink);
+}
+
+/* ------------------------------------------------------------- both schemes */
+:root {
+    --nebrix-brand: var(--nebrix-primary, #7545f5);
+    --nebrix-accent-color: var(--nebrix-accent, #20c8e8);
+    /* --ui-accent-2 of the Nebrix panel: the second stop of its gradients. */
+    --nebrix-accent-2: #465bff;
+    --nebrix-ink: #0d1221;
+    --nebrix-gradient: linear-gradient(135deg, var(--nebrix-brand), var(--nebrix-accent-2));
+
+    --radius: 0.625rem;
+    --layout-content-width: 90rem;
+    --layout-sidebar-width: 16.5rem;
+    --layout-auth-width: 27rem;
+
+    --primary: var(--nebrix-brand);
+    --primary-foreground: #ffffff;
+    --accent: var(--nebrix-accent-color);
+    --accent-foreground: #06121a;
+    --ring: var(--nebrix-brand);
+    --selection: color-mix(in srgb, var(--nebrix-brand) 35%, transparent);
+    --theme-color: #0d1221;
+
+    --chart-1: var(--nebrix-brand);
+    --chart-2: var(--nebrix-accent-color);
+    --chart-3: var(--nebrix-accent-2);
+    --chart-4: #22c55e;
+    --chart-5: #f59e0b;
+
+    /* The sidebar stays dark in both schemes, as in the Nebrix panel. */
+    --sidebar: #0d1221;
+    --sidebar-foreground: #b4bed3;
+    --sidebar-muted: #8391ad;
+    --sidebar-primary: color-mix(in srgb, var(--nebrix-brand) 18%, transparent);
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #172238;
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: #25334d;
+    --sidebar-ring: var(--nebrix-accent-color);
+
+    /* The console is dark in both schemes. */
+    --terminal-background: #05070f;
+    --terminal-foreground: #d7deeb;
+    --terminal-cursor: var(--terminal-background);
+    --terminal-selection: color-mix(in srgb, var(--nebrix-brand) 45%, #05070f);
+    --terminal-selection-foreground: #ffffff;
+    --terminal-ansi-blue: #6d8cff;
+    --terminal-ansi-magenta: #a78bfa;
+    --terminal-ansi-cyan: #20c8e8;
+    --terminal-ansi-bright-blue: #93a8ff;
+    --terminal-ansi-bright-magenta: #c4b5fd;
+    --terminal-ansi-bright-cyan: #67e3f9;
+}
+
+/* ------------------------------------------------------------- dark (primary) */
+.dark {
+    --color-scheme: dark;
+    --background: #080b16;
+    --foreground: #eef2fa;
+    --card: #121a2b;
+    --card-foreground: #eef2fa;
+    --popover: #172238;
+    --popover-foreground: #eef2fa;
+    --secondary: #1a2439;
+    --secondary-foreground: #eef2fa;
+    --muted: #0d1221;
+    --muted-foreground: #8391ad;
+    --sunken: #0b1020;
+    --border: #25334d;
+    --input: #0d1221;
+    --input-border: #324463;
+    --destructive: #dc2626;
+    --destructive-foreground: #ffffff;
+    --state-foreground: #06120a;
+    --success: #22c55e;
+    --warning: #f59e0b;
+    --caution: #ea580c;
+    --caution-foreground: #ffffff;
+    --ring: var(--nebrix-accent-color);
+    --scrollbar-thumb: #324463;
+    --scrollbar-thumb-fill: color-mix(in srgb, #324463 70%, transparent);
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+    --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 18px rgba(0, 0, 0, 0.3);
+    --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35);
+
+    --editor-background: #0b1020;
+    --editor-foreground: #d7deeb;
+    --editor-caret: var(--nebrix-accent-color);
+    --editor-selection: color-mix(in srgb, var(--nebrix-brand) 35%, #0b1020);
+    --editor-border: #25334d;
+    --editor-active-line: #121a2b;
+    --editor-tooltip: #172238;
+    --editor-tooltip-border: #324463;
+}
+
+/* ------------------------------------------------------------- light */
+.light {
+    --color-scheme: light;
+    --background: #f5f7fb;
+    --foreground: #111827;
+    --card: #ffffff;
+    --card-foreground: #111827;
+    --popover: #ffffff;
+    --popover-foreground: #111827;
+    --secondary: #e9edf5;
+    --secondary-foreground: #111827;
+    --muted: #eef1f7;
+    --muted-foreground: #5f6b85;
+    --sunken: #eef1f7;
+    --border: #dde3ee;
+    --input: #ffffff;
+    --input-border: #c8d1e0;
+    --primary: color-mix(in srgb, var(--nebrix-brand) 92%, #000000);
+    --destructive: #dc2626;
+    --destructive-foreground: #ffffff;
+    --state-foreground: #ffffff;
+    --success: #15803d;
+    --warning: #b45309;
+    --caution: #c2410c;
+    --caution-foreground: #ffffff;
+    --accent: #0e7490;
+    --accent-foreground: #ffffff;
+    --ring: var(--nebrix-brand);
+    --scrollbar-thumb: #8391ad;
+    --scrollbar-thumb-fill: color-mix(in srgb, #8391ad 45%, transparent);
+}
+
+/* ------------------------------------------------------------- page */
+@layer base {
+    body {
+        font-feature-settings: 'cv11', 'ss01';
+        -webkit-font-smoothing: antialiased;
+    }
+
+    /* The soft brand glow behind the hero of nebrix.net, kept to the top of the page. */
+    .dark body {
+        background:
+            radial-gradient(60rem 28rem at 70% -12rem, color-mix(in srgb, var(--nebrix-brand) 16%, transparent), transparent 70%),
+            radial-gradient(40rem 22rem at 105% 8rem, color-mix(in srgb, var(--nebrix-accent-color) 7%, transparent), transparent 70%),
+            var(--background);
+        background-attachment: fixed;
+    }
+
+    h1, h2, h3 {
+        letter-spacing: -0.01em;
+    }
+}
+
+/* Numbers line up in stat tiles and tables, as in the Nebrix panel. */
+@layer components {
+    [data-ui='stat'] [data-part='value'],
+    [data-ui='data-table'] td {
+        font-variant-numeric: tabular-nums;
+    }
+
+    [data-ui='dialog'][data-part='backdrop'] {
+        backdrop-filter: blur(4px);
+    }
+}
+
+/* The active-item bar of the Nebrix sidebar (.ui-nav__link.is-active::before). */
+@utility nebrix-active-bar {
+    position: relative;
+
+    &::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0.6rem;
+        bottom: 0.6rem;
+        width: 3px;
+        border-radius: 0 3px 3px 0;
+        background: var(--nebrix-brand);
+        opacity: 0;
+        transition: opacity 120ms ease;
+    }
+
+    &[data-status='active']::before,
+    &[aria-current='page']::before {
+        opacity: 1;
+    }
+}
+
+@utility nebrix-gradient {
+    background-image: var(--nebrix-gradient);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .nebrix-active-bar::before {
+        transition: none;
+    }
+}

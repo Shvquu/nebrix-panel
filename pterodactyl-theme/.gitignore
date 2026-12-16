@@ -1,0 +1,7 @@
+/dist/
+/node_modules/
+/vendor/
+*.pteroext
+
+# The prebuilt archive for the panel is versioned on purpose.
+!/release/*.pteroext

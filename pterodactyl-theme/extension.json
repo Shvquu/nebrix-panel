@@ -1,0 +1,51 @@
+{
+    "$schema": "./node_modules/@pterodactyl/sdk/manifest.schema.json",
+    "id": "nebrix",
+    "type": "theme",
+    "name": "Nebrix",
+    "version": "1.0.0",
+    "description": "Das Design von nebrix.net: dunkle Sidebar, Nebrix-Farben und Inter. Support, Rechnungen und Konto verlinken in den Nebrix-Kundenbereich.",
+    "author": "Nebrix",
+    "icon": "palette",
+    "requires": { "panel": "^2.0.0", "sdk": ">=2.0.0 <3.0" },
+    "ui": { "entry": "dist/client.js" },
+    "theme": {
+        "extends": "classic",
+        "stylesheet": "dist/theme.css",
+        "schemes": ["dark", "light"],
+        "settings": {
+            "nebrixUrl": {
+                "type": "text",
+                "label": "Adresse des Nebrix-Kundenbereichs",
+                "help": "Ohne Schrägstrich am Ende. Support, Rechnungen, Bestellungen und Konto verlinken hierhin.",
+                "default": "https://nebrix.net",
+                "maxLength": 120
+            },
+            "logo": {
+                "type": "image",
+                "label": "Logo",
+                "help": "Wird in der Sidebar und auf der Anmeldeseite gezeigt. Ohne Logo steht der Panel-Name dort.",
+                "token": "--brand-logo"
+            },
+            "primary": {
+                "type": "color",
+                "label": "Markenfarbe",
+                "help": "Wie branding.primary_color im Nebrix-Panel.",
+                "default": "#7545f5",
+                "token": "--nebrix-primary"
+            },
+            "accent": {
+                "type": "color",
+                "label": "Akzentfarbe",
+                "help": "Wie branding.accent_color im Nebrix-Panel.",
+                "default": "#20c8e8",
+                "token": "--nebrix-accent"
+            },
+            "orderButton": {
+                "type": "toggle",
+                "label": "Button \"Gameserver bestellen\" anzeigen",
+                "default": true
+            }
+        }
+    }
+}
