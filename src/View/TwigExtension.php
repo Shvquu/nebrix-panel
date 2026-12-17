@@ -41,6 +41,12 @@ final class TwigExtension extends AbstractExtension
             new TwigFunction('country_name', static fn (mixed $code): string => \Nebrix\Catalog\Location\Countries::name(is_string($code) ? $code : '')),
             // WhatsApp community/channel: link shown in the given place (website, status).
             new TwigFunction('whatsapp_shown', fn (string $place): bool => (new \Nebrix\Community\WhatsAppCommunity($this->view->settings()))->shownOn($place)),
+            // Holo AI guide page /ratgeber: its name in the navigation, '' while it is not available.
+            new TwigFunction('holo_guide', function (): string {
+                $holo = new \Nebrix\Marketing\HoloBlog($this->view->settings());
+
+                return $holo->enabled() ? ($holo->label() ?: $this->view->translator()->translate('Guides')) : '';
+            }),
             new TwigFunction('wallet_url', static fn (bool $topUp = false): string => $topUp ? \Nebrix\Shell\WalletLink::TOP_UP_URL : \Nebrix\Shell\WalletLink::URL),
         ];
     }

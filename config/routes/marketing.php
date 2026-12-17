@@ -19,6 +19,8 @@ return static function (Router $r): void {
     $r->get('/blog', [Marketing\BlogController::class, 'index']);
     $r->get('/blog/feed.xml', [Marketing\BlogController::class, 'feed']);
     $r->get('/blog/{slug:[a-z0-9]+(?:-[a-z0-9]+)*}', [Marketing\BlogController::class, 'show']);
+    // Guide page with the SEO articles of Holo AI (articles: ?post=<slug>).
+    $r->get('/ratgeber', [Marketing\GuideController::class, 'index']);
 
     // Newsletter (double opt-in). Unsubscribing must always work: the links
     // carry a 256-bit token; the POST also accepts RFC 8058 one-click

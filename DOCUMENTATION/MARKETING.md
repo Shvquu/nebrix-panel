@@ -34,6 +34,17 @@ Admin → Marketing → Landing pages (`/admin/landing-pages`). Fields: address 
 
 Switch on in Settings → Marketing (*Show the blog on the website*). Admin → Marketing → Blog (`/admin/blog`): title, address, teaser, text (Markdown), optional cover image (PNG/JPEG by content, max. 2 MB), author, status and publication date. A published post with a date in the future is **scheduled**: it becomes public automatically at that time (no job needed). Public: `/blog` (paginated, *Posts per page*), `/blog/{slug}`, Atom feed `/blog/feed.xml` (20 newest posts, absolute links, the rendered HTML as escaped text), the latest posts on the start page (*Latest posts on the start page*, 0 = none) and a *Blog* link in the navigation and footer. Staff preview: `/admin/blog/{id}/preview`.
 
+## Holo AI blog (guide page)
+
+[Holo AI](https://tryholo.ai) writes SEO articles and delivers them with an embed script. Admin → Configuration → Marketing → *Holo AI blog*: paste the embed code from Holo (`<div id="holo-blog"></div>` + `<script src="https://…/public/seo/embed/<uuid>.js" defer></script>`) or only the script address. Only Holo embed scripts (`https://*.fly.dev/…` or `https://*.tryholo.ai/…`, path `/public/seo/embed/<uuid>.js`) are accepted; the pasted HTML is never output, the panel only takes the script address from it. Optional: *Name of the page in the navigation* (default "Guides", German "Ratgeber").
+
+With a script set (and the website switched on) the panel offers `/ratgeber` with a link in the navigation and footer, in the sitemap and in robots.txt. In Holo, enter `https://<your domain>/ratgeber` as the blog address.
+
+- Holo's script renders the article list and an article (`/ratgeber?post=<slug>`) in the browser and sets title, description, canonical address and schema.org data of an article. For a direct call of an article the page leaves out its own canonical address, JSON-LD and banner heading, so there is one h1 and one canonical address.
+- Design: `public/assets/css/holo-blog.css` styles Holo's markup in the website design. It is linked with the id `holo-blog-styles`, which makes Holo skip its own inline styles.
+- Content Security Policy of this page only: `script-src` and `connect-src` additionally allow the origin of the script (Holo reports the article addresses back to it), `img-src` allows any HTTPS host (article pictures). No `'unsafe-inline'`. Holo's `style="display: none;"` on its header is blocked by the policy (a harmless console message); the stylesheet hides the header instead.
+- Privacy: visitors of `/ratgeber` load the script from Holo's server (their IP address reaches Holo). Name Holo AI in the privacy policy.
+
 ## Markdown
 
 `Nebrix\Marketing\Markdown` renders a safe subset for landing pages, posts and newsletters: headings (`#`/`##` → h2, `###` → h3, `####` → h4), paragraphs, lists, quotes, code, bold/italic, rules and links. All input is HTML-escaped first, so raw HTML is shown as text; links are only kept for `http(s)`, `mailto`, site-relative paths (`/products`) and anchors – `javascript:`, `data:`, `//host`, backslashes and quotes are shown as text. Links to other hosts get `rel="nofollow noopener"`. Images are not supported. Rendering takes linear time for any input: emphasis is paired in one pass (`Nebrix\View\MarkdownEmphasis`) and headings are parsed without lazy patterns, so unclosed `**`/`*`/`_` or long runs of `#` cannot slow a page down (checked by `tests/Unit/View/MarkdownEmphasisTest.php`).

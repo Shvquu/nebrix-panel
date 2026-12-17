@@ -1,0 +1,27 @@
+{% extends 'layouts/website.twig' %}
+{% import 'macros/icons.twig' as i %}
+{# Guide page with the SEO articles of Holo AI (Nebrix\Marketing\HoloBlog). Holo's script renders the list and the
+   articles into #holo-blog; the stylesheet carries the id Holo checks, so Holo injects no styles of its own. #}
+{% block title %}{{ guide_title }}{% endblock %}
+{% block head %}<link rel="stylesheet" id="holo-blog-styles" href="{{ asset('css/holo-blog.css') }}">
+    <script src="{{ holo_script }}" defer></script>
+{% endblock %}
+{% block content %}
+{# An opened article (?post=…) brings its own heading: no second h1 above it. #}
+{% if not article %}
+<section class="site-banner">
+    <div class="site-particles" aria-hidden="true">{% for n in 1..8 %}<span class="pt pt-{{ n }}"></span>{% endfor %}</div>
+    <div class="site-container">
+        <span class="site-icon-tile site-icon-lg">{{ i.icon('book-open') }}</span>
+        <h1>{{ guide_title }}</h1>
+        <p class="site-lead">{{ 'Guides, tips and background knowledge on servers, game servers and hosting from :brand.'|t({brand: brand.name}) }}</p>
+    </div>
+</section>
+{% endif %}
+<section class="site-section site-section-tight">
+    <div class="site-container">
+        <div id="holo-blog" class="site-guide" aria-live="polite"></div>
+        <noscript><p class="site-center site-muted">{{ 'Please enable JavaScript to read the articles.'|t }}</p></noscript>
+    </div>
+</section>
+{% endblock %}

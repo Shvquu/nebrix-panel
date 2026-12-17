@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="{{ asset('css/orders.css') }}">
     <link rel="stylesheet" href="{{ asset('css/games.css') }}">
     <link rel="stylesheet" href="/branding.css">
+    {% block head %}{% endblock %}
     {% if brand.favicon %}<link rel="icon" href="{{ brand.favicon }}">{% endif %}
     <script src="{{ asset('js/website.js') }}" defer></script>
     <script src="{{ asset('js/game-software.js') }}" defer></script>
@@ -64,6 +65,7 @@
             </div>
             {% endif %}
             {% if setting('blog.enabled') %}<a class="site-link{{ current_path starts with '/blog' ? ' is-active' : '' }}" href="/blog">{{ i.icon('file') }}<span>{{ 'Blog'|t }}</span></a>{% endif %}
+            {% if holo_guide() %}<a class="site-link{{ current_path == '/ratgeber' ? ' is-active' : '' }}" href="/ratgeber">{{ i.icon('book-open') }}<span>{{ holo_guide() }}</span></a>{% endif %}
             <div class="site-dropdown">
                 <button class="site-link{{ current_path == '/about' ? ' is-active' : '' }}" type="button" aria-haspopup="true">{{ i.icon('users') }}<span>{{ 'About us'|t }}</span>{{ i.icon('chevron', 'site-caret') }}</button>
                 <div class="site-dropdown-menu">
@@ -102,6 +104,7 @@
             <ul>
                 {% if about_page %}<li><a href="/about">{{ 'About us'|t }}</a></li>{% endif %}
                 {% if setting('blog.enabled') %}<li><a href="/blog">{{ 'Blog'|t }}</a></li>{% endif %}
+                {% if holo_guide() %}<li><a href="/ratgeber">{{ holo_guide() }}</a></li>{% endif %}
                 {% if setting('changelog.enabled') %}<li><a href="/changelog">{{ 'Changelog'|t }}</a></li>{% endif %}
                 {% if setting('newsletter.enabled') %}<li><a href="/newsletter">{{ 'Newsletter'|t }}</a></li>{% endif %}
                 {% if whatsapp_shown('website') %}<li><a href="/whatsapp">{{ 'News on WhatsApp'|t }}</a></li>{% endif %}

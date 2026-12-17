@@ -11,6 +11,7 @@ use Nebrix\Http\HttpException;
 use Nebrix\Http\Request;
 use Nebrix\Http\Response;
 use Nebrix\Marketing\BlogPosts;
+use Nebrix\Marketing\HoloBlog;
 use Nebrix\Marketing\LandingPages;
 use Nebrix\Marketing\MediaStore;
 use Nebrix\Marketing\Seo;
@@ -39,6 +40,7 @@ final class SeoController extends Controller
         private readonly BlogPosts $posts,
         private readonly MediaStore $media,
         private readonly Connection $db,
+        private readonly HoloBlog $holo,
     ) {
     }
 
@@ -84,6 +86,10 @@ final class SeoController extends Controller
                 $urls[] = ['/blog/' . $post['slug'], max($post['published_at'], $post['updated_at'])];
             }
         }
+        if ($this->holo->enabled()) {
+            // The articles themselves (?post=…) are rendered by Holo in the browser; Holo submits them itself.
+            $urls[] = [HoloBlog::PATH, null];
+        }
 
         $xml = new \XMLWriter();
         $xml->openMemory();
@@ -114,6 +120,9 @@ final class SeoController extends Controller
             $lines[] = 'Allow: /about';
             if ($this->settings->bool('blog.enabled')) {
                 $lines[] = 'Allow: /blog';
+            }
+            if ($this->holo->enabled()) {
+                $lines[] = 'Allow: ' . HoloBlog::PATH;
             }
             if ($this->settings->bool('newsletter.enabled')) {
                 $lines[] = 'Allow: /newsletter$';

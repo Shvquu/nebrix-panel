@@ -19,6 +19,10 @@ return [
     'blog.per_page' => ['group' => 'blog', 'type' => 'int', 'default' => 10, 'label' => 'Posts per page', 'rules' => 'required|int|min:3|max:50'],
     'blog.home_posts' => ['group' => 'blog', 'type' => 'int', 'default' => 3, 'label' => 'Latest posts on the start page (0 = none)', 'rules' => 'required|int|min:0|max:6'],
 
+    // ------------------------------------------------------- Holo AI blog
+    'holo.embed_code' => ['group' => 'holo', 'type' => 'text', 'default' => '', 'label' => 'Embed code of the Holo AI blog', 'rules' => 'nullable|string|max:600|regex:' . \Nebrix\Marketing\HoloBlog::SETTING_PATTERN, 'help' => 'In Holo AI (tryholo.ai): copy the embed code (<div id="holo-blog"> and <script src="…">) and paste it here; the script address alone works too. Adds the guide page /ratgeber with the articles of Holo, a link in the navigation and an entry in the sitemap. Enter https://your-domain/ratgeber as the blog address in Holo. Empty = no guide page.'],
+    'holo.nav_label' => ['group' => 'holo', 'type' => 'string', 'default' => '', 'label' => 'Name of the page in the navigation (empty = "Guides")', 'rules' => 'nullable|string|max:30'],
+
     // ------------------------------------------------------------- newsletter
     'newsletter.enabled' => ['group' => 'newsletter', 'type' => 'bool', 'default' => false, 'label' => 'Offer the newsletter', 'help' => 'Sign-up on the website (/newsletter) and in the customer account with double opt-in. Only confirmed addresses receive campaigns.'],
     'newsletter.confirm_hours' => ['group' => 'newsletter', 'type' => 'int', 'default' => 48, 'label' => 'Confirmation link valid for … hours', 'rules' => 'required|int|min:1|max:168'],

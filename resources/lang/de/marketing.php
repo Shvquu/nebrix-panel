@@ -248,4 +248,13 @@ return [
     'No more review invitations' => 'Keine Bewertungseinladungen mehr',
     'Your consent has been withdrawn. We will not send you any review invitations.' => 'Ihre Einwilligung wurde widerrufen. Wir senden Ihnen keine Bewertungseinladungen.',
     'This link is invalid.' => 'Dieser Link ist ungültig.',
+
+    // Holo AI blog (guide page /ratgeber)
+    'Holo AI blog' => 'Holo-AI-Blog',
+    'Embed code of the Holo AI blog' => 'Einbettungscode des Holo-AI-Blogs',
+    'In Holo AI (tryholo.ai): copy the embed code (<div id="holo-blog"> and <script src="…">) and paste it here; the script address alone works too. Adds the guide page /ratgeber with the articles of Holo, a link in the navigation and an entry in the sitemap. Enter https://your-domain/ratgeber as the blog address in Holo. Empty = no guide page.' => 'In Holo AI (tryholo.ai) den Einbettungscode kopieren (<div id="holo-blog"> und <script src="…">) und hier einfügen; die Skript-Adresse allein genügt auch. Legt die Ratgeber-Seite /ratgeber mit den Artikeln von Holo an, verlinkt sie in der Navigation und nimmt sie in die Sitemap auf. In Holo als Blog-Adresse https://ihre-domain/ratgeber eintragen. Leer = keine Ratgeber-Seite.',
+    'Name of the page in the navigation (empty = "Guides")' => 'Name der Seite in der Navigation (leer = „Ratgeber“)',
+    'Guides' => 'Ratgeber',
+    'Guides, tips and background knowledge on servers, game servers and hosting from :brand.' => 'Anleitungen, Tipps und Hintergrundwissen rund um Server, Gameserver und Hosting von :brand.',
+    'Please enable JavaScript to read the articles.' => 'Bitte aktivieren Sie JavaScript, um die Artikel zu lesen.',
 ];

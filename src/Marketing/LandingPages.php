@@ -25,7 +25,7 @@ class LandingPages
      */
     public const RESERVED = [
         'about', 'account', 'admin', 'api', 'assets', 'blog', 'branding', 'cancel-contract', 'dashboard', 'email', 'favicon',
-        'health', 'index', 'invoices', 'login', 'logout', 'media', 'newsletter', 'orders', 'password', 'products', 'r', 'register',
+        'health', 'index', 'invoices', 'login', 'logout', 'media', 'newsletter', 'orders', 'password', 'products', 'r', 'ratgeber', 'register',
         'reviews', 'robots', 'services', 'sitemap', 'status', 'store', 'tickets', 'transactions', 'two-factor', 'uploads',
         'webhooks', 'withdraw-contract',
     ];
