@@ -18,6 +18,9 @@ use Nebrix\Network\IpPoolService;
 use Nebrix\Repository\ProductRepository;
 use Nebrix\Security\ValidationException;
 use Nebrix\Security\Validator;
+use Nebrix\Catalog\Location\PterodactylLocationSync;
+use Nebrix\Settings\SettingsRepository;
+use Nebrix\View\Translator;
 
 /**
  * Admin → Locations: the data centres the shop offers, and per product the
@@ -31,6 +34,9 @@ final class LocationController extends Controller
         private readonly ProductRepository $products,
         private readonly Connection $db,
         private readonly IpPoolService $ipPools,
+        private readonly PterodactylLocationSync $pterodactylSync,
+        private readonly SettingsRepository $settings,
+        private readonly Translator $translator,
     ) {
     }
 
@@ -101,6 +107,8 @@ final class LocationController extends Controller
             'fields' => $this->placementFields($category),
             'integrations' => $this->integrationOptions($category),
             'countries' => Countries::NAMES,
+            'pterodactyl_auto' => $category === ProductCategory::MINECRAFT && $this->pterodactylSync->enabled() && ($product['integration_id'] ?? null) !== null
+                ? $this->pterodactylSync->isAutomatic($id) : null,
         ]);
     }
 
@@ -191,6 +199,58 @@ final class LocationController extends Controller
         return $this->redirect('/admin/products/' . $id . '/locations');
     }
 
+    /**
+     * Switches the takeover of Pterodactyl locations on or off and
+     * synchronises at once ("Synchronise now" posts enabled=1 as well).
+     */
+    public function pterodactyl(Request $request): Response
+    {
+        $this->authorize($request, Permission::PRODUCTS_MANAGE);
+        $enabled = $request->input('enabled') === '1';
+        if ($enabled !== $this->pterodactylSync->enabled()) {
+            $this->settings->set(PterodactylLocationSync::SETTING, $enabled, $this->user($request)->id);
+            $this->audit($request, 'locations.pterodactyl_sync', 'settings', PterodactylLocationSync::SETTING, ['enabled' => $enabled]);
+        }
+        if (!$enabled) {
+            $this->flash($request, 'success', 'Game server locations are no longer taken over from Pterodactyl. Offers already created stay until you change them.');
+
+            return $this->redirect('/admin/locations');
+        }
+        $result = $this->pterodactylSync->run();
+        $this->audit($request, 'locations.pterodactyl_synced', 'settings', PterodactylLocationSync::SETTING, ['created' => $result['created'], 'offered' => $result['offered'], 'withdrawn' => $result['withdrawn']]);
+        if ($result['errors'] !== []) {
+            $this->flash($request, 'error', $this->translator->translate('Pterodactyl could not be reached: :error', ['error' => implode(' · ', $result['errors'])]));
+        }
+        if ($result['panels'] > 0 || $result['errors'] === []) {
+            $this->flash($request, 'success', $this->translator->translate(':panels panel(s) synchronised: :created new location(s), :offered offer(s) added, :withdrawn withdrawn.', [
+                'panels' => $result['panels'], 'created' => $result['created'], 'offered' => $result['offered'], 'withdrawn' => $result['withdrawn'],
+            ]));
+        }
+
+        return $this->redirect('/admin/locations');
+    }
+
+    /** Puts a game server product back under the Pterodactyl synchronisation. */
+    public function automatic(Request $request, int $id): Response
+    {
+        $this->authorize($request, Permission::PRODUCTS_MANAGE);
+        $product = $this->products->find($id) ?? throw HttpException::notFound();
+        if ((string) $product['category'] !== ProductCategory::MINECRAFT || !$this->pterodactylSync->enabled()) {
+            throw HttpException::badRequest();
+        }
+        try {
+            $this->pterodactylSync->resumeAutomatic($id);
+        } catch (\Throwable $exception) {
+            $this->flash($request, 'error', $this->translator->translate('Pterodactyl could not be reached: :error', ['error' => mb_substr($exception->getMessage(), 0, 200)]));
+
+            return $this->redirect('/admin/products/' . $id . '/locations');
+        }
+        $this->audit($request, 'product.locations_automatic', 'product', $id);
+        $this->flash($request, 'success', 'The locations of this product are taken over from Pterodactyl again.');
+
+        return $this->redirect('/admin/products/' . $id . '/locations');
+    }
+
     /** @param array<string, mixed>|null $editing */
     private function locationsPage(Request $request, ?array $editing): Response
     {
@@ -198,6 +258,8 @@ final class LocationController extends Controller
             'locations' => $this->locations->all(),
             'editing' => $editing,
             'countries' => Countries::options(),
+            'pterodactyl_sync' => $this->pterodactylSync->enabled(),
+            'pterodactyl_panels' => (int) $this->db->fetchValue("SELECT COUNT(*) FROM `nx_integrations` WHERE `type` = 'pterodactyl' AND `is_enabled` = 1"),
         ]);
     }
 

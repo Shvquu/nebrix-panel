@@ -29,6 +29,9 @@ return static function (Router $r): void {
         $r->get('/locations/{id:\d+}', [Admin\LocationController::class, 'edit']);
         $r->post('/locations/{id:\d+}', [Admin\LocationController::class, 'update']);
         $r->post('/locations/{id:\d+}/delete', [Admin\LocationController::class, 'delete']);
+        // Game server locations from Pterodactyl: switch and "Synchronise now"; per product back to automatic.
+        $r->post('/locations/pterodactyl', [Admin\LocationController::class, 'pterodactyl']);
+        $r->post('/products/{id:\d+}/locations/automatic', [Admin\LocationController::class, 'automatic']);
         $r->get('/products/{id:\d+}/locations', [Admin\LocationController::class, 'product']);
         $r->post('/products/{id:\d+}/locations', [Admin\LocationController::class, 'saveProduct']);
     });

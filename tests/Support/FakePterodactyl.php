@@ -45,6 +45,12 @@ final class FakePterodactyl
     /** @var array<int, string> locations: ID => short name */
     public array $locations = [2 => 'fsn'];
 
+    /** @var array<int, array{location_id: int, maintenance_mode: bool}>|null nodes by ID; null = one usable node per location */
+    public ?array $nodes = null;
+
+    /** HTTP status of a failing location listing (0 = it works). */
+    public int $failLocations = 0;
+
     public function __construct(
         public readonly FakeHttp $http,
         public readonly int $version,
@@ -71,11 +77,16 @@ final class FakePterodactyl
                 ->on('GET', '/api/application/eggs/(?<egg>\d+)', fn ($r, array $m): Response => isset($this->eggs[(int) $m['egg']])
                     ? $this->json(['object' => 'egg', 'attributes' => $this->attributes($this->eggs[(int) $m['egg']])]) : $notFound());
         }
-        $http->on('GET', '/api/application/locations', fn (): Response => $this->json(['object' => 'list', 'data' => array_map(
+        $http->on('GET', '/api/application/locations', fn (): Response => $this->failLocations > 0 ? $this->failure($this->failLocations) : $this->json(['object' => 'list', 'data' => array_map(
             static fn (int $id, string $name): array => ['object' => 'location', 'attributes' => ['id' => $id, 'short' => $name, 'long' => 'Location ' . $name]],
             array_keys($this->locations),
             $this->locations,
         ), 'meta' => ['pagination' => ['total_pages' => 1]]]))
+            ->on('GET', '/api/application/nodes', fn (): Response => $this->json(['object' => 'list', 'data' => array_map(
+                static fn (int $id, array $node): array => ['object' => 'node', 'attributes' => ['id' => $id, 'name' => 'node' . $id] + $node],
+                array_keys($nodes = $this->nodes ?? array_combine(array_keys($this->locations), array_map(static fn (int $location): array => ['location_id' => $location, 'maintenance_mode' => false], array_keys($this->locations)))),
+                $nodes,
+            ), 'meta' => ['pagination' => ['total_pages' => 1]]]))
             ->on('GET', '/api/application/users/external/(?<ext>[^/]+)', $notFound)
             ->on('POST', '/api/application/users', ['attributes' => ['id' => 77, 'username' => 'nx1', 'email' => 'x@example.test']], 201)
             ->on('GET', '/api/application/servers/external/(?<ext>[^/]+)', fn ($r, array $m): Response => isset($this->servers[$m['ext']])
@@ -152,8 +163,8 @@ final class FakePterodactyl
         return new Response($status, ['Content-Type' => 'application/json'], json_encode($data, JSON_THROW_ON_ERROR));
     }
 
-    private function failure(): Response
+    private function failure(?int $status = null): Response
     {
-        return new Response($this->failEggs, ['Content-Type' => 'application/json'], '{"errors":[{"code":"HttpException","detail":"Server error <secret-detail>"}]}');
+        return new Response($status ?? $this->failEggs, ['Content-Type' => 'application/json'], '{"errors":[{"code":"HttpException","detail":"Server error <secret-detail>"}]}');
     }
 }

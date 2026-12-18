@@ -3,12 +3,31 @@
 {% block title %}{{ 'Locations'|t }}{% endblock %}
 {% block content %}{% import 'macros/empty.twig' as nxe %}
 <div class="page-header"><div><h1>{{ 'Locations'|t }}</h1><p class="muted">{{ 'Data centres customers can choose when they order, e.g. a server in Finland. Assign them to products on the product page (Locations).'|t }}</p></div></div>
-<div class="grid grid-2">
+{% if pterodactyl_panels > 0 %}
+<div class="card">
+    <div class="card-header"><h2>{{ 'Game server locations from Pterodactyl'|t }}</h2>{% if pterodactyl_sync %}<span class="badge badge-success">{{ 'On'|t }}</span>{% else %}<span class="badge">{{ 'Off'|t }}</span>{% endif %}</div>
+    <div class="card-body">
+        <p>{{ 'When switched on, every location of your Pterodactyl panels that has a node outside maintenance mode becomes a location here, and every game server product of that panel offers it – you do not have to edit the products. The panel is checked every hour; new products get their locations at the next check.'|t }}</p>
+        <p class="small muted">{{ 'New locations get the name of the Pterodactyl location (description, else short code) and a country from the short code (e.g. "de-fsn", "fi-hel"; otherwise Germany). Change name, country, description and order here – the synchronisation does not overwrite them. Products whose locations you save by hand are left alone.'|t }}</p>
+        {% if can('products.manage') %}
+        <form method="post" action="/admin/locations/pterodactyl" class="inline">{{ csrf_field() }}
+            {% if pterodactyl_sync %}
+                <input type="hidden" name="enabled" value="1"><button class="btn btn-primary" type="submit">{{ 'Synchronise now'|t }}</button>
+            {% else %}
+                <input type="hidden" name="enabled" value="1"><button class="btn btn-primary" type="submit">{{ 'Switch on and synchronise'|t }}</button>
+            {% endif %}
+        </form>
+        {% if pterodactyl_sync %}<form method="post" action="/admin/locations/pterodactyl" class="inline" data-confirm="{{ 'Stop taking over locations from Pterodactyl? Offers already created stay.'|t }}">{{ csrf_field() }}<input type="hidden" name="enabled" value="0"><button class="btn btn-outline" type="submit">{{ 'Switch off'|t }}</button></form>{% endif %}
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+<div class="grid grid-2{{ pterodactyl_panels > 0 ? ' mt-2' : '' }}">
     <div class="card"><div class="table-wrap"><table class="table">
         <thead><tr><th>{{ 'Location'|t }}</th><th>{{ 'Country'|t }}</th><th>{{ 'Products'|t }}</th><th>{{ 'Services'|t }}</th><th>{{ 'Status'|t }}</th><th></th></tr></thead>
         <tbody>
         {% for l in locations %}
-            <tr><td><strong>{{ l.name }}</strong>{% if l.city %}<div class="small muted">{{ l.city }}</div>{% endif %}<div class="small muted"><code>{{ l.code }}</code></div></td>
+            <tr><td><strong>{{ l.name }}</strong>{% if l.external_id %} <span class="badge badge-info">Pterodactyl</span>{% endif %}{% if l.city %}<div class="small muted">{{ l.city }}</div>{% endif %}<div class="small muted"><code>{{ l.code }}</code></div></td>
                 <td><span aria-hidden="true">{{ country_flag(l.country) }}</span> {{ country_name(l.country)|t }}</td>
                 <td>{{ l.product_count }}</td><td>{{ l.service_count }}</td>
                 <td>{% if l.is_active %}<span class="badge badge-success">{{ 'Active'|t }}</span>{% else %}<span class="badge">{{ 'Inactive'|t }}</span>{% endif %}</td>

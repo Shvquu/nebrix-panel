@@ -37,6 +37,8 @@ $settings = [
     'legal.imprint_text' => ['group' => 'legal', 'type' => 'text', 'default' => '', 'label' => 'Imprint'],
     'legal.privacy_text' => ['group' => 'legal', 'type' => 'text', 'default' => '', 'label' => 'Privacy policy'],
     'legal.terms_text' => ['group' => 'legal', 'type' => 'text', 'default' => '', 'label' => 'Terms and conditions'],
+    // Game server locations from Pterodactyl (Admin → Sales → Locations; not on a settings page).
+    'locations.pterodactyl_sync' => ['group' => 'locations', 'type' => 'bool', 'default' => false, 'label' => 'Take over game server locations from Pterodactyl'],
 
     // ------------------------------------------------- registration & security
     'auth.registration_enabled' => ['group' => 'auth', 'type' => 'bool', 'default' => true, 'label' => 'Allow new customer registrations'],

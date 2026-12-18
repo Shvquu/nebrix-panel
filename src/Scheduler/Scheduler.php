@@ -79,6 +79,7 @@ class Scheduler
         private readonly \Nebrix\Discord\Giveaways\GiveawayTasks $discordGiveaways,
         private readonly \Nebrix\Discord\Announce\AnnounceTasks $discordAnnounce,
         private readonly \Nebrix\Community\WhatsAppPosts $whatsappPosts,
+        private readonly \Nebrix\Catalog\Location\PterodactylLocationSync $pterodactylLocations,
     ) {
     }
 
@@ -157,6 +158,15 @@ class Scheduler
                 $result = $this->whatsappPosts->sync();
 
                 return sprintf('%d WhatsApp post(s) prepared, %d updated, %d removed', $result['created'], $result['updated'], $result['removed']);
+            }],
+            // Game server locations from Pterodactyl (off unless switched on under Sales → Locations).
+            'locations.pterodactyl' => [60, function (): string {
+                if (!$this->pterodactylLocations->enabled()) {
+                    return 'switched off';
+                }
+                $result = $this->pterodactylLocations->run();
+
+                return sprintf('%d panel(s): %d location(s) created, %d offer(s) added, %d withdrawn%s', $result['panels'], $result['created'], $result['offered'], $result['withdrawn'], $result['errors'] !== [] ? '; errors: ' . implode('; ', $result['errors']) : '');
             }],
             'maintenance.cleanup' => [1440, $this->cleanup(...)],
         ];

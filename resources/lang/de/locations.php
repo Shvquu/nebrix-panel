@@ -64,4 +64,22 @@ return [
     'Romania' => 'Rumänien', 'Serbia' => 'Serbien', 'Sweden' => 'Schweden', 'Singapore' => 'Singapur', 'Slovenia' => 'Slowenien',
     'Slovakia' => 'Slowakei', 'Türkiye' => 'Türkei', 'Taiwan' => 'Taiwan', 'Ukraine' => 'Ukraine', 'United States' => 'Vereinigte Staaten',
     'South Africa' => 'Südafrika',
+
+    // Game server locations from Pterodactyl
+    'Game server locations from Pterodactyl' => 'Gameserver-Standorte aus Pterodactyl',
+    'When switched on, every location of your Pterodactyl panels that has a node outside maintenance mode becomes a location here, and every game server product of that panel offers it – you do not have to edit the products. The panel is checked every hour; new products get their locations at the next check.' => 'Wenn eingeschaltet, wird jede Location Ihrer Pterodactyl-Panels, die einen Node außerhalb des Wartungsmodus hat, hier zum Standort, und jedes Gameserver-Produkt dieses Panels bietet ihn an – Sie müssen die Produkte nicht bearbeiten. Das Panel wird stündlich abgefragt; neue Produkte erhalten ihre Standorte beim nächsten Abgleich.',
+    'New locations get the name of the Pterodactyl location (description, else short code) and a country from the short code (e.g. "de-fsn", "fi-hel"; otherwise Germany). Change name, country, description and order here – the synchronisation does not overwrite them. Products whose locations you save by hand are left alone.' => 'Neue Standorte erhalten den Namen der Pterodactyl-Location (Beschreibung, sonst Kurzname) und ein Land aus dem Kurznamen (z. B. „de-fsn“, „fi-hel“; sonst Deutschland). Name, Land, Beschreibung und Reihenfolge ändern Sie hier – der Abgleich überschreibt sie nicht. Produkte, deren Standorte Sie von Hand speichern, bleiben unverändert.',
+    'Synchronise now' => 'Jetzt abgleichen',
+    'On' => 'An',
+    'Switch off' => 'Ausschalten',
+    'Switch on and synchronise' => 'Einschalten und abgleichen',
+    'Stop taking over locations from Pterodactyl? Offers already created stay.' => 'Standorte nicht mehr aus Pterodactyl übernehmen? Bereits angelegte Angebote bleiben bestehen.',
+    'Game server locations are no longer taken over from Pterodactyl. Offers already created stay until you change them.' => 'Gameserver-Standorte werden nicht mehr aus Pterodactyl übernommen. Bereits angelegte Angebote bleiben, bis Sie sie ändern.',
+    'Pterodactyl could not be reached: :error' => 'Pterodactyl war nicht erreichbar: :error',
+    ':panels panel(s) synchronised: :created new location(s), :offered offer(s) added, :withdrawn withdrawn.' => ':panels Panel(s) abgeglichen: :created neue(r) Standort(e), :offered Angebot(e) hinzugefügt, :withdrawn zurückgezogen.',
+    'The locations of this product are taken over from Pterodactyl again.' => 'Die Standorte dieses Produkts werden wieder aus Pterodactyl übernommen.',
+    'Automatic: this game server product offers every location of its Pterodactyl panel that has a usable node (Sales → Locations). Saving the form below takes the locations over by hand.' => 'Automatisch: Dieses Gameserver-Produkt bietet jede Location seines Pterodactyl-Panels mit nutzbarem Node an (Vertrieb → Standorte). Wenn Sie das Formular unten speichern, pflegen Sie die Standorte ab dann von Hand.',
+    'Set by hand: the locations of this product are not taken over from Pterodactyl.' => 'Von Hand gepflegt: Die Standorte dieses Produkts werden nicht aus Pterodactyl übernommen.',
+    'Take over from Pterodactyl again' => 'Wieder aus Pterodactyl übernehmen',
+    'Take over game server locations from Pterodactyl' => 'Gameserver-Standorte aus Pterodactyl übernehmen',
 ];

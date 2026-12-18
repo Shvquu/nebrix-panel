@@ -6,6 +6,14 @@
 <div class="alert alert-info">{{ 'Products of this category have no locations.'|t }}</div>
 {% else %}
 <p class="muted">{{ 'Customers choose one of the ticked locations when they order (the first one is preselected). The price is the same in every location – create a separate product for a location with other prices. Empty fields use the value of the product.'|t }}</p>
+{% if pterodactyl_auto is not null %}
+<div class="alert {{ pterodactyl_auto ? 'alert-success' : 'alert-warning' }}">
+    {% if pterodactyl_auto %}{{ 'Automatic: this game server product offers every location of its Pterodactyl panel that has a usable node (Sales → Locations). Saving the form below takes the locations over by hand.'|t }}
+    {% else %}{{ 'Set by hand: the locations of this product are not taken over from Pterodactyl.'|t }}
+        {% if can('products.manage') %}<form method="post" action="/admin/products/{{ product.id }}/locations/automatic" class="inline">{{ csrf_field() }}<button class="btn btn-sm btn-outline" type="submit">{{ 'Take over from Pterodactyl again'|t }}</button></form>{% endif %}
+    {% endif %}
+</div>
+{% endif %}
 {% if locations is empty %}
     <div class="card"><div class="card-body">{{ nxe.state({icon: 'globe', title: 'No locations yet.'|t, text: 'Create the data centres under Sales → Locations first.'|t}) }}{% if can('products.manage') %}<p><a class="btn btn-primary" href="/admin/locations">{{ 'Create a location'|t }}</a></p>{% endif %}</div></div>
 {% else %}

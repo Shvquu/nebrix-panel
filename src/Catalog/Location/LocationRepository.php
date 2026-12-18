@@ -105,7 +105,8 @@ class LocationRepository
     }
 
     /**
-     * Replaces the locations of a product.
+     * Replaces the locations of a product (saved by hand: the Pterodactyl
+     * synchronisation leaves the product alone afterwards).
      *
      * @param list<array{location_id: int, integration_id: int|null, config: array<string, mixed>, is_active: bool, sort_order: int}> $offers
      */
@@ -124,7 +125,7 @@ class LocationRepository
                 $this->db->run('INSERT INTO `nx_product_locations` (`product_id`, `location_id`, `integration_id`, `provisioning_config`, `is_active`, `sort_order`, `created_at`, `updated_at`)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     ON DUPLICATE KEY UPDATE `integration_id` = VALUES(`integration_id`), `provisioning_config` = VALUES(`provisioning_config`),
-                        `is_active` = VALUES(`is_active`), `sort_order` = VALUES(`sort_order`), `updated_at` = VALUES(`updated_at`)', [
+                        `is_active` = VALUES(`is_active`), `sort_order` = VALUES(`sort_order`), `is_auto` = 0, `updated_at` = VALUES(`updated_at`)', [
                     $productId, $offer['location_id'], $offer['integration_id'], $config, $offer['is_active'] ? 1 : 0, $offer['sort_order'], $now, $now,
                 ]);
             }

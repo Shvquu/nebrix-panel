@@ -51,6 +51,39 @@ product. A game server package therefore uses the product's panel in every
 location and sets the **location ID** of the node location instead. For
 another panel, create a separate product.
 
+### Game server locations from Pterodactyl
+
+Instead of assigning locations to every game server product by hand, switch
+on **Admin → Sales → Locations → Game server locations from Pterodactyl**
+(*Switch on and synchronise*; setting `locations.pterodactyl_sync`, off by
+default). Class `Nebrix\Catalog\Location\PterodactylLocationSync`,
+scheduler task `locations.pterodactyl` (hourly) and *Synchronise now*:
+
+- For every enabled Pterodactyl integration it reads the locations and the
+  nodes of the panel. Each panel location becomes a location here once
+  (`nx_locations.integration_id` + `external_id`, code
+  `ptero<integration>-<short>`, name = description or short code, country
+  from the short code such as `de-fsn` / `fi-hel` / `nl1`, else Germany).
+  Name, country, city, description, order and *active* are the admin's
+  afterwards – the synchronisation never overwrites them; an inactive
+  location is not offered.
+- Every game server product of that panel (not archived) offers each panel
+  location with at least one node **outside maintenance mode**, with the
+  panel location as placement value (`location_id`), marked
+  `nx_product_locations.is_auto`. New products get their locations at the
+  next run.
+- A location that loses its last usable node or disappears from the panel
+  is no longer offered (assignment inactive); orders and services keep it.
+  It is offered again when a node becomes usable.
+- Saving a product's locations by hand takes the product over: the
+  synchronisation leaves it alone (`is_auto = 0`). The product's location
+  page offers *Take over from Pterodactyl again*.
+- An unreachable panel is reported (flash message, scheduler result) and
+  its offers stay unchanged.
+- Audit log: `locations.pterodactyl_sync` (switched on/off),
+  `locations.pterodactyl_synced`, `product.locations_automatic`.
+- Migration `2026_12_18_000210_pterodactyl_locations` (additive).
+
 ## Ordering
 
 - The shop cards list the locations with their flags; the order page shows
