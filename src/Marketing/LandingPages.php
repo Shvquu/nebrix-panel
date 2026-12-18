@@ -24,8 +24,8 @@ class LandingPages
      * expect. Every other address is also checked against the route table.
      */
     public const RESERVED = [
-        'about', 'account', 'admin', 'api', 'assets', 'blog', 'branding', 'cancel-contract', 'dashboard', 'email', 'favicon',
-        'health', 'index', 'invoices', 'login', 'logout', 'media', 'newsletter', 'orders', 'password', 'products', 'r', 'ratgeber', 'register',
+        'about', 'account', 'admin', 'agb', 'api', 'assets', 'blog', 'branding', 'cancel-contract', 'dashboard', 'datenschutz', 'email', 'favicon',
+        'health', 'impressum', 'index', 'invoices', 'login', 'logout', 'media', 'newsletter', 'orders', 'password', 'products', 'r', 'ratgeber', 'register',
         'reviews', 'robots', 'services', 'sitemap', 'status', 'store', 'tickets', 'transactions', 'two-factor', 'uploads',
         'webhooks', 'withdraw-contract',
     ];

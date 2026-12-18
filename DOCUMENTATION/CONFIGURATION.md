@@ -65,6 +65,12 @@ Admin → Settings groups the following settings. All changes are audit-logged (
 ### General
 Company name, address, contact/support e-mail, phone, VAT ID, website, legal URLs (terms, privacy, imprint), default and available languages (English, German), default currency, time zone, date and time format.
 
+### Legal texts (`/admin/legal`, permission `settings.general`)
+
+Imprint, privacy policy and terms and conditions as own pages: `/impressum`, `/datenschutz`, `/agb` (settings `legal.imprint_text`, `legal.privacy_text`, `legal.terms_text`, Markdown, max. 100,000 characters, saves are audit-logged as `settings.legal_text_updated`). A page is online while its text is not empty, also with the website switched off, and shows "Last updated" (time of the last save). Its address then replaces the external legal URL of Settings → General everywhere the panel links to it (website footer, registration, cart and order, status page, auth pages); without a text the external URL is used. The pages are listed in the sitemap and allowed in robots.txt.
+
+For a new installation the imprint form offers a draft (§ 5 DDG) from the company details; texts that still contain its `[placeholders]` are refused. The panel does not write privacy policies or terms: paste texts from a generator or a lawyer.
+
 Language: signed-in users see their profile language; visitors who are not signed in see their browser's preferred language (`Accept-Language`) if it is one of the available languages, otherwise the default language. New accounts keep the language they registered in, and receipts for declarations of guests are sent in the language of the form. Texts stored on invoices (line descriptions) are written in the customer's language.
 
 ### Authentication

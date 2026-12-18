@@ -1,0 +1,17 @@
+{% extends 'layouts/website.twig' %}
+{% import 'macros/icons.twig' as i %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block content %}
+<section class="site-banner site-legal-banner">
+    <div class="site-container site-narrow">
+        <span class="site-icon-tile site-icon-lg">{{ i.icon(kind == 'privacy' ? 'shield-check' : (kind == 'terms' ? 'file-text' : 'info')) }}</span>
+        <h1>{{ page_title }}</h1>
+        {% if updated_at %}<p class="site-muted site-small">{{ 'Last updated: :date'|t({date: updated_at|d}) }}</p>{% endif %}
+    </div>
+</section>
+<section class="site-section site-section-tight">
+    <div class="site-container site-narrow">
+        <div class="site-markdown site-legal">{{ body }}</div>
+    </div>
+</section>
+{% endblock %}

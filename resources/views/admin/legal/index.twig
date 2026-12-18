@@ -1,0 +1,35 @@
+{% extends 'layouts/admin.twig' %}
+{% block title %}{{ 'Legal texts'|t }}{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>{{ 'Legal texts'|t }}</h1>
+    <p class="muted">{{ 'Imprint, privacy policy and terms as pages of your website. A page is online as soon as its text is saved, also when the website is switched off.'|t }}</p></div></div>
+
+<div class="alert alert-info">
+    {{ 'The panel does not write legal texts for you. Create them with a generator or a lawyer (e.g. for online shops and hosting) and paste them here. Markdown: ## heading, **bold**, - list, [link text](https://…); HTML is shown as text.'|t }}
+</div>
+
+{% for kind, page in texts %}
+<form method="post" action="/admin/legal/{{ kind }}" id="legal-{{ kind }}" novalidate>
+    {{ csrf_field() }}
+    <div class="card mt-2">
+        <div class="card-header">
+            <h2>{{ page.title|t }} <code class="small">{{ page.path }}</code></h2>
+            {% if page.text %}<span class="badge badge-success">{{ 'online'|t }}</span> <a class="btn btn-sm btn-outline" href="{{ page.path }}" target="_blank" rel="noopener">{{ 'Open page'|t }}</a>{% else %}<span class="badge badge-neutral">{{ 'not set'|t }}</span>{% endif %}
+        </div>
+        <div class="card-body">
+            {% if page.draft %}<div class="alert alert-warning">{{ 'Suggestion from your company details (Settings → General). Fill in the parts in [brackets], check everything and save – only then is the page online.'|t }}</div>{% endif %}
+            <div class="form-row">
+                <label for="legal-text-{{ kind }}">{{ 'Text (Markdown)'|t }}</label>
+                <textarea id="legal-text-{{ kind }}" name="text" class="mono" rows="{{ page.text or page.draft ? 18 : 10 }}" maxlength="{{ max_length }}">{{ page.text ?: page.draft }}</textarea>
+            </div>
+            <p class="small muted">
+                {% if page.updated_at %}{{ 'Last changed: :date'|t({date: page.updated_at|dt}) }}. {% endif %}
+                {% if page.external_url %}{{ page.text ? 'This page replaces the external address :url.'|t({url: page.external_url}) : 'Until a text is saved, links lead to the external address :url.'|t({url: page.external_url}) }}{% endif %}
+                {{ 'Saving an empty text takes the page offline.'|t }}
+            </p>
+        </div>
+        <div class="card-footer"><button class="btn btn-primary" type="submit">{{ 'Save'|t }}</button></div>
+    </div>
+</form>
+{% endfor %}
+{% endblock %}

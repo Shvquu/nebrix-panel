@@ -16,6 +16,7 @@ use Nebrix\Marketing\LandingPages;
 use Nebrix\Marketing\MediaStore;
 use Nebrix\Marketing\Seo;
 use Nebrix\Settings\SettingsRepository;
+use Nebrix\Website\LegalPages;
 use Nebrix\Website\WebsiteCatalog;
 
 /**
@@ -41,6 +42,7 @@ final class SeoController extends Controller
         private readonly MediaStore $media,
         private readonly Connection $db,
         private readonly HoloBlog $holo,
+        private readonly LegalPages $legal,
     ) {
     }
 
@@ -84,6 +86,11 @@ final class SeoController extends Controller
             }
             foreach ($posts as $post) {
                 $urls[] = ['/blog/' . $post['slug'], max($post['published_at'], $post['updated_at'])];
+            }
+        }
+        foreach (array_keys(LegalPages::PAGES) as $kind) {
+            if ($this->legal->exists($kind)) {
+                $urls[] = [LegalPages::path($kind), $this->legal->updatedAt($kind)];
             }
         }
         if ($this->holo->enabled()) {
@@ -133,6 +140,12 @@ final class SeoController extends Controller
             }
         }
         $lines[] = 'Allow: /status';
+        // Legal pages are public also without the website.
+        foreach (array_keys(LegalPages::PAGES) as $kind) {
+            if ($this->legal->exists($kind)) {
+                $lines[] = 'Allow: ' . LegalPages::path($kind) . '$';
+            }
+        }
         foreach (self::PRIVATE_AREAS as $path) {
             $lines[] = 'Disallow: ' . $path;
         }

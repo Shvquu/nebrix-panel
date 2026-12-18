@@ -73,6 +73,7 @@ final class AdminNavigation extends Navigation
             ]],
             ['key' => 'configuration', 'label' => 'Configuration', 'items' => [
                 ['label' => 'General', 'href' => '/admin/settings/general', 'icon' => 'settings', 'when' => $this->can('settings.general')],
+                ['label' => 'Legal texts', 'href' => '/admin/legal', 'icon' => 'file-text', 'when' => $this->can('settings.general')],
                 ['label' => 'Branding', 'href' => '/admin/settings/branding', 'icon' => 'palette', 'when' => $this->can('settings.branding')],
                 ['label' => 'Marketing', 'href' => '/admin/settings/marketing', 'icon' => 'trending-up', 'when' => $this->can('settings.branding')],
                 ['label' => 'E-mail', 'href' => '/admin/settings/email', 'icon' => 'mail', 'when' => $this->can('settings.email')],

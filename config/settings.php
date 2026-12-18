@@ -29,9 +29,14 @@ $settings = [
     'general.timezone' => ['group' => 'general', 'type' => 'string', 'default' => 'Europe/Berlin', 'label' => 'Time zone', 'rules' => 'required|timezone'],
     'general.date_format' => ['group' => 'general', 'type' => 'select', 'default' => 'd.m.Y', 'label' => 'Date format', 'options' => ['d.m.Y' => '31.12.2026', 'Y-m-d' => '2026-12-31', 'm/d/Y' => '12/31/2026', 'd/m/Y' => '31/12/2026']],
     'general.time_format' => ['group' => 'general', 'type' => 'select', 'default' => 'H:i', 'label' => 'Time format', 'options' => ['H:i' => '23:59', 'h:i A' => '11:59 PM']],
-    'general.terms_url' => ['group' => 'general', 'type' => 'url', 'default' => '', 'label' => 'Terms and conditions URL'],
-    'general.privacy_url' => ['group' => 'general', 'type' => 'url', 'default' => '', 'label' => 'Privacy policy URL'],
-    'general.imprint_url' => ['group' => 'general', 'type' => 'url', 'default' => '', 'label' => 'Imprint URL'],
+    'general.terms_url' => ['group' => 'general', 'type' => 'url', 'default' => '', 'label' => 'Terms and conditions URL', 'help' => 'External address; not needed when the terms are written under Configuration → Legal texts.'],
+    'general.privacy_url' => ['group' => 'general', 'type' => 'url', 'default' => '', 'label' => 'Privacy policy URL', 'help' => 'External address; not needed when the privacy policy is written under Configuration → Legal texts.'],
+    'general.imprint_url' => ['group' => 'general', 'type' => 'url', 'default' => '', 'label' => 'Imprint URL', 'help' => 'External address; not needed when the imprint is written under Configuration → Legal texts.'],
+    // Own legal pages (/impressum, /datenschutz, /agb), edited under Admin → Configuration → Legal texts
+    // (not on a settings page). A text replaces the external address above.
+    'legal.imprint_text' => ['group' => 'legal', 'type' => 'text', 'default' => '', 'label' => 'Imprint'],
+    'legal.privacy_text' => ['group' => 'legal', 'type' => 'text', 'default' => '', 'label' => 'Privacy policy'],
+    'legal.terms_text' => ['group' => 'legal', 'type' => 'text', 'default' => '', 'label' => 'Terms and conditions'],
 
     // ------------------------------------------------- registration & security
     'auth.registration_enabled' => ['group' => 'auth', 'type' => 'bool', 'default' => true, 'label' => 'Allow new customer registrations'],
