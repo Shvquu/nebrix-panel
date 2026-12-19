@@ -97,7 +97,7 @@ class TcpProbe
     {
         if (function_exists('socket_import_stream')) {
             $socket = @socket_import_stream($stream);
-            if ($socket !== false && $socket !== null) {
+            if ($socket !== false) {
                 $code = @socket_get_option($socket, SOL_SOCKET, SO_ERROR);
                 if (is_int($code) && $code !== 0) {
                     return self::message(socket_strerror($code));
