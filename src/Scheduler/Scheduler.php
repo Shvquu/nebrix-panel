@@ -80,6 +80,7 @@ class Scheduler
         private readonly \Nebrix\Discord\Announce\AnnounceTasks $discordAnnounce,
         private readonly \Nebrix\Community\WhatsAppPosts $whatsappPosts,
         private readonly \Nebrix\Catalog\Location\PterodactylLocationSync $pterodactylLocations,
+        private readonly \Nebrix\Status\StatusMonitors $statusMonitors,
     ) {
     }
 
@@ -117,6 +118,13 @@ class Scheduler
 
                 return sprintf('%d maintenance window(s) started, %d completed', $result['started'], $result['completed']);
             }],
+            // TCP monitors of the status page; each monitor has its own interval (1–5 minutes).
+            'status.monitors' => [1, function (): string {
+                $result = $this->statusMonitors->runDue();
+
+                return sprintf('%d monitor(s) checked, %d up, %d down, %d changed state', $result['checked'], $result['up'], $result['down'], $result['changed']);
+            }],
+            'status.monitor_history' => [1440, fn (): string => sprintf('%d old uptime day(s) removed', $this->statusMonitors->purgeHistory())],
             'services.package_changes' => [15, function (): string {
                 $result = $this->serviceChanges->process();
 

@@ -267,6 +267,12 @@ return static function (Router $r): void {
             $r->get('/status/components/{id:\d+}', [Admin\StatusController::class, 'editComponent']);
             $r->post('/status/components/{id:\d+}', [Admin\StatusController::class, 'updateComponent']);
             $r->post('/status/components/{id:\d+}/delete', [Admin\StatusController::class, 'deleteComponent']);
+            $r->get('/status/monitors/create', [Admin\StatusController::class, 'monitorForm']);
+            $r->post('/status/monitors', [Admin\StatusController::class, 'saveMonitor']);
+            $r->get('/status/monitors/{id:\d+}', [Admin\StatusController::class, 'editMonitor']);
+            $r->post('/status/monitors/{id:\d+}', [Admin\StatusController::class, 'updateMonitor']);
+            $r->post('/status/monitors/{id:\d+}/check', [Admin\StatusController::class, 'checkMonitor']);
+            $r->post('/status/monitors/{id:\d+}/delete', [Admin\StatusController::class, 'deleteMonitor']);
             $r->get('/status/incidents/create', [Admin\StatusController::class, 'createIncident']);
             $r->post('/status/incidents', [Admin\StatusController::class, 'storeIncident']);
             $r->get('/status/incidents/{id:\d+}', [Admin\StatusController::class, 'showIncident']);

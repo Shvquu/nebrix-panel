@@ -157,6 +157,10 @@ class Seo
                 $sameAs[] = $url;
             }
         }
+        // The social media profiles of the footer belong to the company, too.
+        foreach ((new \Nebrix\Website\SocialLinks($this->settings))->links() as $link) {
+            $sameAs[] = $link['url'];
+        }
 
         return [
             '@type' => 'Organization',

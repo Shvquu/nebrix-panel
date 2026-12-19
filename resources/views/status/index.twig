@@ -3,6 +3,7 @@
 {% block content %}
 {% set state_labels = {operational: 'All systems operational', maintenance: 'Maintenance in progress', degraded: 'Some systems are degraded', partial_outage: 'Partial outage', major_outage: 'Major outage'} %}
 {% set component_labels = {operational: 'Operational', maintenance: 'Maintenance', degraded: 'Degraded performance', partial_outage: 'Partial outage', major_outage: 'Major outage'} %}
+{% set dec = locale == 'de' ? ',' : '.' %}{% set th = locale == 'de' ? '.' : ',' %}
 {% set status_labels = {investigating: 'Investigating', identified: 'Identified', monitoring: 'Monitoring', resolved: 'Resolved', scheduled: 'Scheduled', in_progress: 'In progress', completed: 'Completed'} %}
 
 <section class="st-hero st-{{ status.state }}">
@@ -32,8 +33,20 @@
         <ul class="st-components">
             {% for c in components %}
             <li class="st-component">
-                <div><strong>{{ c.name }}</strong>{% if c.description %}<div class="small muted">{{ c.description }}</div>{% endif %}</div>
-                <span class="st-state st-state-{{ c.effective_status }}"><span class="st-dot" aria-hidden="true"></span>{{ component_labels[c.effective_status]|t }}</span>
+                <div class="st-component-head">
+                    <div><strong>{{ c.name }}</strong>{% if c.description %}<div class="small muted">{{ c.description }}</div>{% endif %}</div>
+                    <span class="st-state st-state-{{ c.effective_status }}"><span class="st-dot" aria-hidden="true"></span>{{ component_labels[c.effective_status]|t }}</span>
+                </div>
+                {% if c.uptime %}
+                <div class="st-uptime" role="img" aria-label="{{ 'Uptime in the last 90 days: :percent %'|t({percent: c.uptime.percent|number_format(2, dec, th)}) }}">
+                    {% for d in c.uptime.days %}<span class="st-bar st-bar-{{ d.level }}" title="{{ d.day|d }}: {{ d.percent is null ? 'No data'|t : d.percent|number_format(2, dec, th) ~ ' %' }}"></span>{% endfor %}
+                </div>
+                <div class="st-uptime-legend small muted">
+                    <span class="st-uptime-from" data-long="{{ '90 days ago'|t }}" data-short="{{ '30 days ago'|t }}"></span>
+                    <span>{{ ':percent % uptime'|t({percent: c.uptime.percent is null ? '–' : c.uptime.percent|number_format(2, dec, th)}) }}</span>
+                    <span>{{ 'Today'|t }}</span>
+                </div>
+                {% endif %}
             </li>
             {% endfor %}
         </ul>

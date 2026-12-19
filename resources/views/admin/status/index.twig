@@ -31,16 +31,44 @@
 </div>
 
 <div class="card mt-2">
+    <div class="card-header"><h2>{{ 'Monitors (TCP ports)'|t }}</h2>{% if components is not empty %}<a class="btn btn-sm btn-outline" href="/admin/status/monitors/create">{{ 'New monitor'|t }}</a>{% endif %}</div>
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th>{{ 'Name'|t }}</th><th>{{ 'Component'|t }}</th><th>{{ 'Target'|t }}</th><th>{{ 'State'|t }}</th><th>{{ 'Last check'|t }}</th><th></th></tr></thead>
+        <tbody>
+        {% for m in monitors %}
+            <tr>
+                <td><strong>{{ m.name }}</strong>{% if not m.is_enabled %} <span class="badge badge-neutral">{{ 'disabled'|t }}</span>{% endif %}<div class="small muted">{{ m.interval_minutes == 1 ? 'every minute'|t : 'every :n minutes'|t({n: m.interval_minutes}) }}</div></td>
+                <td>{{ m.component_name }}</td>
+                <td class="nowrap"><code>{{ ':' in m.host ? '[' ~ m.host ~ ']' : m.host }}:{{ m.port }}</code></td>
+                <td>
+                    {% if not m.is_enabled %}<span class="badge badge-neutral">{{ 'Off'|t }}</span>
+                    {% elseif m.state == 'up' %}<span class="badge badge-success">{{ 'Up'|t }}</span>{% if m.consecutive_failures > 0 %}<div class="small muted">{{ ':n failed check(s) in a row'|t({n: m.consecutive_failures}) }}</div>{% endif %}
+                    {% elseif m.state == 'down' %}<span class="badge badge-danger">{{ 'Down'|t }}</span>{% if m.state_changed_at %}<div class="small muted">{{ 'since'|t }} {{ m.state_changed_at|dt }}</div>{% endif %}
+                    {% else %}<span class="badge badge-neutral">{{ 'Waiting for the first check'|t }}</span>{% endif %}
+                    {% if m.last_error and m.consecutive_failures > 0 %}<div class="small text-danger">{{ m.last_error|t }}</div>{% endif %}
+                </td>
+                <td class="small nowrap">{% if m.last_checked_at %}{{ m.last_checked_at|dt }}{% if m.last_latency_ms is not null %}<div class="muted">{{ m.last_latency_ms }} ms</div>{% endif %}{% else %}–{% endif %}</td>
+                <td class="actions nowrap">
+                    <form method="post" action="/admin/status/monitors/{{ m.id }}/check" class="inline">{{ csrf_field() }}<button class="btn btn-sm btn-outline" type="submit">{{ 'Check now'|t }}</button></form>
+                    <a class="btn btn-sm btn-outline" href="/admin/status/monitors/{{ m.id }}">{{ 'Edit'|t }}</a>
+                </td>
+            </tr>
+        {% else %}{{ nxe.row(6, {icon: 'pulse', title: 'No monitors yet. Add the TCP ports of your servers (e.g. game server, SSH, web or mail server); they are checked every 1–5 minutes and set the state of their component automatically.'|t}) }}{% endfor %}
+        </tbody>
+    </table></div>
+</div>
+
+<div class="card mt-2">
     <div class="card-header"><h2>{{ 'Components'|t }}</h2><a class="btn btn-sm btn-outline" href="/admin/status/components/create">{{ 'New component'|t }}</a></div>
     <div class="table-wrap"><table class="table">
-        <thead><tr><th>{{ 'Name'|t }}</th><th>{{ 'Group'|t }}</th><th>{{ 'Shown as'|t }}</th><th>{{ 'Integration'|t }}</th><th></th></tr></thead>
+        <thead><tr><th>{{ 'Name'|t }}</th><th>{{ 'Group'|t }}</th><th>{{ 'Shown as'|t }}</th><th>{{ 'Integration / monitors'|t }}</th><th></th></tr></thead>
         <tbody>
         {% for c in components %}
             <tr>
                 <td><strong>{{ c.name }}</strong>{% if not c.is_visible %} <span class="badge badge-neutral">{{ 'hidden'|t }}</span>{% endif %}{% if c.description %}<div class="small muted">{{ c.description }}</div>{% endif %}</td>
                 <td>{{ c.group_name ?? '–' }}</td>
                 <td><span class="badge badge-sentence {{ component_classes[c.effective_status] }}">{{ component_labels[c.effective_status]|t }}</span>{% if c.effective_status != c.status %}<div class="small muted">{{ 'Set:'|t }} {{ component_labels[c.status]|t }}</div>{% endif %}</td>
-                <td class="small">{{ c.integration_name ?? '–' }}</td>
+                <td class="small">{{ c.integration_name ?? '–' }}{% if c.monitors_total > 0 %}<div class="muted">{{ ':n monitor(s)'|t({n: c.monitors_total}) }}{% if c.monitors_down > 0 %}, <span class="text-danger">{{ ':n down'|t({n: c.monitors_down}) }}</span>{% endif %}</div>{% endif %}</td>
                 <td class="actions"><a class="btn btn-sm btn-outline" href="/admin/status/components/{{ c.id }}">{{ 'Edit'|t }}</a></td>
             </tr>
         {% else %}{{ nxe.row(5, {icon: 'pulse', title: 'No components yet. Add the parts of your offer customers care about, e.g. "Cloud servers Falkenstein", "Webhosting", "Customer area".'|t}) }}{% endfor %}

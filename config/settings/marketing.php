@@ -14,6 +14,20 @@ return [
     'seo.home_description' => ['group' => 'seo', 'type' => 'text', 'default' => '', 'label' => 'Meta description of the start page (empty = default text)', 'rules' => 'nullable|string|max:320', 'help' => 'Shown by search engines below the title; about 150 characters.'],
     'seo.same_as' => ['group' => 'seo', 'type' => 'text', 'default' => '', 'label' => 'Profiles of your company (one https:// address per line)', 'rules' => 'nullable|string|max:2000|regex:#^(https://[^\s<>"]{3,300}\s*)*$#', 'help' => 'E.g. your pages on LinkedIn, X or Trustpilot; included in the structured data of the start page.'],
 
+    // ----------------------------------------------------------- social media
+    // Profiles linked with their icons in the footer (Nebrix\Website\SocialLinks); empty = not shown.
+    'social.discord' => ['group' => 'social', 'type' => 'url', 'default' => '', 'label' => 'Discord server (invite link)', 'rules' => \Nebrix\Website\SocialLinks::rule('discord'), 'help' => 'E.g. https://discord.gg/abc123 – use an invite link that does not expire.'],
+    'social.youtube' => ['group' => 'social', 'type' => 'url', 'default' => '', 'label' => 'YouTube', 'rules' => \Nebrix\Website\SocialLinks::rule('youtube'), 'help' => 'E.g. https://www.youtube.com/@nebrix'],
+    'social.x' => ['group' => 'social', 'type' => 'url', 'default' => '', 'label' => 'X (Twitter)', 'rules' => \Nebrix\Website\SocialLinks::rule('x'), 'help' => 'E.g. https://x.com/nebrix'],
+    'social.instagram' => ['group' => 'social', 'type' => 'url', 'default' => '', 'label' => 'Instagram', 'rules' => \Nebrix\Website\SocialLinks::rule('instagram'), 'help' => 'E.g. https://www.instagram.com/nebrix'],
+    'social.tiktok' => ['group' => 'social', 'type' => 'url', 'default' => '', 'label' => 'TikTok', 'rules' => \Nebrix\Website\SocialLinks::rule('tiktok'), 'help' => 'E.g. https://www.tiktok.com/@nebrix'],
+    'social.twitch' => ['group' => 'social', 'type' => 'url', 'default' => '', 'label' => 'Twitch', 'rules' => \Nebrix\Website\SocialLinks::rule('twitch')],
+    'social.facebook' => ['group' => 'social', 'type' => 'url', 'default' => '', 'label' => 'Facebook', 'rules' => \Nebrix\Website\SocialLinks::rule('facebook')],
+    'social.threads' => ['group' => 'social', 'type' => 'url', 'default' => '', 'label' => 'Threads', 'rules' => \Nebrix\Website\SocialLinks::rule('threads')],
+    'social.bluesky' => ['group' => 'social', 'type' => 'url', 'default' => '', 'label' => 'Bluesky', 'rules' => \Nebrix\Website\SocialLinks::rule('bluesky')],
+    'social.reddit' => ['group' => 'social', 'type' => 'url', 'default' => '', 'label' => 'Reddit', 'rules' => \Nebrix\Website\SocialLinks::rule('reddit')],
+    'social.github' => ['group' => 'social', 'type' => 'url', 'default' => '', 'label' => 'GitHub', 'rules' => \Nebrix\Website\SocialLinks::rule('github')],
+
     // ------------------------------------------------------------------- blog
     'blog.enabled' => ['group' => 'blog', 'type' => 'bool', 'default' => false, 'label' => 'Show the blog on the website', 'help' => 'Adds /blog, the news feed /blog/feed.xml and a link in the navigation. Posts are written in Marketing → Blog.'],
     'blog.per_page' => ['group' => 'blog', 'type' => 'int', 'default' => 10, 'label' => 'Posts per page', 'rules' => 'required|int|min:3|max:50'],

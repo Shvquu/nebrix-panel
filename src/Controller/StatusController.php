@@ -46,7 +46,13 @@ final class StatusController extends Controller
         $components = [];
         foreach ($overview['groups'] as $group => $items) {
             foreach ($items as $component) {
-                $components[] = ['name' => (string) $component['name'], 'group' => $group !== '' ? $group : null, 'status' => (string) $component['effective_status']];
+                $components[] = [
+                    'name' => (string) $component['name'],
+                    'group' => $group !== '' ? $group : null,
+                    'status' => (string) $component['effective_status'],
+                    // Share of successful TCP checks in the last 90 days (null without monitors).
+                    'uptime_90d' => $component['uptime']['percent'] ?? null,
+                ];
             }
         }
         $response = Response::json([

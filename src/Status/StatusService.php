@@ -16,8 +16,9 @@ use Nebrix\View\Translator;
  * maintenance announcements with a timeline of updates.
  *
  * The state of a component is the worst of: the state set by staff, an
- * ongoing maintenance or published incident that affects it, and a failed
- * health check of a linked integration.
+ * ongoing maintenance or published incident that affects it, a failed
+ * health check of a linked integration and its TCP monitors (StatusMonitors:
+ * some down = partial outage, all down = major outage).
  */
 class StatusService
 {
@@ -51,6 +52,7 @@ class StatusService
         private readonly Config $config,
         private readonly \Nebrix\Settings\SettingsRepository $settings,
         private readonly ?StatusSubscriptions $subscriptions = null,
+        private readonly ?StatusMonitors $monitors = null,
     ) {
     }
 
@@ -119,6 +121,11 @@ class StatusService
         usort($upcoming, static fn (array $a, array $b): int => strcmp((string) $a['starts_at'], (string) $b['starts_at']));
 
         $components = $this->components(true, $active);
+        $uptime = $this->monitors?->uptime(array_map(static fn (array $c): int => (int) $c['id'], $components)) ?? [];
+        foreach ($components as &$component) {
+            $component['uptime'] = $uptime[(int) $component['id']] ?? null;
+        }
+        unset($component);
         $groups = [];
         $state = self::OPERATIONAL;
         foreach ($components as $component) {
@@ -160,14 +167,22 @@ class StatusService
         $active ??= $this->incidents('i.`is_published` = 1 AND i.`resolved_at` IS NULL', []);
         $now = $this->clock->nowString();
         $rows = $this->db->fetchAll(
-            'SELECT c.*, g.`name` AS integration_name, g.`health_status`, g.`is_enabled` AS integration_enabled
-               FROM `nx_status_components` c LEFT JOIN `nx_integrations` g ON g.`id` = c.`integration_id`'
+            'SELECT c.*, g.`name` AS integration_name, g.`health_status`, g.`is_enabled` AS integration_enabled,
+                    COALESCE(m.`total`, 0) AS monitors_total, COALESCE(m.`down`, 0) AS monitors_down
+               FROM `nx_status_components` c LEFT JOIN `nx_integrations` g ON g.`id` = c.`integration_id`
+               LEFT JOIN (SELECT `component_id`, COUNT(*) AS `total`, SUM(`state` = \'down\') AS `down` FROM `nx_status_monitors` WHERE `is_enabled` = 1 GROUP BY `component_id`) m ON m.`component_id` = c.`id`'
             . ($visibleOnly ? ' WHERE c.`is_visible` = 1' : '') . ' ORDER BY c.`sort_order`, c.`name`',
         );
         foreach ($rows as &$row) {
             $state = in_array($row['status'], self::COMPONENT_STATES, true) ? (string) $row['status'] : self::OPERATIONAL;
             if ($row['integration_id'] !== null && (bool) $row['integration_enabled'] && in_array($row['health_status'], ['degraded', 'down'], true)) {
                 $state = self::worse($state, self::DEGRADED);
+            }
+            // TCP monitors (StatusMonitors): some down = partial outage, all down = major outage.
+            $row['monitors_total'] = (int) $row['monitors_total'];
+            $row['monitors_down'] = (int) $row['monitors_down'];
+            if ($row['monitors_down'] > 0) {
+                $state = self::worse($state, $row['monitors_down'] >= $row['monitors_total'] ? self::MAJOR_OUTAGE : self::PARTIAL_OUTAGE);
             }
             foreach ($active as $incident) {
                 if (!in_array((int) $row['id'], $incident['component_ids'], true)) {
@@ -226,6 +241,7 @@ class StatusService
     public function deleteComponent(int $id, int $actorId, ?string $ip): void
     {
         $this->db->transaction(function () use ($id): void {
+            $this->monitors?->deleteForComponent($id);
             $this->db->run('DELETE FROM `nx_status_incident_components` WHERE `component_id` = ?', [$id]);
             $this->db->run('DELETE FROM `nx_status_components` WHERE `id` = ?', [$id]);
         });
