@@ -55,6 +55,8 @@ class InAppNotifications
         'staff_fraud_review' => ['title' => 'Order :number is held for fraud review', 'icon' => 'shield'],
         'staff_addon_setup' => ['title' => 'Add-on “:addon” is waiting for manual setup', 'icon' => 'plug'],
         'staff_whatsapp_post' => ['title' => 'Ready to post in WhatsApp: :title', 'icon' => 'bell'],
+        'staff_monitor_down' => ['title' => 'Monitor “:name” is down', 'icon' => 'alert'],
+        'staff_monitor_up' => ['title' => 'Monitor “:name” is reachable again', 'icon' => 'pulse'],
     ];
 
     /**
@@ -88,6 +90,8 @@ class InAppNotifications
         'staff_fraud_review' => \Nebrix\Authorization\Permission::ORDERS_VIEW,
         'staff_addon_setup' => \Nebrix\Authorization\Permission::SERVICES_VIEW,
         'staff_whatsapp_post' => \Nebrix\Authorization\Permission::WHATSAPP_POST,
+        'staff_monitor_down' => \Nebrix\Authorization\Permission::STATUS_MANAGE,
+        'staff_monitor_up' => \Nebrix\Authorization\Permission::STATUS_MANAGE,
     ];
 
     public function __construct(

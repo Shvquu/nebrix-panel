@@ -1,0 +1,27 @@
+{% extends 'layouts/admin.twig' %}
+{% import 'macros/forms.twig' as f %}
+{% block title %}{{ monitor ? 'Edit monitor'|t : 'New monitor'|t }}{% endblock %}
+{% block content %}
+{% set m = monitor %}
+<div class="page-header"><div><h1>{{ monitor ? 'Edit monitor'|t : 'New monitor'|t }}</h1><p class="muted"><a href="/admin/status">&larr; {{ 'Status page'|t }}</a></p></div></div>
+<form method="post" action="{{ m ? '/admin/status/monitors/' ~ m.id : '/admin/status/monitors' }}" class="card" novalidate>
+    {{ csrf_field() }}
+    <div class="card-body">
+        <p class="muted">{{ 'The panel connects to the TCP port (e.g. 25565 for Minecraft, 22 for SSH, 443 for a website). If the port does not accept connections, the component is shown as an outage on the status page. Host and port are not shown publicly.'|t }}</p>
+    </div>
+    <div class="card-body form-grid">
+        {{ f.select('component_id', 'Component', components, component_id, {help: 'Shown on the status page with the result of this check.'}) }}
+        {{ f.input('name', 'Name', m.name ?? '', 'text', {required: true, maxlength: 100, help: 'Internal, e.g. "Node FSN-1 Wings" or "Mail server SMTP".'}) }}
+        {{ f.input('host', 'Host name or IP address', m.host ?? '', 'text', {required: true, maxlength: 253, placeholder: 'node1.example.com', autocomplete: 'off', spellcheck: 'false'}) }}
+        {{ f.input('port', 'TCP port', m.port ?? '', 'number', {required: true, min: 1, max: 65535}) }}
+        {{ f.select('interval_minutes', 'Check every', {'1': 'minute', '2': '2 minutes', '3': '3 minutes', '4': '4 minutes', '5': '5 minutes'}, m.interval_minutes ?? 1) }}
+        {{ f.input('timeout_seconds', 'Timeout (seconds)', m.timeout_seconds ?? 5, 'number', {required: true, min: 1, max: 30}) }}
+        {{ f.input('failure_threshold', 'Outage after … failed checks in a row', m.failure_threshold ?? 2, 'number', {required: true, min: 1, max: 10, help: '2 or more avoids a false alarm when a single check is lost.'}) }}
+    </div>
+    <div class="card-body">{{ f.checkbox('is_enabled', 'Monitor enabled', m ? m.is_enabled : true) }}</div>
+    <div class="card-footer form-actions"><button class="btn btn-primary" type="submit">{{ 'Save'|t }}</button></div>
+</form>
+{% if m %}
+<form method="post" action="/admin/status/monitors/{{ m.id }}/delete" class="mt-2" data-confirm="{{ 'Delete this monitor and its uptime history?'|t }}">{{ csrf_field() }}<button class="btn btn-sm btn-outline text-danger" type="submit">{{ 'Delete monitor'|t }}</button></form>
+{% endif %}
+{% endblock %}

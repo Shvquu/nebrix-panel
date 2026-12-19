@@ -47,6 +47,8 @@ final class TwigExtension extends AbstractExtension
 
                 return $holo->enabled() ? ($holo->label() ?: $this->view->translator()->translate('Guides')) : '';
             }),
+            // Social media profiles for the footer (Settings → Marketing → Social media).
+            new TwigFunction('social_links', fn (): array => (new \Nebrix\Website\SocialLinks($this->view->settings()))->links()),
             new TwigFunction('wallet_url', static fn (bool $topUp = false): string => $topUp ? \Nebrix\Shell\WalletLink::TOP_UP_URL : \Nebrix\Shell\WalletLink::URL),
         ];
     }

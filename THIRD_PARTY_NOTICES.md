@@ -8,6 +8,7 @@ Besides the Composer dependencies listed in `composer.lock`, the following compo
 | pako (bundled with noVNC) | as shipped with noVNC 1.7.0 | MIT (`public/assets/vendor/novnc/vendor/pako/LICENSE`) | `public/assets/vendor/novnc/vendor/pako` | same package |
 | Inter (variable font) | 4.1 | SIL Open Font License 1.1 (`public/assets/fonts/critical/LICENSE.txt`) | `public/assets/fonts/critical/InterVariable.woff2` | `web/InterVariable.woff2` and `LICENSE.txt` of the release archive `Inter-4.1.zip` (github.com/rsms/inter/releases), unmodified |
 | Lucide icons (path data only) | main branch, December 2026 | ISC (text below) | `resources/views/macros/icons.twig` | github.com/lucide-icons/lucide, `icons/<name>.svg`; only the path data of the icons in use was copied into the Twig macro (stroke width 1.75 instead of 2) |
+| Simple Icons (path data only) | 16.41.0 | CC0-1.0 (public domain) | `resources/views/macros/social.twig` | npm package simple-icons, `icons/<name>.svg`; only the path data of the social network icons in use. The brand names and logos remain trademarks of their owners and are only used to link to the company's profiles. |
 
 The files are unmodified copies of the published package. To update, download the new version from the npm registry, verify its integrity hash against the registry metadata, replace both directories and update this file.
 

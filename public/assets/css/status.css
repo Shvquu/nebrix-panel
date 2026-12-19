@@ -36,7 +36,8 @@
 .st-group { background: var(--ui-card); border: 1px solid var(--ui-border); border-radius: var(--ui-radius-lg); box-shadow: var(--ui-shadow-sm); overflow: hidden; }
 .st-group-title { padding: .85rem 1.1rem 0; }
 .st-components { list-style: none; margin: 0; padding: .35rem 0; }
-.st-component { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .75rem 1.1rem; border-top: 1px solid var(--ui-border); }
+.st-component { padding: .75rem 1.1rem; border-top: 1px solid var(--ui-border); }
+.st-component-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 .st-component:first-child { border-top: 0; }
 .st-state { display: inline-flex; align-items: center; gap: .45rem; font-size: var(--ui-text-sm); font-weight: 600; white-space: nowrap; color: var(--st-state, var(--ui-success)); }
 .st-dot { width: 10px; height: 10px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
@@ -45,6 +46,18 @@
 .st-state-degraded { --st-state: var(--ui-warning); }
 .st-state-partial_outage { --st-state: color-mix(in srgb, var(--ui-warning) 55%, var(--ui-danger)); }
 .st-state-major_outage { --st-state: var(--ui-danger); }
+
+/* ------------------------------------------------------------ uptime (TCP monitors) */
+.st-uptime { display: flex; gap: 2px; height: 30px; margin-top: .7rem; }
+.st-bar { flex: 1 1 0; min-width: 2px; border-radius: 2px; background: var(--ui-border); transition: opacity .15s, transform .15s; }
+.st-bar:hover { opacity: .75; transform: scaleY(1.08); }
+.st-bar-up { background: var(--ui-success); }
+.st-bar-minor { background: color-mix(in srgb, var(--ui-success) 45%, var(--ui-warning)); }
+.st-bar-partial { background: var(--ui-warning); }
+.st-bar-major { background: var(--ui-danger); }
+.st-uptime-legend { display: flex; justify-content: space-between; gap: .75rem; margin-top: .35rem; }
+.st-uptime-legend span:nth-child(2) { font-weight: 600; color: var(--ui-text); }
+.st-uptime-from::before { content: attr(data-long); }
 
 /* ------------------------------------------------------------ incidents */
 .st-incident { background: var(--ui-card); border: 1px solid var(--ui-border); border-left: 4px solid var(--ui-warning); border-radius: var(--ui-radius-lg); box-shadow: var(--ui-shadow-sm); padding: 1rem 1.2rem; }
@@ -67,11 +80,18 @@
 .st-footer { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; margin-top: 2rem; font-size: var(--ui-text-sm); color: var(--ui-text-muted); }
 .st-footer a { color: var(--ui-text-muted); }
 .st-footer a:hover { color: var(--ui-text); }
+.st-social { display: flex; gap: .4rem; justify-content: center; list-style: none; margin: 1.5rem 0 0; padding: 0; flex-wrap: wrap; }
+.st-social a { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: var(--ui-radius-md); color: var(--ui-text-muted); }
+.st-social a:hover, .st-social a:focus-visible { color: var(--ui-text); background: var(--ui-accent-bg); }
+.st-social .icon { width: 18px; height: 18px; }
 
 @media (max-width: 600px) {
   .st-hero { padding: 1.25rem 1.1rem; }
   .st-hero h1 { font-size: var(--ui-text-lg); }
-  .st-component { flex-direction: column; align-items: flex-start; gap: .35rem; }
+  .st-component-head { flex-direction: column; align-items: flex-start; gap: .35rem; }
+  /* Phones show the last 30 days. */
+  .st-bar:nth-child(-n+60) { display: none; }
+  .st-uptime-from::before { content: attr(data-short); }
 }
 
 @media (prefers-reduced-transparency: reduce) {

@@ -11,11 +11,12 @@ use Nebrix\Http\HttpException;
 use Nebrix\Http\Request;
 use Nebrix\Http\Response;
 use Nebrix\Security\ValidationException;
+use Nebrix\Status\StatusMonitors;
 use Nebrix\Status\StatusService;
 
 /**
- * Status page management (permission status.manage): components,
- * incidents and maintenance announcements with timeline updates.
+ * Status page management (permission status.manage): components, TCP
+ * monitors, incidents and maintenance announcements with timeline updates.
  */
 final class StatusController extends Controller
 {
@@ -26,6 +27,7 @@ final class StatusController extends Controller
         private readonly Connection $db,
         /** Status board and incident messages in Discord, refreshed after every change. */
         private readonly StatusAnnouncer $discord,
+        private readonly StatusMonitors $monitors,
     ) {
     }
 
@@ -34,7 +36,100 @@ final class StatusController extends Controller
         return $this->render($request, 'admin/status/index.twig', [
             'components' => $this->status->components(false),
             'incidents' => $this->status->allIncidents(),
+            'monitors' => $this->monitors->all(),
         ]);
+    }
+
+    public function monitorForm(Request $request, ?int $id = null): Response
+    {
+        $monitor = $id !== null ? ($this->monitors->find($id) ?? throw HttpException::notFound()) : null;
+        $components = [];
+        foreach ($this->status->components(false) as $component) {
+            $components[(string) $component['id']] = (string) $component['name'];
+        }
+        if ($components === []) {
+            $this->flash($request, 'error', 'Create a component first: a monitor sets the state of its component.');
+
+            return $this->redirect('/admin/status/components/create');
+        }
+
+        return $this->render($request, 'admin/status/monitor.twig', [
+            'monitor' => $monitor,
+            'components' => $components,
+            'component_id' => $monitor['component_id'] ?? $request->query('component'),
+        ]);
+    }
+
+    public function editMonitor(Request $request, int $id): Response
+    {
+        return $this->monitorForm($request, $id);
+    }
+
+    public function saveMonitor(Request $request, ?int $id = null): Response
+    {
+        if ($id !== null) {
+            $this->monitors->find($id) ?? throw HttpException::notFound();
+        }
+        $data = $this->validate($request, [
+            'component_id' => 'required|int|min:1',
+            'name' => 'required|string|max:100',
+            'host' => 'required|string|max:253',
+            'port' => 'required|int|min:1|max:65535',
+            'interval_minutes' => 'required|int|min:1|max:' . StatusMonitors::MAX_INTERVAL,
+            'timeout_seconds' => 'required|int|min:1|max:30',
+            'failure_threshold' => 'required|int|min:1|max:10',
+            'is_enabled' => 'bool',
+        ]);
+        $host = strtolower(trim((string) $data['host'], " \t[]"));
+        if (!StatusMonitors::validHost($host)) {
+            throw ValidationException::withMessages(['host' => 'Enter a host name or an IP address (without http:// and port).']);
+        }
+        if ($this->status->findComponent((int) $data['component_id']) === null) {
+            throw ValidationException::withMessages(['component_id' => 'Choose an existing component.']);
+        }
+        $id = $this->monitors->save($id, [
+            'component_id' => (int) $data['component_id'],
+            'name' => (string) $data['name'],
+            'host' => $host,
+            'port' => (int) $data['port'],
+            'interval_minutes' => (int) $data['interval_minutes'],
+            'timeout_seconds' => (int) $data['timeout_seconds'],
+            'failure_threshold' => (int) $data['failure_threshold'],
+            'is_enabled' => $data['is_enabled'] === true,
+        ], $this->user($request)->id, $request->clientIp());
+        $this->flash($request, 'success', 'Monitor saved. It is checked with the next scheduler run.');
+
+        return $this->redirect('/admin/status');
+    }
+
+    public function updateMonitor(Request $request, int $id): Response
+    {
+        return $this->saveMonitor($request, $id);
+    }
+
+    public function checkMonitor(Request $request, int $id): Response
+    {
+        $this->monitors->find($id) ?? throw HttpException::notFound();
+        $result = $this->monitors->checkNow($id);
+        $this->discord->syncSafely();
+        $t = $this->container->get(\Nebrix\View\Translator::class);
+        if ($result['up']) {
+            $this->flash($request, 'success', $t->translate('Reachable (:ms ms).', ['ms' => (string) $result['latency_ms']]));
+        } else {
+            $this->flash($request, 'error', $t->translate('Not reachable: :error', ['error' => $t->translate((string) $result['error'])]));
+        }
+
+        return $this->redirect('/admin/status');
+    }
+
+    public function deleteMonitor(Request $request, int $id): Response
+    {
+        $this->monitors->find($id) ?? throw HttpException::notFound();
+        $this->monitors->delete($id, $this->user($request)->id, $request->clientIp());
+        $this->discord->syncSafely();
+        $this->flash($request, 'success', 'Monitor deleted.');
+
+        return $this->redirect('/admin/status');
     }
 
     public function componentForm(Request $request, ?int $id = null): Response

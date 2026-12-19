@@ -1,4 +1,5 @@
 {% import 'macros/icons.twig' as i %}
+{% import 'macros/social.twig' as social %}
 {% set seo = seo|default({}) %}
 <!doctype html>
 <html lang="{{ locale }}" class="site">
@@ -59,7 +60,6 @@
                         </div>
                         {% endif %}
                     {% endfor %}
-                    <a class="site-dd-item" href="/status">{{ 'Status page'|t }}</a>
                     <a class="site-dd-item" href="/products">{{ 'All products'|t }}</a>
                 </div>
             </div>
@@ -88,33 +88,49 @@
 </main>
 <footer class="site-footer">
     {% if setting('newsletter.enabled') and current_path != '/newsletter' %}{% include 'website/_newsletter_footer.twig' %}{% endif %}
+    {% set socials = social_links() %}
     <div class="site-container site-footer-grid">
-        <div>
+        <div class="site-footer-about">
             <a class="site-brand" href="/">{% if brand.logo %}<img src="{{ brand.logo }}" alt="{{ brand.name }}">{% else %}<span class="site-brand-mark">{{ brand.name|first|upper }}</span><span>{{ brand.name }}</span>{% endif %}</a>
             <p class="site-muted">{{ 'Servers, game servers, TeamSpeak, webhosting and domains – set up automatically.'|t }}</p>
+            {% if socials is not empty %}
+            <p class="site-footer-follow">{{ 'Follow us'|t }}</p>
+            {{ social.links(socials, 'site-social') }}
+            {% endif %}
         </div>
         {% if nav_pages is not empty %}
-        <div>
+        <nav aria-label="{{ 'Products'|t }}">
             <h3>{{ 'Products'|t }}</h3>
-            <ul>{% for key, page in nav_pages %}<li><a href="/products/{{ key }}">{{ page.title|t }}</a></li>{% endfor %}</ul>
-        </div>
-        {% endif %}
-        <div>
-            <h3>{{ brand.name }}</h3>
             <ul>
+                {% for key, page in nav_pages %}<li><a href="/products/{{ key }}">{{ page.title|t }}</a></li>{% endfor %}
+                <li><a href="/products">{{ 'All products'|t }}</a></li>
+            </ul>
+        </nav>
+        {% endif %}
+        {% set company_links %}
                 {% if about_page %}<li><a href="/about">{{ 'About us'|t }}</a></li>{% endif %}
                 {% if setting('blog.enabled') %}<li><a href="/blog">{{ 'Blog'|t }}</a></li>{% endif %}
                 {% if holo_guide() %}<li><a href="/ratgeber">{{ holo_guide() }}</a></li>{% endif %}
                 {% if setting('changelog.enabled') %}<li><a href="/changelog">{{ 'Changelog'|t }}</a></li>{% endif %}
                 {% if setting('newsletter.enabled') %}<li><a href="/newsletter">{{ 'Newsletter'|t }}</a></li>{% endif %}
                 {% if whatsapp_shown('website') %}<li><a href="/whatsapp">{{ 'News on WhatsApp'|t }}</a></li>{% endif %}
-                <li><a href="/status">{{ 'Service status'|t }}</a></li>
-                {% if setting('support.help_center_enabled') %}<li><a href="/help">{{ 'Help center'|t }}</a></li>{% endif %}
+        {% endset %}
+        {% if company_links|trim is not empty %}
+        <nav aria-label="{{ 'Our company'|t }}">
+            <h3>{{ 'Our company'|t }}</h3>
+            <ul>{{ company_links }}</ul>
+        </nav>
+        {% endif %}
+        <nav aria-label="{{ 'Help & support'|t }}">
+            <h3>{{ 'Help & support'|t }}</h3>
+            <ul>
                 <li><a href="{{ auth_user ? '/dashboard' : '/login' }}">{{ 'Customer area'|t }}</a></li>
-                {% if brand.support_email %}<li><a href="mailto:{{ brand.support_email }}">{{ brand.support_email }}</a></li>{% endif %}
+                {% if setting('support.help_center_enabled') %}<li><a href="/help">{{ 'Help center'|t }}</a></li>{% endif %}
+                <li><a href="/status">{{ 'Service status'|t }}</a></li>
+                {% if brand.support_email %}<li><a href="mailto:{{ brand.support_email }}">{{ 'Contact'|t }}</a></li>{% endif %}
             </ul>
-        </div>
-        <div>
+        </nav>
+        <nav aria-label="{{ 'Legal'|t }}">
             <h3>{{ 'Legal'|t }}</h3>
             <ul>
                 {% if brand.imprint_url %}<li><a href="{{ brand.imprint_url }}">{{ 'Imprint'|t }}</a></li>{% endif %}
@@ -122,10 +138,10 @@
                 {% if brand.terms_url %}<li><a href="{{ brand.terms_url }}">{{ 'Terms and conditions'|t }}</a></li>{% endif %}
                 <li><a href="/withdraw-contract">{{ 'Cancel contracts'|t }}</a></li>
             </ul>
-        </div>
+        </nav>
     </div>
     <div class="site-container site-footer-bottom">
-        <span>© {{ 'now'|date('Y') }} {{ brand.name }}</span>
+        <span>© {{ 'now'|date('Y') }} {{ brand.name }}{% if brand.support_email %} · <a href="mailto:{{ brand.support_email }}">{{ brand.support_email }}</a>{% endif %}</span>
         <span>{% if small_business %}{{ 'All prices are final prices; no VAT is charged (small business, § 19 UStG).'|t }}{% else %}{{ 'All prices include VAT.'|t }}{% endif %}</span>
     </div>
 </footer>

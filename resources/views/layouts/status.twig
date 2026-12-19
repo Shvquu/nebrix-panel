@@ -13,6 +13,8 @@
         </nav>
     </header>
     <main class="st-main">{% block content %}{% endblock %}</main>
+    {% import 'macros/social.twig' as social %}
+    {{ social.links(social_links(), 'st-social') }}
     <footer class="st-footer">
         {% if brand.imprint_url %}<a href="{{ brand.imprint_url }}" rel="noopener">{{ 'Imprint'|t }}</a>{% endif %}
         {% if brand.privacy_url %}<a href="{{ brand.privacy_url }}" rel="noopener">{{ 'Privacy policy'|t }}</a>{% endif %}
