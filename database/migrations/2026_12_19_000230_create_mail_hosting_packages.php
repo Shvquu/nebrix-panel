@@ -61,7 +61,7 @@ return new class implements Migration {
             }
             $config = $package['config'];
             $features = implode("\n", [
-                $config['mailboxes'] === 1 ? '1 Postfach' : $config['mailboxes'] . ' Postfächer',
+                $config['mailboxes'] . ' Postfächer',
                 $config['quota_gb'] . ' GB Speicher für alle Postfächer',
                 $config['aliases'] . ' Aliasse und Weiterleitungen',
                 'Eigene Domain (1 Domain)',

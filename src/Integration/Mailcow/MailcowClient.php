@@ -192,7 +192,7 @@ class MailcowClient
         $data = $this->get('/api/v1/get/alias/all/' . rawurlencode($this->domain($domain)), 'aliases.list');
         $aliases = [];
         foreach (is_array($data) ? $data : [] as $row) {
-            if (!is_array($row) || mb_strtolower((string) ($row['domain'] ?? '')) !== $domain || isset($row['group_id']) && $row['group_id'] !== null && $row['group_id'] !== '') {
+            if (!is_array($row) || mb_strtolower((string) ($row['domain'] ?? '')) !== $domain || ($row['group_id'] ?? '') !== '') {
                 continue;
             }
             $aliases[] = [
