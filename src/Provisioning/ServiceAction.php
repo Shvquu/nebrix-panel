@@ -29,8 +29,9 @@ final class ServiceAction
     public const REDIRECT = 'redirect';
 
     /**
-     * @param array<string, array{label: string, rules: string, type?: string, options?: array<int|string, string>, help?: string}> $fields
-     *        type "select" (one of the options) or "checkboxes" (a list of options, rules with "array")
+     * @param array<string, array{label: string, rules: string, type?: string, options?: array<int|string, string>, help?: string, secret?: bool}> $fields
+     *        type "select" (one of the options) or "checkboxes" (a list of options, rules with "array");
+     *        "secret" => true keeps the value out of the audit log (passwords)
      */
     public function __construct(
         public readonly string $label,

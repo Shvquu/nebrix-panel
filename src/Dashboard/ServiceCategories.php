@@ -25,6 +25,7 @@ final class ServiceCategories
         'vps' => ['label' => 'VPS / KVM', 'text' => 'Virtual servers and containers', 'icon' => 'server', 'categories' => [ProductCategory::VPS, ProductCategory::LXC]],
         'gameserver' => ['label' => 'Minecraft game servers', 'text' => 'Game servers for you and your friends', 'icon' => 'gamepad-2', 'categories' => [ProductCategory::MINECRAFT]],
         'webhosting' => ['label' => 'Webhosting', 'text' => 'Space for your websites', 'icon' => 'cloud', 'categories' => [ProductCategory::WEBHOSTING]],
+        'mail' => ['label' => 'E-mail hosting', 'text' => 'Mailboxes with your own domain', 'icon' => 'mail', 'categories' => [ProductCategory::MAIL]],
         'domain' => ['label' => 'Domains', 'text' => 'Your names on the internet', 'icon' => 'globe', 'categories' => [ProductCategory::DOMAIN]],
         'teamspeak' => ['label' => 'TeamSpeak servers', 'text' => 'Voice servers for your community', 'icon' => 'headphones', 'categories' => [ProductCategory::TEAMSPEAK]],
         self::MORE => ['label' => 'Additional services', 'text' => 'Storage and other services', 'icon' => 'layout-grid', 'categories' => [ProductCategory::NEXTCLOUD]],

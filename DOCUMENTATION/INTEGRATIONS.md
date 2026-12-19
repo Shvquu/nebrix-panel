@@ -318,6 +318,22 @@ Storage quota (GB), optional Nextcloud group.
 * Suspend disables the account (data kept), unsuspend enables it, terminate deletes the account **and its data**.
 * Customer action: generate a new password.
 
+## mailcow (e-mail hosting)
+
+### Connection settings
+mailcow URL (web interface), host name of the mail server for customers (MX target and IMAP/POP3/SMTP server, usually `MAILCOW_HOSTNAME`), SPF record shown to customers (default `v=spf1 mx a ~all`), outgoing messages per hour and domain (default 500, 0 = no limit), whether a mailcow domain administrator is created per service, and the **read-write API key** (mailcow → System → Configuration → Access → Edit → API; activate the key and allow the panel's IP address). The connection test reads the mailcow version and the domain list.
+
+### Product configuration
+Product category **E-mail hosting** (`mail`): mailboxes, aliases/forwardings and storage for all mailboxes together (GB). The customer enters the domain when ordering. The migration `2026_12_19_000230` creates four fixed packages (Mail S, M, L, XL; upgrade group `mail`) **hidden and without an integration**: assign the mailcow integration in Admin → Products, check prices and texts, then make them visible. They appear on the website at `/products/email`.
+
+### Lifecycle
+* One mailcow domain per service with the limits of the package (domain quota = storage; one mailbox may use all of it; new mailboxes get an equal share by default), rate limit, DKIM key (2048 bit). The domain description is `nebrix-service-<id>`: provisioning adopts an existing domain only with this marker, and suspend, package change and terminate refuse to touch a domain without it.
+* Optional domain administrator `nxmail<service-id>` (password stored before the remote call); the customer action **Open mailcow** logs in by single sign-on (`/api/v1/add/sso/domain-admin`, needs a current mailcow).
+* Customer actions: create a mailbox (address, display name, storage, password), change a mailbox password or storage, delete a mailbox, create and delete aliases/forwardings. Passwords are entered by the customer and never written to the audit log (`secret` action fields). Limit errors of mailcow are shown as readable messages.
+* The service page lists mailboxes, aliases and the DNS records the customer needs (MX, SPF, DKIM, DMARC, autodiscover/autoconfig) plus the client settings.
+* Suspend deactivates the domain and the domain administrator; unsuspend activates them. Terminate deletes all mailboxes **with their messages**, the domain (with its aliases), its DKIM key and the domain administrator.
+* Package change updates the domain limits; mailcow refuses limits below what is in use.
+
 ## TeamSpeak 3
 
 ### Connection settings

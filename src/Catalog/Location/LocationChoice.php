@@ -31,6 +31,7 @@ class LocationChoice
         ProductCategory::MINECRAFT => ['location_id'],
         ProductCategory::TEAMSPEAK => [],
         ProductCategory::NEXTCLOUD => ['group'],
+        ProductCategory::MAIL => [],
     ];
 
     public function __construct(

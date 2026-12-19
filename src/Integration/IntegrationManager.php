@@ -11,6 +11,7 @@ use Nebrix\Domain\Registrar;
 use Nebrix\Integration\Hetzner\RobotClient;
 use Nebrix\Integration\Http\ApiClient;
 use Nebrix\Integration\Inwx\InwxClient;
+use Nebrix\Integration\Mailcow\MailcowClient;
 use Nebrix\Integration\Skrime\SkrimeClient;
 use Nebrix\Integration\Plesk\PleskClient;
 use Nebrix\Integration\Nextcloud\NextcloudClient;
@@ -137,6 +138,13 @@ class IntegrationManager
         return new PleskClient($this->api($integration, ['KEY' => $integration->secret('secret_key')]));
     }
 
+    public function mailcow(Integration $integration, bool $allowDisabled = false): MailcowClient
+    {
+        $this->assertType($integration, IntegrationType::MAILCOW, $allowDisabled);
+
+        return new MailcowClient($this->api($integration, ['X-API-Key' => $integration->secret('api_key'), 'Content-Type' => 'application/json']));
+    }
+
     /**
      * Domain registrar for an integration (INWX or SKRIME).
      */
@@ -175,6 +183,7 @@ class IntegrationManager
                 IntegrationType::TEAMSPEAK => $this->teamspeak($integration, true)->healthCheck(),
                 IntegrationType::HETZNER_ROBOT => $this->hetznerRobot($integration, true)->healthCheck((string) $integration->config('pool_prefix', 'nebrix-free')),
                 IntegrationType::PLESK => $this->plesk($integration, true)->healthCheck(),
+                IntegrationType::MAILCOW => $this->mailcow($integration, true)->healthCheck(),
                 IntegrationType::INWX, IntegrationType::SKRIME => $this->registrar($integration, true)->healthCheck(),
                 default => HealthResult::down('Unsupported integration type.'),
             };

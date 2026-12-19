@@ -5,7 +5,7 @@
    direct submit without JavaScript). #}
 {% import 'macros/forms.twig' as f %}
 {% import 'macros/icons.twig' as i %}
-{% set icons = {start: 'play', stop: 'power', shutdown: 'power', restart: 'refresh-cw', reboot: 'refresh-cw', kill: 'zap', hard_reset: 'zap', power: 'power', reinstall: 'hard-drive', backup_create: 'database', backup_restore: 'database', backup_delete: 'trash', backup_download: 'download', reset_password: 'key-round', rescue: 'shield', login: 'external-link', privilege_key: 'key-round', rdns: 'globe', nameservers: 'globe', auth_code: 'key-round', sync: 'refresh-cw'} %}
+{% set icons = {start: 'play', stop: 'power', shutdown: 'power', restart: 'refresh-cw', reboot: 'refresh-cw', kill: 'zap', hard_reset: 'zap', power: 'power', reinstall: 'hard-drive', backup_create: 'database', backup_restore: 'database', backup_delete: 'trash', backup_download: 'download', reset_password: 'key-round', rescue: 'shield', login: 'external-link', privilege_key: 'key-round', rdns: 'globe', nameservers: 'globe', auth_code: 'key-round', sync: 'refresh-cw', mailbox_create: 'mail', mailbox_password: 'key-round', mailbox_quota: 'hard-drive', mailbox_delete: 'trash', alias_create: 'mail', alias_delete: 'trash'} %}
 {% set simple = actions|filter(a => a.fields|length == 0) %}
 {% set complex = actions|filter(a => a.fields|length > 0) %}
 {% if simple|length > 0 %}

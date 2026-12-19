@@ -38,6 +38,7 @@ final class WebsiteCatalog
         'teamspeak' => ['categories' => [ProductCategory::TEAMSPEAK], 'title' => 'TeamSpeak', 'icon' => 'headset', 'teaser' => 'Your own TeamSpeak 3 server, ready in seconds.'],
         'webhosting' => ['categories' => [ProductCategory::WEBHOSTING], 'title' => 'Webhosting', 'icon' => 'layers', 'teaser' => 'Websites, e-mail and databases with Plesk.'],
         'domains' => ['categories' => [ProductCategory::DOMAIN], 'title' => 'Domains', 'icon' => 'globe', 'teaser' => 'Register your domain or bring it with you.'],
+        'email' => ['categories' => [ProductCategory::MAIL], 'title' => 'E-mail hosting', 'icon' => 'mail', 'teaser' => 'Professional e-mail addresses with your own domain – with webmail, spam filter and calendar.'],
         'cloud' => ['categories' => [ProductCategory::NEXTCLOUD], 'title' => 'Cloud storage', 'icon' => 'cloud', 'teaser' => 'Nextcloud storage for files, calendars and contacts.'],
     ];
 
@@ -659,6 +660,11 @@ final class WebsiteCatalog
             ],
             ProductCategory::TEAMSPEAK => [$counted(':n slot|:n slots', $int('slots'))],
             ProductCategory::NEXTCLOUD => [$spec(':n GB storage', ['n' => $int('quota_gb')])],
+            ProductCategory::MAIL => [
+                $counted(':n mailbox|:n mailboxes', $int('mailboxes')),
+                $spec(':n GB storage', ['n' => $int('quota_gb')]),
+                $int('aliases') > 0 ? $counted(':n alias|:n aliases', $int('aliases')) : null,
+            ],
             ProductCategory::DEDICATED => trim((string) ($config['hardware'] ?? '')) !== '' ? [$spec(':text', ['text' => trim((string) $config['hardware'])])] : [],
             default => [],
         };
