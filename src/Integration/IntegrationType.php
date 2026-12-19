@@ -19,6 +19,7 @@ final class IntegrationType
     public const PLESK = 'plesk';
     public const INWX = 'inwx';
     public const SKRIME = 'skrime';
+    public const MAILCOW = 'mailcow';
 
     /**
      * @return array<string, array{label: string, description: string, config: array<string, array{label: string, rules: string, default?: mixed, help?: string, type?: string}>, secrets: array<string, array{label: string, rules: string, help?: string, required?: bool}>}>
@@ -145,6 +146,21 @@ final class IntegrationType
                 ],
                 'secrets' => [
                     'api_key' => ['label' => 'SKRIME API key', 'rules' => 'string|min:16|max:255|regex:/^[\x21-\x7E]+$/', 'required' => true, 'help' => 'Create the key in the SKRIME dashboard (API). It is stored encrypted and sent only to skrime.eu.'],
+                ],
+            ],
+            self::MAILCOW => [
+                'label' => 'mailcow (e-mail hosting)',
+                'description' => 'E-mail domains, mailboxes and aliases on a mailcow: dockerized server through its REST API.',
+                'config' => [
+                    'base_url' => ['label' => 'mailcow URL', 'rules' => 'required|url|max:255', 'help' => 'e.g. https://mail.example.com – the address of the mailcow web interface.'],
+                    'mail_host' => ['label' => 'Mail server host name for customers', 'rules' => 'required|hostname|max:253', 'help' => 'Target of the MX records and server for IMAP, POP3 and SMTP, e.g. mail.example.com (MAILCOW_HOSTNAME).'],
+                    'spf' => ['label' => 'SPF record for customer domains', 'rules' => 'nullable|string|max:255|regex:/^v=spf1 [\x20-\x7E]+$/', 'default' => 'v=spf1 mx a ~all', 'help' => 'Shown to customers with the other DNS records they need.'],
+                    'rate_limit_hour' => ['label' => 'Outgoing messages per hour and domain (0 = no limit)', 'rules' => 'required|int|min:0|max:100000', 'default' => 500, 'help' => 'Limits the damage of a hacked mailbox (spam).'],
+                    'domain_admins' => ['label' => 'Create a mailcow domain administrator per service', 'rules' => 'bool', 'default' => true, 'type' => 'bool', 'help' => 'Customers can then open the mailcow interface from the panel (single sign-on) for spam filter, forwarding and sync jobs.'],
+                    'verify_tls' => ['label' => 'Verify TLS certificate', 'rules' => 'bool', 'default' => true, 'type' => 'bool'],
+                ],
+                'secrets' => [
+                    'api_key' => ['label' => 'API key (read-write)', 'rules' => 'string|min:16|max:255|regex:/^[A-Za-z0-9-]+$/', 'required' => true, 'help' => 'mailcow → System → Configuration → Access → Edit → API: activate the read-write key and allow the IP address of the panel.'],
                 ],
             ],
         ];

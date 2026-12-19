@@ -76,6 +76,7 @@
         </div>
     </div>
 </div>
+{% if live.mail is defined %}{% include 'customer/services/_mail.twig' with {mail: live.mail} only %}{% endif %}
 </section>
 {% if show_addons %}
 <section class="ui-tabpanel" id="tab-addons">

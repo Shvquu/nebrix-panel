@@ -1,0 +1,62 @@
+{# E-mail hosting (mailcow): mailboxes, aliases and the DNS records of the domain.
+   Parameter: mail (live.mail from MailcowProvisioner::status). Mailboxes and aliases are
+   created, changed and deleted with the service actions above. #}
+{% import 'macros/icons.twig' as i %}
+{% import 'macros/empty.twig' as nxe %}
+<div class="card mt-3">
+    <div class="card-header"><h2>{{ i.icon('mail') }} {{ 'Mailboxes'|t }}</h2><span class="muted small">{{ ':count of :max'|t({count: mail.mailboxes|length, max: mail.mailbox_limit}) }}</span></div>
+    <div class="table-wrap"><table class="table ui-table ui-table--stack">
+        <thead><tr><th scope="col">{{ 'E-mail address'|t }}</th><th scope="col" data-priority="2">{{ 'Name'|t }}</th><th scope="col">{{ 'Storage'|t }}</th><th scope="col" data-priority="3">{{ 'Messages'|t }}</th><th scope="col">{{ 'Status'|t }}</th></tr></thead>
+        <tbody>
+        {% for m in mail.mailboxes %}
+            <tr>
+                <td class="mono" data-label="{{ 'E-mail address'|t }}">{{ m.address }}</td>
+                <td data-label="{{ 'Name'|t }}" data-priority="2">{{ m.name }}</td>
+                <td data-label="{{ 'Storage'|t }}">{{ m.used|bytes }} / {{ m.quota|bytes }}</td>
+                <td data-label="{{ 'Messages'|t }}" data-priority="3">{{ m.messages }}</td>
+                <td data-label="{{ 'Status'|t }}"><span class="badge {{ m.active ? 'badge-success' : 'badge-neutral' }}">{{ m.active ? 'active'|t : 'disabled'|t }}</span></td>
+            </tr>
+        {% else %}
+            {{ nxe.row(5, {icon: 'mail', title: 'No mailboxes yet'|t, text: 'Create your first mailbox with "Create mailbox" above.'|t}) }}
+        {% endfor %}
+        </tbody>
+    </table></div>
+</div>
+
+<div class="card mt-3">
+    <div class="card-header"><h2>{{ 'Aliases and forwardings'|t }}</h2><span class="muted small">{{ ':count of :max'|t({count: mail.aliases|length, max: mail.alias_limit}) }}</span></div>
+    <div class="table-wrap"><table class="table ui-table ui-table--stack">
+        <thead><tr><th scope="col">{{ 'Address'|t }}</th><th scope="col">{{ 'Forwards to'|t }}</th></tr></thead>
+        <tbody>
+        {% for a in mail.aliases %}
+            <tr><td class="mono" data-label="{{ 'Address'|t }}">{{ a.address }}</td><td class="mono small" data-label="{{ 'Forwards to'|t }}">{{ a.goto|replace({',': ', '}) }}</td></tr>
+        {% else %}
+            {{ nxe.row(2, {icon: 'mail', title: 'No aliases yet'|t, text: 'Aliases forward messages to one or more addresses.'|t}) }}
+        {% endfor %}
+        </tbody>
+    </table></div>
+</div>
+
+<div class="card mt-3">
+    <div class="card-header"><h2>{{ i.icon('globe') }} {{ 'DNS records for :domain'|t({domain: mail.domain}) }}</h2></div>
+    <div class="card-body">
+        <p class="small muted">{{ 'Set these records where the DNS zone of your domain is managed (for domains registered with us: DNS records of the domain). Mail delivery starts as soon as the MX record points to our mail server.'|t }}</p>
+    </div>
+    <div class="table-wrap"><table class="table ui-table ui-table--stack dns-records">
+        <thead><tr><th scope="col">{{ 'Name'|t }}</th><th scope="col">{{ 'Type'|t }}</th><th scope="col" data-priority="2">{{ 'Priority'|t }}</th><th scope="col">{{ 'Value'|t }}</th><th scope="col"><span class="sr-only">{{ 'Actions'|t }}</span></th></tr></thead>
+        <tbody>
+        {% for r in mail.dns_records %}
+            <tr>
+                <td class="mono" data-label="{{ 'Name'|t }}">{{ r.name }}</td>
+                <td data-label="{{ 'Type'|t }}"><span class="badge badge-neutral">{{ r.type }}</span></td>
+                <td data-label="{{ 'Priority'|t }}" data-priority="2">{{ r.prio ?? '' }}</td>
+                <td class="mono small content" data-label="{{ 'Value'|t }}"><code id="mail-dns-{{ loop.index }}">{{ r.value }}</code></td>
+                <td class="actions"><button type="button" class="btn btn-sm btn-outline" data-copy="#mail-dns-{{ loop.index }}" data-copied="{{ 'Copied'|t }}">{{ i.icon('copy') }} {{ 'Copy'|t }}</button></td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table></div>
+    <div class="card-body">
+        <p class="small muted">{{ 'Mail programs: incoming mail via IMAP :host port 993 (SSL/TLS), outgoing mail via SMTP :host port 465 (SSL/TLS) or 587 (STARTTLS). User name is the full e-mail address.'|t({host: mail.host}) }}</p>
+    </div>
+</div>

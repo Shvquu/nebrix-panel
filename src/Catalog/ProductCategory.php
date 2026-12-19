@@ -25,6 +25,7 @@ final class ProductCategory
     public const MINECRAFT = 'minecraft';
     public const TEAMSPEAK = 'teamspeak';
     public const NEXTCLOUD = 'nextcloud';
+    public const MAIL = 'mail';
 
     private const HOSTNAME_RULE = 'required|string|max:63|regex:/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/';
 
@@ -176,6 +177,18 @@ final class ProductCategory
                 ],
                 'options' => [],
             ],
+            self::MAIL => [
+                'label' => 'E-mail hosting',
+                'integration' => 'mailcow',
+                'config' => [
+                    'mailboxes' => ['label' => 'Mailboxes', 'rules' => 'required|int|min:1|max:10000', 'default' => 5],
+                    'aliases' => ['label' => 'Aliases and forwardings', 'rules' => 'required|int|min:0|max:100000', 'default' => 20],
+                    'quota_gb' => ['label' => 'Storage for all mailboxes together (GB)', 'rules' => 'required|int|min:1|max:100000', 'default' => 10],
+                ],
+                'options' => [
+                    'domain' => ['label' => 'Domain', 'rules' => 'required|string|max:253|regex:/^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/', 'help' => 'The domain for your e-mail addresses, e.g. example.com. You can register it with us or keep it with your current provider.'],
+                ],
+            ],
         ];
     }
 
@@ -206,7 +219,7 @@ final class ProductCategory
             'server' => ['label' => 'Server', 'icon' => 'server', 'categories' => [self::VPS, self::LXC, self::DEDICATED]],
             'gameserver' => ['label' => 'Game servers', 'icon' => 'gamepad', 'categories' => [self::MINECRAFT]],
             'teamspeak' => ['label' => 'TeamSpeak', 'icon' => 'headset', 'categories' => [self::TEAMSPEAK]],
-            'web' => ['label' => 'Web & domains', 'icon' => 'globe', 'categories' => [self::WEBHOSTING, self::DOMAIN]],
+            'web' => ['label' => 'Web & domains', 'icon' => 'globe', 'categories' => [self::WEBHOSTING, self::MAIL, self::DOMAIN]],
             'more' => ['label' => 'More services', 'icon' => 'grid', 'categories' => [self::NEXTCLOUD]],
         ];
     }

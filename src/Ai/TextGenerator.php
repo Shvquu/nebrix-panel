@@ -417,6 +417,11 @@ class TextGenerator
             ],
             ProductCategory::TEAMSPEAK => [$int('slots') > 0 ? $int('slots') . ' slots' : ''],
             ProductCategory::NEXTCLOUD => [$int('quota_gb') > 0 ? $int('quota_gb') . ' GB storage' : ''],
+            ProductCategory::MAIL => [
+                $int('mailboxes') > 0 ? $int('mailboxes') . ' mailboxes' : '',
+                $int('quota_gb') > 0 ? $int('quota_gb') . ' GB e-mail storage' : '',
+                $int('aliases') > 0 ? $int('aliases') . ' aliases' : '',
+            ],
             ProductCategory::DEDICATED => [is_string($config['hardware'] ?? null) ? mb_substr(trim($config['hardware']), 0, 300) : ''],
             default => [],
         };

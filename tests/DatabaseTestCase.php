@@ -86,6 +86,10 @@ abstract class DatabaseTestCase extends TestCase
         $this->db->run('SET FOREIGN_KEY_CHECKS = 1');
 
         $this->app->container()->get(Migrator::class)->migrate();
+        // Tests start with an empty catalog: remove the packages the migrations seed
+        // (e-mail hosting; MailcowTest runs that migration on its own).
+        $this->db->run("DELETE FROM `nx_product_price_history` WHERE `product_id` IN (SELECT `id` FROM `nx_products` WHERE `category` = 'mail')");
+        $this->db->run("DELETE FROM `nx_products` WHERE `category` = 'mail'");
     }
 
     protected function clock(): Clock
