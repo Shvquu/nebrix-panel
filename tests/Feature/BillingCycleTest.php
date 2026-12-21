@@ -329,7 +329,7 @@ final class BillingCycleTest extends FeatureTestCase
         self::assertStringContainsString('Save up to 15 % with a longer billing cycle', $this->get('/store')->body());
 
         // "Buy now" with the chosen cycle.
-        $this->post('/store/ts-cycle', ['server_name' => 'Clan', 'accept_terms' => '1', 'cycle' => 'annually', 'price' => '1']);
+        $this->post('/store/ts-cycle', ['server_name' => 'Clan', 'accept_terms' => '1', 'start_immediately' => '1', 'cycle' => 'annually', 'price' => '1']);
         self::assertSame(['annually', 10200], [$this->db->fetchValue('SELECT billing_cycle FROM nx_order_items WHERE product_id = ?', [$id]), (int) $this->db->fetchValue('SELECT unit_price FROM nx_order_items WHERE product_id = ?', [$id])]);
     }
 }

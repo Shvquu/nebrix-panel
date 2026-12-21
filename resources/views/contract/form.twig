@@ -6,6 +6,7 @@
 <p class="muted">
     {% if withdrawal %}
         {{ 'Use this form to withdraw from a contract within the statutory withdrawal period. You receive a confirmation of receipt by e-mail immediately.'|t }}
+        {% if brand.withdrawal_url %}<a href="{{ brand.withdrawal_url }}" target="_blank" rel="noopener">{{ 'Cancellation policy'|t }}</a>{% endif %}
     {% else %}
         {{ 'Use this form to cancel a contract. You receive a confirmation of receipt by e-mail immediately; without a chosen date the contract ends at the earliest possible date.'|t }}
     {% endif %}

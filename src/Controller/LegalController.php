@@ -16,7 +16,7 @@ use Nebrix\Website\LegalPages;
 use Twig\Markup;
 
 /**
- * Public legal pages /impressum, /datenschutz, /agb and /zahlungsarten (see LegalPages).
+ * Public legal pages /impressum, /datenschutz, /agb, /zahlungsarten and /widerruf (see LegalPages).
  * They are available whenever a text is saved, also with the website
  * switched off: the imprint and privacy policy must always be reachable.
  */
@@ -48,6 +48,11 @@ final class LegalController extends Controller
     public function payment(Request $request): Response
     {
         return $this->legalPage($request, 'payment');
+    }
+
+    public function withdrawal(Request $request): Response
+    {
+        return $this->legalPage($request, 'withdrawal');
     }
 
     private function legalPage(Request $request, string $kind): Response

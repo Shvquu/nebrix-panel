@@ -124,7 +124,7 @@ final class OrderLifecycleTest extends FeatureTestCase
         $this->actingAs($this->customer);
 
         // Order: price and options are taken from the product, not from the request.
-        $this->post('/store/' . $product['slug'], ['hostname' => 'web01', 'accept_terms' => '1', 'price' => '1', 'tax_rate_bp' => '0']);
+        $this->post('/store/' . $product['slug'], ['hostname' => 'web01', 'accept_terms' => '1', 'start_immediately' => '1', 'price' => '1', 'tax_rate_bp' => '0']);
         $invoice = (array) $this->db->fetchOne('SELECT * FROM nx_invoices WHERE user_id = ?', [$this->customer->id]);
         self::assertSame(595, (int) $invoice['total']);
         self::assertSame(2, (int) $this->db->fetchValue('SELECT stock FROM nx_products WHERE id = ?', [$product['id']]));
@@ -199,7 +199,7 @@ final class OrderLifecycleTest extends FeatureTestCase
     {
         $product = $this->product(['provisioning_config' => ['ostemplate' => 'local:vztmpl/x.tar.zst', 'storage' => 's', 'disk_gb' => 1, 'vmid_start' => 20000, 'node' => 'missing-node']]);
         $this->actingAs($this->customer);
-        $this->post('/store/' . $product['slug'], ['hostname' => 'fail01', 'accept_terms' => '1']);
+        $this->post('/store/' . $product['slug'], ['hostname' => 'fail01', 'accept_terms' => '1', 'start_immediately' => '1']);
         $invoice = (array) $this->db->fetchOne('SELECT * FROM nx_invoices WHERE user_id = ?', [$this->customer->id]);
         $this->payWithStripe($invoice, 'pi_fail');
 
@@ -233,7 +233,7 @@ final class OrderLifecycleTest extends FeatureTestCase
     {
         $product = $this->product(['category' => 'dedicated', 'integration_id' => null, 'auto_provision' => 0, 'provisioning_config' => ['hardware' => 'Xeon']]);
         $this->actingAs($this->customer);
-        $this->post('/store/' . $product['slug'], ['hostname' => 'dedi01', 'accept_terms' => '1']);
+        $this->post('/store/' . $product['slug'], ['hostname' => 'dedi01', 'accept_terms' => '1', 'start_immediately' => '1']);
         $invoice = (array) $this->db->fetchOne('SELECT * FROM nx_invoices WHERE user_id = ?', [$this->customer->id]);
         $this->payWithStripe($invoice, 'pi_dedi');
         $this->work();
@@ -276,7 +276,7 @@ final class OrderLifecycleTest extends FeatureTestCase
 
         // … and cannot order.
         $product = $this->product();
-        $this->post('/store/' . $product['slug'], ['hostname' => 'x1', 'accept_terms' => '1']);
+        $this->post('/store/' . $product['slug'], ['hostname' => 'x1', 'accept_terms' => '1', 'start_immediately' => '1']);
         self::assertSame(0, (int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_orders WHERE user_id = ?', [$other->id]));
     }
 
@@ -284,18 +284,18 @@ final class OrderLifecycleTest extends FeatureTestCase
     {
         $free = $this->product(['category' => 'nextcloud', 'price' => 0, 'tax_rate_bp' => 0, 'integration_id' => null, 'auto_provision' => 0, 'provisioning_config' => ['quota_gb' => 1]]);
         $this->actingAs($this->customer);
-        $this->post('/store/' . $free['slug'], ['accept_terms' => '1']);
+        $this->post('/store/' . $free['slug'], ['accept_terms' => '1', 'start_immediately' => '1']);
         self::assertSame('paid', $this->db->fetchValue('SELECT status FROM nx_invoices WHERE user_id = ?', [$this->customer->id]));
         self::assertSame(1, (int) $this->db->fetchValue("SELECT COUNT(*) FROM nx_jobs WHERE type = 'order.fulfil'"));
 
         $soldOut = $this->product(['stock' => 0]);
         self::assertSame(404, $this->get('/store/' . $soldOut['slug'])->status());
-        $this->post('/store/' . $soldOut['slug'], ['hostname' => 'x', 'accept_terms' => '1']);
+        $this->post('/store/' . $soldOut['slug'], ['hostname' => 'x', 'accept_terms' => '1', 'start_immediately' => '1']);
         self::assertSame(1, (int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_orders WHERE user_id = ?', [$this->customer->id]));
 
         $last = $this->product(['stock' => 1]);
-        $this->post('/store/' . $last['slug'], ['hostname' => 'last1', 'accept_terms' => '1']);
-        $this->post('/store/' . $last['slug'], ['hostname' => 'last2', 'accept_terms' => '1']);
+        $this->post('/store/' . $last['slug'], ['hostname' => 'last1', 'accept_terms' => '1', 'start_immediately' => '1']);
+        $this->post('/store/' . $last['slug'], ['hostname' => 'last2', 'accept_terms' => '1', 'start_immediately' => '1']);
         self::assertSame(0, (int) $this->db->fetchValue('SELECT stock FROM nx_products WHERE id = ?', [$last['id']]));
         self::assertSame(2, (int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_orders WHERE user_id = ?', [$this->customer->id]));
     }
@@ -363,7 +363,7 @@ final class OrderLifecycleTest extends FeatureTestCase
         $this->actingAs($this->customer);
 
         foreach (['', 'UPPER', 'a_b', str_repeat('a', 64), 'web;rm -rf'] as $hostname) {
-            $this->post('/store/' . $product['slug'], ['hostname' => $hostname, 'accept_terms' => '1']);
+            $this->post('/store/' . $product['slug'], ['hostname' => $hostname, 'accept_terms' => '1', 'start_immediately' => '1']);
         }
         $this->post('/store/' . $product['slug'], ['hostname' => 'valid-host']);
 
@@ -400,7 +400,7 @@ final class OrderLifecycleTest extends FeatureTestCase
             self::assertSame(200, $this->get($page)->status(), $page);
         }
 
-        $this->post('/store/' . $product['slug'], ['hostname' => 'render1', 'accept_terms' => '1']);
+        $this->post('/store/' . $product['slug'], ['hostname' => 'render1', 'accept_terms' => '1', 'start_immediately' => '1']);
         $this->actingAs($this->createUser(Role::SUPER_ADMIN));
         $orderId = (int) $this->db->fetchValue('SELECT id FROM nx_orders');
         $invoiceId = (int) $this->db->fetchValue('SELECT id FROM nx_invoices');

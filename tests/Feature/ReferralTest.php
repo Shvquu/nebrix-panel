@@ -98,7 +98,7 @@ final class ReferralTest extends FeatureTestCase
 
         $this->post('/register', [
             'first_name' => 'Ada', 'last_name' => 'Lovelace', 'email' => 'ada@example.test',
-            'password' => 'Compiler-Pioneer-1906', 'password_confirmation' => 'Compiler-Pioneer-1906', 'accept_terms' => '1', 'referral_code' => $code,
+            'password' => 'Compiler-Pioneer-1906', 'password_confirmation' => 'Compiler-Pioneer-1906', 'accept_terms' => '1', 'start_immediately' => '1', 'referral_code' => $code,
         ]);
         $referredId = (int) $this->db->fetchValue('SELECT `id` FROM `nx_users` WHERE `email` = ?', ['ada@example.test']);
         self::assertGreaterThan(0, $referredId);
@@ -361,7 +361,7 @@ final class ReferralTest extends FeatureTestCase
         // A mistyped code is reported; the visitor can correct or remove it.
         $this->post('/register', [
             'first_name' => 'Bob', 'last_name' => 'B', 'email' => 'bob@example.test',
-            'password' => 'Compiler-Pioneer-1906', 'password_confirmation' => 'Compiler-Pioneer-1906', 'accept_terms' => '1', 'referral_code' => 'WRONG234',
+            'password' => 'Compiler-Pioneer-1906', 'password_confirmation' => 'Compiler-Pioneer-1906', 'accept_terms' => '1', 'start_immediately' => '1', 'referral_code' => 'WRONG234',
         ]);
         self::assertNull($this->db->fetchValue('SELECT `id` FROM `nx_users` WHERE `email` = ?', ['bob@example.test']));
         self::assertStringContainsString('This referral code is not valid.', $this->get('/register')->body());

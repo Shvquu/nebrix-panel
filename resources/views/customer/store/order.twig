@@ -179,6 +179,8 @@
                 <div class="form-row mt-2">
                     <label class="checkbox"><input type="checkbox" name="accept_terms" value="1"> <span>{{ 'I accept the'|t }} {% if brand.terms_url %}<a href="{{ brand.terms_url }}" target="_blank" rel="noopener">{{ 'terms and conditions'|t }}</a>{% else %}{{ 'terms and conditions'|t }}{% endif %}.</span></label>
                     {% if error('accept_terms') %}<div class="field-error">{{ error('accept_terms')|t }}</div>{% endif %}
+                    <label class="checkbox"><input type="checkbox" name="start_immediately" value="1"> <span>{{ 'I expressly request that you start the service before the withdrawal period ends. I know that I lose my right of withdrawal once the contract has been completely fulfilled.'|t }}{% if brand.withdrawal_url %} (<a href="{{ brand.withdrawal_url }}" target="_blank" rel="noopener">{{ 'Cancellation policy'|t }}</a>){% endif %}</span></label>
+                    {% if error('start_immediately') %}<div class="field-error">{{ error('start_immediately')|t }}</div>{% endif %}
                 </div>
                 {% include 'marketing/_review_consent.twig' %}
                 {% endif %}

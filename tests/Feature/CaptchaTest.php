@@ -39,7 +39,7 @@ final class CaptchaTest extends FeatureTestCase
     {
         return $extra + [
             'first_name' => 'Ada', 'last_name' => 'Lovelace', 'email' => 'ada@example.test',
-            'password' => 'Analytical-Engine-1843', 'password_confirmation' => 'Analytical-Engine-1843', 'accept_terms' => '1',
+            'password' => 'Analytical-Engine-1843', 'password_confirmation' => 'Analytical-Engine-1843', 'accept_terms' => '1', 'start_immediately' => '1',
         ];
     }
 

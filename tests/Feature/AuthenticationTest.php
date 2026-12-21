@@ -135,12 +135,12 @@ final class AuthenticationTest extends FeatureTestCase
         for ($i = 0; $i < 20; $i++) {
             $this->post('/register', [
                 'first_name' => 'P', 'last_name' => 'R', 'email' => $existing->email,
-                'password' => 'Compiler-Pioneer-1906', 'password_confirmation' => 'Compiler-Pioneer-1906', 'accept_terms' => '1',
+                'password' => 'Compiler-Pioneer-1906', 'password_confirmation' => 'Compiler-Pioneer-1906', 'accept_terms' => '1', 'start_immediately' => '1',
             ]);
         }
         $response = $this->followRedirect($this->post('/register', [
             'first_name' => 'P', 'last_name' => 'R', 'email' => $existing->email,
-            'password' => 'Compiler-Pioneer-1906', 'password_confirmation' => 'Compiler-Pioneer-1906', 'accept_terms' => '1',
+            'password' => 'Compiler-Pioneer-1906', 'password_confirmation' => 'Compiler-Pioneer-1906', 'accept_terms' => '1', 'start_immediately' => '1',
         ]));
 
         self::assertStringContainsString('Too many registration attempts', $response->body());
@@ -390,7 +390,7 @@ final class AuthenticationTest extends FeatureTestCase
             'email' => 'Grace@Example.test',
             'password' => 'Compiler-Pioneer-1906',
             'password_confirmation' => 'Compiler-Pioneer-1906',
-            'accept_terms' => '1',
+            'accept_terms' => '1', 'start_immediately' => '1',
         ]);
         $this->assertRedirect($response, '/login');
 
@@ -441,7 +441,7 @@ final class AuthenticationTest extends FeatureTestCase
     {
         $this->post('/register', [
             'first_name' => 'Mallory', 'last_name' => 'X', 'email' => 'mallory@example.test',
-            'password' => 'A-strong-passphrase-9', 'password_confirmation' => 'A-strong-passphrase-9', 'accept_terms' => '1',
+            'password' => 'A-strong-passphrase-9', 'password_confirmation' => 'A-strong-passphrase-9', 'accept_terms' => '1', 'start_immediately' => '1',
             'role_id' => '1', 'status' => 'active', 'credit_balance' => '100000',
         ]);
 

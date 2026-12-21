@@ -74,7 +74,7 @@ final class LocationTest extends FeatureTestCase
      */
     private function order(array $data = [], string $slug = 'kvm-m'): \Nebrix\Http\Response
     {
-        return $this->post('/store/' . $slug, $data + ['accept_terms' => '1', 'hostname' => 'web1']);
+        return $this->post('/store/' . $slug, $data + ['accept_terms' => '1', 'start_immediately' => '1', 'hostname' => 'web1']);
     }
 
     private function orders(): int
@@ -178,7 +178,7 @@ final class LocationTest extends FeatureTestCase
         self::assertStringContainsString('Helsinki', $this->get('/cart')->body());
 
         $this->offer($this->product, [['location_id' => $this->falkenstein, 'integration_id' => null, 'config' => [], 'is_active' => true, 'sort_order' => 0]]);
-        $this->post('/cart/checkout', ['accept_terms' => '1', 'total' => '1071']);
+        $this->post('/cart/checkout', ['accept_terms' => '1', 'start_immediately' => '1', 'total' => '1071']);
         self::assertSame(0, $this->orders(), 'The checkout does not move the order to another data centre.');
     }
 

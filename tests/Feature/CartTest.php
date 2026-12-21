@@ -97,7 +97,11 @@ final class CartTest extends FeatureTestCase
         $this->post('/cart/checkout', ['total' => '15113']);
         self::assertSame(0, (int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_orders WHERE user_id = ?', [$customer->id]), 'The terms must be accepted.');
 
-        $response = $this->post('/cart/checkout', ['accept_terms' => '1', 'total' => '15113']);
+        $this->post('/cart/checkout', ['accept_terms' => '1', 'total' => '15113']);
+        self::assertSame(0, (int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_orders WHERE user_id = ?', [$customer->id]), 'The express request to start before the withdrawal period ends is required.');
+        self::assertStringContainsString('I expressly request that you start the service before the withdrawal period ends.', $this->get('/cart')->body());
+
+        $response = $this->post('/cart/checkout', ['accept_terms' => '1', 'start_immediately' => '1', 'total' => '15113']);
         $order = (array) $this->db->fetchOne('SELECT * FROM nx_orders WHERE user_id = ?', [$customer->id]);
         $invoice = (array) $this->db->fetchOne('SELECT * FROM nx_invoices WHERE order_id = ?', [$order['id']]);
         $this->assertRedirect($response, '/invoices/' . $invoice['id']);
@@ -108,6 +112,7 @@ final class CartTest extends FeatureTestCase
         self::assertSame(2, (int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_invoice_items WHERE invoice_id = ?', [$invoice['id']]));
         self::assertSame(0, (int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_cart_items'), 'The cart is empty after the checkout.');
         self::assertSame(1, (int) $this->db->fetchValue("SELECT COUNT(*) FROM nx_audit_log WHERE action = 'order.placed' AND target_id = ?", [$order['id']]));
+        self::assertStringContainsString('"immediate_start_requested":true', (string) $this->db->fetchValue("SELECT details FROM nx_audit_log WHERE action = 'order.placed' AND target_id = ?", [$order['id']]));
 
         // Paid: one service per item in its own cycle.
         $this->app->container()->get(PaymentService::class)->recordPayment('manual', 'bank-cart', (int) $invoice['id'], 15113, 'EUR');
@@ -132,12 +137,12 @@ final class CartTest extends FeatureTestCase
 
         // The price changes after the customer saw it: the order is refused, the new total shown.
         $this->app->container()->get(ProductRepository::class)->update($this->teamspeak, ['price' => 1500]);
-        $this->post('/cart/checkout', ['accept_terms' => '1', 'total' => (string) $shown]);
+        $this->post('/cart/checkout', ['accept_terms' => '1', 'start_immediately' => '1', 'total' => (string) $shown]);
         self::assertSame(0, (int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_orders WHERE user_id = ?', [$customer->id]));
         self::assertStringContainsString('The prices in your cart have changed. Please check the new total.', $this->get('/cart')->body());
-        $this->post('/cart/checkout', ['accept_terms' => '1', 'total' => '1']);
+        $this->post('/cart/checkout', ['accept_terms' => '1', 'start_immediately' => '1', 'total' => '1']);
         self::assertSame(0, (int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_orders WHERE user_id = ?', [$customer->id]), 'A tampered total is no price.');
-        $this->post('/cart/checkout', ['accept_terms' => '1', 'total' => (string) $this->cartTotal()]);
+        $this->post('/cart/checkout', ['accept_terms' => '1', 'start_immediately' => '1', 'total' => (string) $this->cartTotal()]);
         self::assertSame(1785, (int) $this->db->fetchValue('SELECT total FROM nx_orders WHERE user_id = ?', [$customer->id]));
 
         // Another customer cannot see, change or remove the items of this cart.
@@ -189,19 +194,19 @@ final class CartTest extends FeatureTestCase
         $this->add(['product_id' => (string) $limited, 'server_name' => 'Two']);
         $this->add(['product_id' => (string) $this->dedicated, 'hostname' => 'dedi1']);
         self::assertStringContainsString('This product is sold out.', $this->get('/cart')->body(), 'The second unit is marked.');
-        $this->post('/cart/checkout', ['accept_terms' => '1', 'total' => '0']);
+        $this->post('/cart/checkout', ['accept_terms' => '1', 'start_immediately' => '1', 'total' => '0']);
         self::assertSame(0, (int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_orders'), 'No order with one unit missing.');
         self::assertSame(1, (int) $this->db->fetchValue('SELECT stock FROM nx_products WHERE id = ?', [$limited]), 'Nothing was reserved.');
 
         $this->post('/cart/items/' . $this->db->fetchValue("SELECT id FROM nx_cart_items WHERE options LIKE '%Two%'") . '/remove');
-        $this->post('/cart/checkout', ['accept_terms' => '1', 'total' => (string) $this->cartTotal()]);
+        $this->post('/cart/checkout', ['accept_terms' => '1', 'start_immediately' => '1', 'total' => (string) $this->cartTotal()]);
         self::assertSame(1, (int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_orders WHERE user_id = ?', [$first->id]));
         self::assertSame(0, (int) $this->db->fetchValue('SELECT stock FROM nx_products WHERE id = ?', [$limited]));
 
         // The other customer had the last unit in the cart as well: their checkout fails, the cart stays.
         $this->actingAs($second);
         self::assertStringContainsString('This product is sold out.', $this->get('/cart')->body());
-        $this->post('/cart/checkout', ['accept_terms' => '1', 'total' => '595']);
+        $this->post('/cart/checkout', ['accept_terms' => '1', 'start_immediately' => '1', 'total' => '595']);
         self::assertSame(0, (int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_orders WHERE user_id = ?', [$second->id]));
         self::assertSame(1, (int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_cart_items i JOIN nx_carts c ON c.id = i.cart_id WHERE c.user_id = ?', [$second->id]));
         self::assertSame(0, (int) $this->db->fetchValue('SELECT stock FROM nx_products WHERE id = ?', [$limited]));
@@ -223,7 +228,7 @@ final class CartTest extends FeatureTestCase
         $page = $this->get('/cart')->body();
         self::assertStringContainsString('Coupon DEDI10 applied', $page);
         // 10 % of the dedicated server and its setup fee only: 2.50.
-        $this->post('/cart/checkout', ['accept_terms' => '1', 'total' => (string) $this->cartTotal()]);
+        $this->post('/cart/checkout', ['accept_terms' => '1', 'start_immediately' => '1', 'total' => (string) $this->cartTotal()]);
         $order = (array) $this->db->fetchOne('SELECT * FROM nx_orders WHERE user_id = ?', [$customer->id]);
         self::assertSame(['DEDI10', 250], [$order['coupon_code'], (int) $order['coupon_discount']]);
         $items = $this->items((int) $order['id']);
@@ -234,7 +239,7 @@ final class CartTest extends FeatureTestCase
         $this->add(['product_id' => (string) $this->teamspeak, 'server_name' => 'Two', 'cycle' => 'annually']);
         $this->add(['product_id' => (string) $this->dedicated, 'hostname' => 'dedi2']);
         $this->post('/cart/coupon', ['coupon' => 'FIVE']);
-        $this->post('/cart/checkout', ['accept_terms' => '1', 'total' => (string) $this->cartTotal()]);
+        $this->post('/cart/checkout', ['accept_terms' => '1', 'start_immediately' => '1', 'total' => (string) $this->cartTotal()]);
         $order = (array) $this->db->fetchOne("SELECT * FROM nx_orders WHERE user_id = ? AND coupon_code = 'FIVE'", [$customer->id]);
         self::assertSame([[500, 0], [0, 0]], array_map(static fn (array $i): array => [(int) $i['discount'], (int) $i['recurring_discount']], $this->items((int) $order['id'])));
 
@@ -242,7 +247,7 @@ final class CartTest extends FeatureTestCase
         $this->add(['product_id' => (string) $this->dedicated, 'hostname' => 'dedi3']);
         $this->post('/cart/coupon', ['coupon' => 'FIVE']);
         self::assertStringContainsString('You have already used this coupon code.', $this->get('/cart')->body());
-        $this->post('/cart/checkout', ['accept_terms' => '1', 'total' => '2975']);
+        $this->post('/cart/checkout', ['accept_terms' => '1', 'start_immediately' => '1', 'total' => '2975']);
         self::assertSame(2, (int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_orders WHERE user_id = ?', [$customer->id]));
     }
 
@@ -258,7 +263,7 @@ final class CartTest extends FeatureTestCase
         self::assertStringContainsString('Bundle Server + domain', $page);
         self::assertStringContainsString('−€3.20', $page, '10 % of 20.00 and 12.00.');
 
-        $this->post('/cart/checkout', ['accept_terms' => '1', 'total' => (string) $this->cartTotal()]);
+        $this->post('/cart/checkout', ['accept_terms' => '1', 'start_immediately' => '1', 'total' => (string) $this->cartTotal()]);
         $order = (array) $this->db->fetchOne('SELECT * FROM nx_orders WHERE user_id = ?', [$customer->id]);
         self::assertSame([$bundle, 'Server + domain', 320], [(int) $order['bundle_id'], $order['bundle_name'], (int) $order['bundle_discount']]);
         $items = $this->items((int) $order['id']);
@@ -282,7 +287,7 @@ final class CartTest extends FeatureTestCase
         $this->actingAs($first);
         $this->add(['product_id' => (string) $this->dedicated, 'hostname' => 'dedi1']);
         $this->add(['product_id' => (string) $this->domain, 'domain' => 'eins.de']);
-        $this->post('/cart/checkout', ['accept_terms' => '1', 'total' => (string) $this->cartTotal()]);
+        $this->post('/cart/checkout', ['accept_terms' => '1', 'start_immediately' => '1', 'total' => (string) $this->cartTotal()]);
         self::assertNull($this->db->fetchValue('SELECT bundle_id FROM nx_orders WHERE user_id = ?', [$first->id]));
         self::assertSame([[600, 3000, 0], [0, null, 0]], array_map(static fn (array $i): array => [(int) $i['discount'], $i['promo_bp'] === null ? null : (int) $i['promo_bp'], (int) $i['bundle_discount']], $orders($first)));
 
@@ -301,7 +306,7 @@ final class CartTest extends FeatureTestCase
         $this->add(['product_id' => (string) $this->dedicated, 'hostname' => 'dedi2']);
         $this->add(['product_id' => (string) $this->domain, 'domain' => 'zwei.de']);
         $this->post('/cart/coupon', ['coupon' => 'EXTRA']);
-        $this->post('/cart/checkout', ['accept_terms' => '1', 'total' => (string) $this->cartTotal()]);
+        $this->post('/cart/checkout', ['accept_terms' => '1', 'start_immediately' => '1', 'total' => (string) $this->cartTotal()]);
         $items = $orders($second);
         // Server: 20.00 − 2.00 bundle − 1.80 group (10 % of 18.00) − 2.12 coupon (10 % of 16.20 + 5.00 setup) = 19.08 incl. setup fee.
         self::assertSame([[200, null, null, 200 + 180 + 212, 200 + 180], [120, null, null, 120 + 108 + 97, 120 + 108]], array_map(static fn (array $i): array => [(int) $i['bundle_discount'], $i['promo_bp'], $i['sale_id'], (int) $i['discount'], (int) $i['recurring_discount']], $items));
@@ -314,7 +319,7 @@ final class CartTest extends FeatureTestCase
         $this->actingAs($third);
         $this->add(['product_id' => (string) $this->dedicated, 'hostname' => 'dedi3']);
         $this->add(['product_id' => (string) $this->domain, 'domain' => 'drei.de']);
-        $this->post('/cart/checkout', ['accept_terms' => '1', 'total' => (string) $this->cartTotal()]);
+        $this->post('/cart/checkout', ['accept_terms' => '1', 'start_immediately' => '1', 'total' => (string) $this->cartTotal()]);
         self::assertSame([[313, 313, 0], [187, 187, 0]], array_map(static fn (array $i): array => [(int) $i['bundle_discount'], (int) $i['discount'], (int) $i['recurring_discount']], $orders($third)));
         self::assertSame(500, (int) $this->db->fetchValue('SELECT bundle_discount FROM nx_orders WHERE user_id = ?', [$third->id]));
     }

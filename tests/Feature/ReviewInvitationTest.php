@@ -144,7 +144,7 @@ final class ReviewInvitationTest extends FeatureTestCase
         $form = $this->get('/register')->body();
         self::assertMatchesRegularExpression('#<input type="checkbox" name="review_consent" value="1">#', $form, 'Never ticked in advance.');
 
-        $data = ['first_name' => 'Ada', 'last_name' => 'Lovelace', 'password' => 'A-strong-passphrase-9', 'password_confirmation' => 'A-strong-passphrase-9', 'accept_terms' => '1'];
+        $data = ['first_name' => 'Ada', 'last_name' => 'Lovelace', 'password' => 'A-strong-passphrase-9', 'password_confirmation' => 'A-strong-passphrase-9', 'accept_terms' => '1', 'start_immediately' => '1'];
         $this->post('/register', $data + ['email' => 'without@example.test']);
         $this->cookies = [];
         $this->post('/register', $data + ['email' => 'with@example.test', 'review_consent' => '1']);
@@ -169,7 +169,7 @@ final class ReviewInvitationTest extends FeatureTestCase
         $slug = (string) $this->db->fetchValue('SELECT slug FROM nx_products WHERE id = ?', [$product]);
         $this->actingAs($customer);
         self::assertStringContainsString('name="review_consent"', $this->get('/store/' . $slug)->body());
-        $this->post('/store/' . $slug, ['accept_terms' => '1', 'review_consent' => '1']);
+        $this->post('/store/' . $slug, ['accept_terms' => '1', 'start_immediately' => '1', 'review_consent' => '1']);
         self::assertSame(1, (int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_orders WHERE user_id = ?', [$customer->id]));
         self::assertSame('checkout', $this->db->fetchValue('SELECT granted_source FROM nx_marketing_consents WHERE user_id = ?', [$customer->id]));
 

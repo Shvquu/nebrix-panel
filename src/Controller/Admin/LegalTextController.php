@@ -14,7 +14,7 @@ use Nebrix\Website\LegalPages;
 
 /**
  * Admin → Configuration → Legal texts (/admin/legal): imprint, privacy
- * policy, terms and conditions and payment methods in Markdown (permission settings.general,
+ * policy, terms and conditions, payment methods and the cancellation policy in Markdown (permission settings.general,
  * audit-logged). Saving an empty text removes the page again.
  */
 final class LegalTextController extends Controller
