@@ -154,15 +154,16 @@ class View
                 'theme' => $this->settings->string('branding.default_theme'),
                 'login_headline' => $this->settings->string('branding.login_headline'),
                 'login_subtitle' => $this->settings->string('branding.login_subtitle'),
-                // Own legal pages (/agb, /datenschutz, /impressum) replace the external addresses.
+                // Own legal pages (/agb, /datenschutz, /impressum, /zahlungsarten) replace the external addresses.
                 'terms_url' => $this->legalUrl('terms'),
                 'privacy_url' => $this->legalUrl('privacy'),
                 'imprint_url' => $this->legalUrl('imprint'),
+                'payment_url' => $this->legalUrl('payment'),
                 'support_email' => $this->settings->string('general.support_email'),
             ];
         } catch (Throwable) {
             return ['name' => 'Nebrix', 'logo' => '', 'favicon' => '', 'theme' => 'system', 'login_headline' => '', 'login_subtitle' => '',
-                'terms_url' => '', 'privacy_url' => '', 'imprint_url' => '', 'support_email' => ''];
+                'terms_url' => '', 'privacy_url' => '', 'imprint_url' => '', 'payment_url' => '', 'support_email' => ''];
         }
     }
 
@@ -170,7 +171,11 @@ class View
     {
         [$path, $textKey, $urlKey] = \Nebrix\Website\LegalPages::PAGES[$kind];
 
-        return trim($this->settings->string($textKey)) !== '' ? $path : $this->settings->string($urlKey);
+        if (trim($this->settings->string($textKey)) !== '') {
+            return $path;
+        }
+
+        return $urlKey === null ? '' : $this->settings->string($urlKey);
     }
 
     /** @param \Closure(int, string): int $counter */
