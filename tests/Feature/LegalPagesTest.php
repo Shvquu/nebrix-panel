@@ -112,4 +112,31 @@ final class LegalPagesTest extends FeatureTestCase
         self::assertSame(200, $this->get('/impressum')->status());
         self::assertStringContainsString('Allow: /impressum$', $this->get('/robots.txt')->body());
     }
+
+    public function testPaymentPageWithKlarnaDraft(): void
+    {
+        $this->settings->set('payments.stripe.enabled', true);
+        $this->settings->set('payments.paypal.enabled', false);
+        self::assertSame(404, $this->get('/zahlungsarten')->status());
+        $this->actingAs($this->createUser(Role::ADMIN));
+
+        // The draft lists the enabled payment methods and the Klarna options.
+        $page = $this->get('/admin/legal')->body();
+        self::assertStringContainsString('/zahlungsarten', $page);
+        self::assertStringContainsString('## Kreditkarte', $page);
+        self::assertStringNotContainsString('## PayPal', $page);
+        self::assertStringContainsString('### Rechnung', $page);
+        self::assertStringContainsString('Achtung! Kreditaufnahme kostet Geld.', $page);
+
+        $draft = $this->app->container()->get(\Nebrix\Website\LegalPages::class)->paymentDraft();
+        $this->post('/admin/legal/payment', ['text' => $draft]);
+        $this->settings->flush();
+        self::assertSame(trim($draft), $this->settings->string('legal.payment_text'));
+
+        $body = $this->get('/zahlungsarten')->body();
+        self::assertStringContainsString('<h1>Payment methods</h1>', $body);
+        self::assertStringContainsString('Klarna', $body);
+        self::assertStringContainsString('href="/zahlungsarten"', $this->get('/')->body());
+        self::assertStringContainsString('/zahlungsarten</loc>', $this->get('/sitemap.xml')->body());
+    }
 }

@@ -32,11 +32,12 @@ $settings = [
     'general.terms_url' => ['group' => 'general', 'type' => 'url', 'default' => '', 'label' => 'Terms and conditions URL', 'help' => 'External address; not needed when the terms are written under Configuration → Legal texts.'],
     'general.privacy_url' => ['group' => 'general', 'type' => 'url', 'default' => '', 'label' => 'Privacy policy URL', 'help' => 'External address; not needed when the privacy policy is written under Configuration → Legal texts.'],
     'general.imprint_url' => ['group' => 'general', 'type' => 'url', 'default' => '', 'label' => 'Imprint URL', 'help' => 'External address; not needed when the imprint is written under Configuration → Legal texts.'],
-    // Own legal pages (/impressum, /datenschutz, /agb), edited under Admin → Configuration → Legal texts
+    // Own legal pages (/impressum, /datenschutz, /agb, /zahlungsarten), edited under Admin → Configuration → Legal texts
     // (not on a settings page). A text replaces the external address above.
     'legal.imprint_text' => ['group' => 'legal', 'type' => 'text', 'default' => '', 'label' => 'Imprint'],
     'legal.privacy_text' => ['group' => 'legal', 'type' => 'text', 'default' => '', 'label' => 'Privacy policy'],
     'legal.terms_text' => ['group' => 'legal', 'type' => 'text', 'default' => '', 'label' => 'Terms and conditions'],
+    'legal.payment_text' => ['group' => 'legal', 'type' => 'text', 'default' => '', 'label' => 'Payment methods'],
     // Game server locations from Pterodactyl (Admin → Sales → Locations; not on a settings page).
     'locations.pterodactyl_sync' => ['group' => 'locations', 'type' => 'bool', 'default' => false, 'label' => 'Take over game server locations from Pterodactyl'],
 

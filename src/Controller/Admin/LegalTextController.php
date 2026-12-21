@@ -14,7 +14,7 @@ use Nebrix\Website\LegalPages;
 
 /**
  * Admin → Configuration → Legal texts (/admin/legal): imprint, privacy
- * policy and terms and conditions in Markdown (permission settings.general,
+ * policy, terms and conditions and payment methods in Markdown (permission settings.general,
  * audit-logged). Saving an empty text removes the page again.
  */
 final class LegalTextController extends Controller
@@ -35,9 +35,13 @@ final class LegalTextController extends Controller
                 'title' => LegalPages::title($kind),
                 'path' => LegalPages::path($kind),
                 'text' => $text,
-                'draft' => $kind === 'imprint' && $text === '' ? $this->pages->imprintDraft() : '',
+                'draft' => $text === '' ? match ($kind) {
+                    'imprint' => $this->pages->imprintDraft(),
+                    'payment' => $this->pages->paymentDraft(),
+                    default => '',
+                } : '',
                 'updated_at' => $text !== '' ? $this->pages->updatedAt($kind) : null,
-                'external_url' => $this->settings->string(LegalPages::PAGES[$kind][2]),
+                'external_url' => $this->pages->externalUrl($kind),
             ];
         }
 

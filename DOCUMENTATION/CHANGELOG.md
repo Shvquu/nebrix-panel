@@ -22,6 +22,7 @@ Complete modernization of the RED-Host panel as **Nebrix**. The legacy PHP 7 app
 - Documentation set in `DOCUMENTATION/`.
 
 ### Added (infrastructure features)
+- **Payment information page** `/zahlungsarten`: a fourth legal text under Configuration → Legal texts, linked in the website footer, with a draft from the enabled payment methods and the Klarna options (invoice, three instalments, financing) for the Klarna onboarding.
 - **E-mail hosting with mailcow**: product category "E-mail hosting", mailcow integration (domains with package limits, DKIM, domain administrator with single sign-on, suspension, termination, package changes), mailbox and alias management for customers with the DNS records to set, four fixed packages (Mail S–XL, hidden until an integration is assigned) and the website page `/products/email`.
 - Dedicated servers through the **Hetzner Robot** API: assignment from a server pool or ordering (opt-in, test mode by default), installation, firewall-based suspension, rescue system, resets, reverse DNS, reinstall, wipe queue on termination, optional cancellation.
 - **Proxmox**: IP pools with static IPv4 addressing (admin UI), reinstall with selectable templates, root password reset (guest agent / cloud-init), graphical **noVNC console** through the new `console:proxy` WebSocket relay.

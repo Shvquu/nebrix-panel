@@ -2,7 +2,7 @@
 {% block title %}{{ 'Legal texts'|t }}{% endblock %}
 {% block content %}
 <div class="page-header"><div><h1>{{ 'Legal texts'|t }}</h1>
-    <p class="muted">{{ 'Imprint, privacy policy and terms as pages of your website. A page is online as soon as its text is saved, also when the website is switched off.'|t }}</p></div></div>
+    <p class="muted">{{ 'Imprint, privacy policy, terms and payment methods as pages of your website. A page is online as soon as its text is saved, also when the website is switched off.'|t }}</p></div></div>
 
 <div class="alert alert-info">
     {{ 'The panel does not write legal texts for you. Create them with a generator or a lawyer (e.g. for online shops and hosting) and paste them here. Markdown: ## heading, **bold**, - list, [link text](https://…); HTML is shown as text.'|t }}
@@ -17,7 +17,8 @@
             {% if page.text %}<span class="badge badge-success">{{ 'online'|t }}</span> <a class="btn btn-sm btn-outline" href="{{ page.path }}" target="_blank" rel="noopener">{{ 'Open page'|t }}</a>{% else %}<span class="badge badge-neutral">{{ 'not set'|t }}</span>{% endif %}
         </div>
         <div class="card-body">
-            {% if page.draft %}<div class="alert alert-warning">{{ 'Suggestion from your company details (Settings → General). Fill in the parts in [brackets], check everything and save – only then is the page online.'|t }}</div>{% endif %}
+            {% if page.draft and kind == 'payment' %}<div class="alert alert-warning">{{ 'Suggestion from your enabled payment methods, with the Klarna options invoice, three instalments and financing. Remove every option you do not offer, check everything and save – only then is the page online. Payment providers such as Klarna ask for the address of this page.'|t }}</div>
+            {% elseif page.draft %}<div class="alert alert-warning">{{ 'Suggestion from your company details (Settings → General). Fill in the parts in [brackets], check everything and save – only then is the page online.'|t }}</div>{% endif %}
             <div class="form-row">
                 <label for="legal-text-{{ kind }}">{{ 'Text (Markdown)'|t }}</label>
                 <textarea id="legal-text-{{ kind }}" name="text" class="mono" rows="{{ page.text or page.draft ? 18 : 10 }}" maxlength="{{ max_length }}">{{ page.text ?: page.draft }}</textarea>

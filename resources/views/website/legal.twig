@@ -4,7 +4,7 @@
 {% block content %}
 <section class="site-banner site-legal-banner">
     <div class="site-container site-narrow">
-        <span class="site-icon-tile site-icon-lg">{{ i.icon(kind == 'privacy' ? 'shield-check' : (kind == 'terms' ? 'file-text' : 'info')) }}</span>
+        <span class="site-icon-tile site-icon-lg">{{ i.icon(kind == 'privacy' ? 'shield-check' : (kind == 'terms' ? 'file-text' : (kind == 'payment' ? 'credit-card' : 'info'))) }}</span>
         <h1>{{ page_title }}</h1>
         {% if updated_at %}<p class="site-muted site-small">{{ 'Last updated: :date'|t({date: updated_at|d}) }}</p>{% endif %}
     </div>
