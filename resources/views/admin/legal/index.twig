@@ -2,7 +2,7 @@
 {% block title %}{{ 'Legal texts'|t }}{% endblock %}
 {% block content %}
 <div class="page-header"><div><h1>{{ 'Legal texts'|t }}</h1>
-    <p class="muted">{{ 'Imprint, privacy policy, terms and payment methods as pages of your website. A page is online as soon as its text is saved, also when the website is switched off.'|t }}</p></div></div>
+    <p class="muted">{{ 'Imprint, privacy policy, terms, payment methods and cancellation policy as pages of your website. A page is online as soon as its text is saved, also when the website is switched off.'|t }}</p></div></div>
 
 <div class="alert alert-info">
     {{ 'The panel does not write legal texts for you. Create them with a generator or a lawyer (e.g. for online shops and hosting) and paste them here. Markdown: ## heading, **bold**, - list, [link text](https://…); HTML is shown as text.'|t }}
@@ -18,6 +18,7 @@
         </div>
         <div class="card-body">
             {% if page.draft and kind == 'payment' %}<div class="alert alert-warning">{{ 'Suggestion from your enabled payment methods, with the Klarna options invoice, three instalments and financing. Remove every option you do not offer, check everything and save – only then is the page online. Payment providers such as Klarna ask for the address of this page.'|t }}</div>
+            {% elseif kind == 'withdrawal' and not page.text %}<div class="alert alert-warning">{{ 'Paste your cancellation policy with the model withdrawal form here. It should name the online withdrawal function :url; the page is linked in the footer, next to the withdrawal form and in the cart.'|t({url: '/withdraw-contract'}) }}</div>
             {% elseif page.draft %}<div class="alert alert-warning">{{ 'Suggestion from your company details (Settings → General). Fill in the parts in [brackets], check everything and save – only then is the page online.'|t }}</div>{% endif %}
             <div class="form-row">
                 <label for="legal-text-{{ kind }}">{{ 'Text (Markdown)'|t }}</label>

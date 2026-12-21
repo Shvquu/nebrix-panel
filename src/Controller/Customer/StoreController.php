@@ -25,6 +25,15 @@ final class StoreController extends Controller
 {
     private const DOMAIN_CARDS = 12;
 
+    /**
+     * Services are set up right after the order. Without the customer's
+     * express request to start before the withdrawal period ends, a consumer
+     * who withdraws owes nothing for the time used (§ 357a (2) BGB), and the
+     * right of withdrawal only expires early with that request (§ 356 (4) BGB).
+     * The request is recorded in the audit log of the order.
+     */
+    public const IMMEDIATE_START_REQUIRED = 'Please confirm that we may start the service before the withdrawal period ends.';
+
     public function __construct(
         private readonly ProductRepository $products,
         private readonly OrderService $orders,
@@ -296,9 +305,12 @@ final class StoreController extends Controller
     {
         $user = $this->user($request);
         $product = $this->findOrderable($slug, $user->customerGroupId);
-        $this->validate($request, ['accept_terms' => 'bool']);
+        $this->validate($request, ['accept_terms' => 'bool', 'start_immediately' => 'bool']);
         if ($request->input('accept_terms') !== '1') {
             throw \Nebrix\Security\ValidationException::withMessages(['accept_terms' => 'Please accept the terms to place the order.']);
+        }
+        if ($request->input('start_immediately') !== '1') {
+            throw \Nebrix\Security\ValidationException::withMessages(['start_immediately' => self::IMMEDIATE_START_REQUIRED]);
         }
 
         $key = 'order:' . $user->id;
@@ -323,7 +335,7 @@ final class StoreController extends Controller
             return $this->redirect('/store');
         }
 
-        $this->audit($request, 'order.placed', 'order', $result['order_id'], ['product' => (int) $product['id'], 'coupon' => $coupon !== '' ? CouponService::normalize($coupon) : null]);
+        $this->audit($request, 'order.placed', 'order', $result['order_id'], ['product' => (int) $product['id'], 'coupon' => $coupon !== '' ? CouponService::normalize($coupon) : null, 'immediate_start_requested' => true]);
         $this->container->get(\Nebrix\Marketing\ReviewInvitations::class)->consentFromForm($request, $user->id, 'checkout');
         $this->flash($request, 'success', $result['paid']
             ? 'Thank you for your order! Your service is being set up.'

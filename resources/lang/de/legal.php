@@ -3,12 +3,14 @@
 declare(strict_types=1);
 
 /*
- * German texts of the legal pages (/impressum, /datenschutz, /agb, /zahlungsarten) and of
+ * German texts of the legal pages (/impressum, /datenschutz, /agb, /zahlungsarten, /widerruf) and of
  * Admin → Configuration → Legal texts.
  */
 return [
     'Legal texts' => 'Rechtstexte',
-    'Imprint, privacy policy, terms and payment methods as pages of your website. A page is online as soon as its text is saved, also when the website is switched off.' => 'Impressum, Datenschutzerklärung, AGB und Zahlungsarten als Seiten Ihrer Website. Eine Seite ist online, sobald ihr Text gespeichert ist – auch wenn die Website ausgeschaltet ist.',
+    'Cancellation policy' => 'Widerrufsbelehrung',
+    'Paste your cancellation policy with the model withdrawal form here. It should name the online withdrawal function :url; the page is linked in the footer, next to the withdrawal form and in the cart.' => 'Fügen Sie hier Ihre Widerrufsbelehrung mit dem Muster-Widerrufsformular ein. Sie sollte die Online-Widerrufsfunktion :url nennen; die Seite wird im Footer, beim Widerrufsformular und im Warenkorb verlinkt.',
+    'Imprint, privacy policy, terms, payment methods and cancellation policy as pages of your website. A page is online as soon as its text is saved, also when the website is switched off.' => 'Impressum, Datenschutzerklärung, AGB, Zahlungsarten und Widerrufsbelehrung als Seiten Ihrer Website. Eine Seite ist online, sobald ihr Text gespeichert ist – auch wenn die Website ausgeschaltet ist.',
     'Suggestion from your enabled payment methods, with the Klarna options invoice, three instalments and financing. Remove every option you do not offer, check everything and save – only then is the page online. Payment providers such as Klarna ask for the address of this page.' => 'Vorschlag aus Ihren aktivierten Zahlungsarten, mit den Klarna-Optionen Rechnung, 3 Teilbeträge und Ratenkauf. Löschen Sie jede Option, die Sie nicht anbieten, prüfen Sie alles und speichern Sie – erst dann ist die Seite online. Zahlungsdienstleister wie Klarna fragen nach der Adresse dieser Seite.',
     'The panel does not write legal texts for you. Create them with a generator or a lawyer (e.g. for online shops and hosting) and paste them here. Markdown: ## heading, **bold**, - list, [link text](https://…); HTML is shown as text.' => 'Das Panel erstellt keine Rechtstexte für Sie. Lassen Sie sie mit einem Generator oder von einer Kanzlei erstellen (z. B. für Online-Shops und Hosting) und fügen Sie sie hier ein. Markdown: ## Überschrift, **fett**, - Liste, [Linktext](https://…); HTML wird als Text angezeigt.',
     'online' => 'online',

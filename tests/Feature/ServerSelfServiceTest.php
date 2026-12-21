@@ -314,7 +314,7 @@ final class ServerSelfServiceTest extends FeatureTestCase
         self::assertStringNotContainsString('Foreign key', $order);
         self::assertNoInlineCode($order);
 
-        $this->post('/store/lxc-s', ['hostname' => 'docker1', 'os_template' => (string) $templateId, 'ssh_keys' => [(string) $own], 'accept_terms' => '1']);
+        $this->post('/store/lxc-s', ['hostname' => 'docker1', 'os_template' => (string) $templateId, 'ssh_keys' => [(string) $own], 'accept_terms' => '1', 'start_immediately' => '1']);
         $options = json_decode((string) $this->db->fetchValue('SELECT i.options FROM nx_order_items i JOIN nx_orders o ON o.id = i.order_id WHERE o.user_id = ?', [$customer->id]), true);
         self::assertSame(['hostname' => 'docker1', 'os_template' => $templateId, 'ssh_keys' => [$own]], $options);
 

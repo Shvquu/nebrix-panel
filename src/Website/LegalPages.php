@@ -8,15 +8,17 @@ use Nebrix\Database\Connection;
 use Nebrix\Settings\SettingsRepository;
 
 /**
- * Imprint, privacy policy, terms and conditions and the payment information
- * page as pages of the panel (/impressum, /datenschutz, /agb, /zahlungsarten;
+ * Imprint, privacy policy, terms and conditions, the payment information
+ * page and the cancellation policy (Widerrufsbelehrung) as pages of the panel
+ * (/impressum, /datenschutz, /agb, /zahlungsarten, /widerruf;
  * DOCUMENTATION/CONFIGURATION.md). The texts are written in Markdown under
  * Admin → Configuration → Legal texts.
  *
  * A page exists while its text is not empty. Its address then replaces the
  * external address of Settings → General (general.imprint_url …) wherever
  * the panel links to it; without a text the external address is used. The
- * payment information page has no external address.
+ * payment information page and the cancellation policy have no external
+ * address.
  */
 final class LegalPages
 {
@@ -26,6 +28,7 @@ final class LegalPages
         'privacy' => ['/datenschutz', 'legal.privacy_text', 'general.privacy_url', 'Privacy policy'],
         'terms' => ['/agb', 'legal.terms_text', 'general.terms_url', 'Terms and conditions'],
         'payment' => ['/zahlungsarten', 'legal.payment_text', null, 'Payment methods'],
+        'withdrawal' => ['/widerruf', 'legal.withdrawal_text', null, 'Cancellation policy'],
     ];
 
     public const MAX_LENGTH = 100000;

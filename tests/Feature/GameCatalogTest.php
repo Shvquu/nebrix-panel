@@ -418,7 +418,7 @@ final class GameCatalogTest extends FeatureTestCase
         // Store: neither the order page nor the order (the slug is enough to try).
         $this->actingAs($customer);
         self::assertSame(404, $this->get('/store/' . $slug)->status());
-        self::assertSame(404, $this->post('/store/' . $slug, ['accept_terms' => '1', 'server_name' => 'Evil'])->status());
+        self::assertSame(404, $this->post('/store/' . $slug, ['accept_terms' => '1', 'start_immediately' => '1', 'server_name' => 'Evil'])->status());
         // Order service (also used by the REST API and the cart).
         try {
             $orders->place($customer, $secret, ['server_name' => 'Evil'], '127.0.0.1');
@@ -434,7 +434,7 @@ final class GameCatalogTest extends FeatureTestCase
         self::assertSame(1, preg_match('/name="total" value="(\d+)"/', $this->get('/cart')->body(), $match));
         $games->save($minecraft, ['is_active' => 0]);
         self::assertStringContainsString('This product is not available.', $this->get('/cart')->body());
-        $this->post('/cart/checkout', ['accept_terms' => '1', 'total' => $match[1]]);
+        $this->post('/cart/checkout', ['accept_terms' => '1', 'start_immediately' => '1', 'total' => $match[1]]);
         self::assertSame(2, (int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_cart_items'), 'The cart is kept.');
         self::assertSame(0, (int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_orders WHERE user_id = ?', [$customer->id]), 'Nothing was ordered.');
         // The order transaction checks the game again (deactivated after the checks before it).

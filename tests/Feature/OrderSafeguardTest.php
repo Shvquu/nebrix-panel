@@ -98,7 +98,7 @@ final class OrderSafeguardTest extends FeatureTestCase
      */
     private function checkout(User $customer): array
     {
-        $this->post('/cart/checkout', ['accept_terms' => '1', 'total' => (string) $this->cartTotal()]);
+        $this->post('/cart/checkout', ['accept_terms' => '1', 'start_immediately' => '1', 'total' => (string) $this->cartTotal()]);
 
         return (array) $this->db->fetchOne('SELECT * FROM nx_orders WHERE user_id = ? ORDER BY id DESC LIMIT 1', [$customer->id]);
     }
@@ -311,7 +311,7 @@ final class OrderSafeguardTest extends FeatureTestCase
         $this->actingAs($customer);
 
         // "Buy now" and the cart: 1 + 1 + 1 under three spellings of the same ID is 3 > 2.
-        $this->post('/store/lxc-keys', ['accept_terms' => '1', 'hostname' => 'host1', 'addons' => [(string) $ipv4 => '1', '0' . $ipv4 => '1', '00' . $ipv4 => '1']]);
+        $this->post('/store/lxc-keys', ['accept_terms' => '1', 'start_immediately' => '1', 'hostname' => 'host1', 'addons' => [(string) $ipv4 => '1', '0' . $ipv4 => '1', '00' . $ipv4 => '1']]);
         $this->post('/cart/items', ['product_id' => (string) $lxc, 'hostname' => 'host1', 'addons' => [(string) $ipv4 => '1', '0' . $ipv4 => '1', '00' . $ipv4 => '1']]);
         self::assertSame([0, 0, 0], [(int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_orders'), (int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_order_items'), (int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_cart_items')]);
 

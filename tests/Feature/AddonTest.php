@@ -189,7 +189,7 @@ final class AddonTest extends FeatureTestCase
         preg_match('/name="total" value="(\d+)"/', $cart, $match);
         // 10.00 + 3.00 + 1.00 setup fee, plus 19 % VAT.
         self::assertSame(1400 + 190 + 76, (int) $match[1]);
-        $this->post('/cart/checkout', ['accept_terms' => '1', 'total' => $match[1]]);
+        $this->post('/cart/checkout', ['accept_terms' => '1', 'start_immediately' => '1', 'total' => $match[1]]);
         $order = (int) $this->db->fetchValue('SELECT id FROM nx_orders WHERE user_id = ?', [$customer->id]);
         self::assertSame([null, $this->ipv4], array_map(static fn (array $i): ?int => $i['addon_id'] === null ? null : (int) $i['addon_id'], $this->db->fetchAll('SELECT addon_id FROM nx_order_items WHERE order_id = ? ORDER BY id', [$order])));
     }

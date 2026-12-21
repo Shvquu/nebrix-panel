@@ -63,7 +63,7 @@ final class ArchivedProductTest extends FeatureTestCase
         // Store: neither the order page nor the order.
         $this->actingAs($customer);
         self::assertSame(404, $this->get('/store/' . $slug)->status());
-        self::assertSame(404, $this->post('/store/' . $slug, ['accept_terms' => '1', 'server_name' => 'Team'])->status());
+        self::assertSame(404, $this->post('/store/' . $slug, ['accept_terms' => '1', 'start_immediately' => '1', 'server_name' => 'Team'])->status());
         $store = $this->get('/store', ['category' => 'teamspeak'])->body();
         self::assertStringContainsString('TS Current', $store);
         self::assertStringNotContainsString('TS Retired', $store);
@@ -85,7 +85,7 @@ final class ArchivedProductTest extends FeatureTestCase
         self::assertSame(1, $this->rows('SELECT COUNT(*) FROM nx_cart_items'));
         $cart = $this->get('/cart')->body();
         self::assertStringContainsString('This product is not available.', $cart);
-        $this->post('/cart/checkout', ['accept_terms' => '1', 'total' => '595']);
+        $this->post('/cart/checkout', ['accept_terms' => '1', 'start_immediately' => '1', 'total' => '595']);
         self::assertSame(0, $this->rows('SELECT COUNT(*) FROM nx_orders WHERE user_id = ?', [$customer->id]));
 
         // REST API: not listed, not shown, not orderable.

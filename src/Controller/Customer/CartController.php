@@ -162,9 +162,12 @@ final class CartController extends Controller
     public function checkout(Request $request): Response
     {
         $user = $this->user($request);
-        $data = $this->validate($request, ['accept_terms' => 'bool', 'total' => 'required|int|min:0']);
+        $data = $this->validate($request, ['accept_terms' => 'bool', 'start_immediately' => 'bool', 'total' => 'required|int|min:0']);
         if ($data['accept_terms'] !== true) {
             throw ValidationException::withMessages(['accept_terms' => 'Please accept the terms to place the order.']);
+        }
+        if ($data['start_immediately'] !== true) {
+            throw ValidationException::withMessages(['start_immediately' => StoreController::IMMEDIATE_START_REQUIRED]);
         }
         if (!$this->limiter->attempt('order:' . $user->id, 10, 3600)) {
             throw HttpException::tooManyRequests('You have placed many orders in a short time. Please try again later.');
@@ -198,7 +201,7 @@ final class CartController extends Controller
             return $this->redirect('/cart');
         }
 
-        $this->audit($request, 'order.placed', 'order', $result['order_id'], ['items' => count($items), 'products' => array_map(static fn (array $item): int => $item['product_id'], $items), 'coupon' => $coupon]);
+        $this->audit($request, 'order.placed', 'order', $result['order_id'], ['items' => count($items), 'products' => array_map(static fn (array $item): int => $item['product_id'], $items), 'coupon' => $coupon, 'immediate_start_requested' => true]);
         $this->container->get(\Nebrix\Marketing\ReviewInvitations::class)->consentFromForm($request, $user->id, 'checkout');
         $this->flash($request, 'success', $result['paid']
             ? 'Thank you for your order! Your service is being set up.'

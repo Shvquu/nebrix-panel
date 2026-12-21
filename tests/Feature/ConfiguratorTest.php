@@ -91,10 +91,10 @@ final class ConfiguratorTest extends FeatureTestCase
         self::assertStringContainsString('name="cores" min="1" max="8" step="1" value="8"', $this->get('/store/' . $slug, ['cores' => '999'])->body(), 'Out-of-range values are clamped for the preview.');
 
         // A manipulated value is refused when ordering; nothing is stored.
-        $this->post('/store/' . $slug, ['hostname' => 'flex1', 'cores' => '9', 'memory_gb' => '8', 'disk_gb' => '50', 'accept_terms' => '1']);
+        $this->post('/store/' . $slug, ['hostname' => 'flex1', 'cores' => '9', 'memory_gb' => '8', 'disk_gb' => '50', 'accept_terms' => '1', 'start_immediately' => '1']);
         self::assertSame(0, (int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_orders WHERE user_id = ?', [$customer->id]));
 
-        $response = $this->post('/store/' . $slug, ['hostname' => 'flex1', 'cores' => '4', 'memory_gb' => '8', 'disk_gb' => '50', 'accept_terms' => '1']);
+        $response = $this->post('/store/' . $slug, ['hostname' => 'flex1', 'cores' => '4', 'memory_gb' => '8', 'disk_gb' => '50', 'accept_terms' => '1', 'start_immediately' => '1']);
         self::assertTrue($response->isRedirect());
         $item = $this->db->fetchOne('SELECT oi.* FROM nx_order_items oi JOIN nx_orders o ON o.id = oi.order_id WHERE o.user_id = ?', [$customer->id]);
         self::assertNotNull($item);

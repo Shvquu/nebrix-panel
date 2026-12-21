@@ -139,4 +139,24 @@ final class LegalPagesTest extends FeatureTestCase
         self::assertStringContainsString('href="/zahlungsarten"', $this->get('/')->body());
         self::assertStringContainsString('/zahlungsarten</loc>', $this->get('/sitemap.xml')->body());
     }
+
+    public function testCancellationPolicyPage(): void
+    {
+        self::assertSame(404, $this->get('/widerruf')->status());
+        self::assertStringNotContainsString('href="/widerruf"', $this->get('/')->body());
+        $this->actingAs($this->createUser(Role::ADMIN));
+        $admin = $this->get('/admin/legal')->body();
+        self::assertStringContainsString('/widerruf', $admin);
+        self::assertStringContainsString('/withdraw-contract', $admin);
+
+        $this->post('/admin/legal/withdrawal', ['text' => "## A. Widerrufsbelehrung (Dienstleistungen)\n\nSie haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen."]);
+        $this->settings->flush();
+
+        $body = $this->get('/widerruf')->body();
+        self::assertStringContainsString('<h1>Cancellation policy</h1>', $body);
+        self::assertStringContainsString('binnen vierzehn Tagen', $body);
+        self::assertStringContainsString('href="/widerruf"', $this->get('/')->body());
+        self::assertStringContainsString('href="/widerruf"', $this->get('/withdraw-contract')->body());
+        self::assertStringContainsString('/widerruf</loc>', $this->get('/sitemap.xml')->body());
+    }
 }

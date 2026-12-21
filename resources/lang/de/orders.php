@@ -178,4 +178,7 @@ return [
     'Your cart has changed in the meantime. Please check it and order again.' => 'Ihr Warenkorb hat sich inzwischen geändert. Bitte prüfen Sie ihn und bestellen Sie erneut.',
     'This invoice cannot be paid with account credit.' => 'Diese Rechnung kann nicht mit Guthaben bezahlt werden.',
     'This payment method is not available for this invoice.' => 'Diese Zahlungsart ist für diese Rechnung nicht verfügbar.',
+    // Express request to start before the withdrawal period ends (§ 356 (4), § 357a (2) BGB)
+    'I expressly request that you start the service before the withdrawal period ends. I know that I lose my right of withdrawal once the contract has been completely fulfilled.' => 'Ich verlange ausdrücklich, dass Sie vor Ablauf der Widerrufsfrist mit der Ausführung der Dienstleistung beginnen. Mir ist bekannt, dass ich bei vollständiger Vertragserfüllung durch Sie mein Widerrufsrecht verliere.',
+    'Please confirm that we may start the service before the withdrawal period ends.' => 'Bitte bestätigen Sie, dass wir vor Ablauf der Widerrufsfrist mit der Leistung beginnen dürfen.',
 ];

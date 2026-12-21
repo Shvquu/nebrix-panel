@@ -74,7 +74,7 @@ final class CouponTest extends FeatureTestCase
         self::assertStringContainsString('name="coupon" value="WELCOME10"', $page);
         self::assertStringContainsString('This coupon code is not valid.', $this->get('/store/root-s', ['coupon' => 'NOPE'])->body());
 
-        $this->post('/store/root-s', ['hostname' => 'web1', 'accept_terms' => '1', 'coupon' => 'WELCOME10']);
+        $this->post('/store/root-s', ['hostname' => 'web1', 'accept_terms' => '1', 'start_immediately' => '1', 'coupon' => 'WELCOME10']);
         $order = (array) $this->db->fetchOne('SELECT * FROM nx_orders WHERE user_id = ?', [$customer->id]);
         self::assertSame(['WELCOME10', 150, 1500, 150, 1350], [$order['coupon_code'], (int) $order['coupon_discount'], (int) $order['subtotal'], (int) $order['discount'], (int) $order['total'] - (int) $order['tax']]);
         $line = (array) $this->db->fetchOne('SELECT description, unit_amount FROM nx_invoice_items i JOIN nx_invoices v ON v.id = i.invoice_id WHERE v.order_id = ?', [$order['id']]);
@@ -83,7 +83,7 @@ final class CouponTest extends FeatureTestCase
         self::assertSame(1, (int) $this->db->fetchValue('SELECT uses FROM nx_coupons'));
 
         // Once per customer; cancelling the unpaid order gives the use back.
-        $this->post('/store/root-s', ['hostname' => 'web2', 'accept_terms' => '1', 'coupon' => 'WELCOME10']);
+        $this->post('/store/root-s', ['hostname' => 'web2', 'accept_terms' => '1', 'start_immediately' => '1', 'coupon' => 'WELCOME10']);
         self::assertSame(1, (int) $this->db->fetchValue('SELECT COUNT(*) FROM nx_orders WHERE user_id = ?', [$customer->id]));
         self::assertStringContainsString('You have already used this coupon code.', $this->get('/store/root-s')->body());
         $this->app->container()->get(OrderService::class)->cancel((int) $order['id']);

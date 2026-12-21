@@ -114,7 +114,7 @@ final class GameVariantOrderTest extends FeatureTestCase
      */
     private function order(string $product, array $data = []): \Nebrix\Http\Response
     {
-        return $this->post('/store/' . $this->slug($product), $data + ['accept_terms' => '1', 'server_name' => 'Survival']);
+        return $this->post('/store/' . $this->slug($product), $data + ['accept_terms' => '1', 'start_immediately' => '1', 'server_name' => 'Survival']);
     }
 
     private function orders(): int
@@ -251,7 +251,7 @@ final class GameVariantOrderTest extends FeatureTestCase
         self::assertSame(1, $this->app->container()->get(CartService::class)->count($customer->id));
 
         $this->db->run('UPDATE nx_game_variants SET active = 0 WHERE id = ?', [$this->variants['Forge']]);
-        $this->post('/cart/checkout', ['accept_terms' => '1', 'total' => '1069']);
+        $this->post('/cart/checkout', ['accept_terms' => '1', 'start_immediately' => '1', 'total' => '1069']);
         self::assertSame(0, $this->orders(), 'The deactivated software is not ordered.');
         self::assertStringContainsString('Choose one of the offered server software variants.', $this->get('/cart')->body());
     }

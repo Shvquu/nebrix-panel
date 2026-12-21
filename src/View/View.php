@@ -154,16 +154,17 @@ class View
                 'theme' => $this->settings->string('branding.default_theme'),
                 'login_headline' => $this->settings->string('branding.login_headline'),
                 'login_subtitle' => $this->settings->string('branding.login_subtitle'),
-                // Own legal pages (/agb, /datenschutz, /impressum, /zahlungsarten) replace the external addresses.
+                // Own legal pages (/agb, /datenschutz, /impressum, /zahlungsarten, /widerruf) replace the external addresses.
                 'terms_url' => $this->legalUrl('terms'),
                 'privacy_url' => $this->legalUrl('privacy'),
                 'imprint_url' => $this->legalUrl('imprint'),
                 'payment_url' => $this->legalUrl('payment'),
+                'withdrawal_url' => $this->legalUrl('withdrawal'),
                 'support_email' => $this->settings->string('general.support_email'),
             ];
         } catch (Throwable) {
             return ['name' => 'Nebrix', 'logo' => '', 'favicon' => '', 'theme' => 'system', 'login_headline' => '', 'login_subtitle' => '',
-                'terms_url' => '', 'privacy_url' => '', 'imprint_url' => '', 'payment_url' => '', 'support_email' => ''];
+                'terms_url' => '', 'privacy_url' => '', 'imprint_url' => '', 'payment_url' => '', 'withdrawal_url' => '', 'support_email' => ''];
         }
     }
 
